@@ -188,7 +188,8 @@ export function podobrat(f: Format13, tema: string, situacii: string[], mat: boo
   kand.sort((a, b) => b.o - a.o || a.x.id.localeCompare(b.x.id))
   const out: Obrazec13[] = []
   for (const c of kand) {
-    if (out.length >= (opyt('obrazcy5') ? 5 : 3)) break
+    // пять образцов (опыт 28.11: «переслал бы» 3 из 5 и ни одного «пролистал»; было три)
+    if (out.length >= 5) break
     if (out.some(o => shodstvo(o.tekst, c.x.tekst) > 0.25 || shodstvo(c.x.tekst, o.tekst) > 0.25)) continue
     out.push(c.x)
   }
