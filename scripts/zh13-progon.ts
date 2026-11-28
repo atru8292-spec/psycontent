@@ -118,6 +118,7 @@ async function main() {
   if (NABOR === 'podpisA') process.env.PODPIS_VARIANT = 'a'
   if (NABOR === 'podpisB') process.env.PODPIS_VARIANT = 'b'
   delete process.env.GENERATION_MODEL; delete process.env.GENERATION_WRITER_MODEL
+  if (flag('opyt')) process.env.ZH13_OPYT = flag('opyt') // опыты генератора zhivoy (bezdetstva, korotko, obrazcy5)
   const fR = join(DIR, 'rezultaty.json')
   const out: any[] = existsSync(fR) ? JSON.parse(readFileSync(fR, 'utf8')) : []
   for (let i = 0; i < ZADANIYA.length; i++) {
