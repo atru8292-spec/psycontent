@@ -14,7 +14,7 @@ import { oporyPsihologa, vybratOporu } from './opory'
 import { prompt13, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
 import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
-import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki } from './tekst'
+import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
 import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka } from './pometki'
 import { estSmert, estSmertVhod, estPomosh, vyrezatSposob, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 import { predstavlenie } from './predstavlenie'
@@ -336,7 +336,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
 
   // представление в конце подписи (28.11): кодом, в каждой третьей, имя в модель не уходит
   const dobavitPredstavlenie = (r: Rezultat13) => {
-    const pred = r.podpis ? predstavlenie(profile, avtor.vy, n + sdvig) : null
+    // под ролью представление всегда (Арина 28.11: «...и потом подпись: я Анна, психолог, КПТ, тут говорим»)
+    const pred = r.podpis ? predstavlenie(profile, avtor.vy, f.kod === 'rol' ? 0 : n + sdvig) : null
     if (!pred) return false
     const bylo = r.podpis
     r.podpis = `${bylo}\n\n${pred}`
@@ -373,7 +374,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     const req: GenRequest = { topic: tema || (mysl || '').slice(0, 300), format: 'carousel', intent: null, intentChoices: null, userDetail: mysl }
     const r = await zh6Write(ctx, req)
     const syroe = await cleanAds(ctx, 'carousel', r.text)
-    const rez = razobrat(syroe, f)
+    const rez = razobrat(kirillica(syroe), f)
     podoydetIzRanga(rez)
     const pp = await podpisBezMorali(rez, avtor, mysl, null, true)
     const sposobVyrezano = vyrezatSposobIz(rez, smertK)
@@ -408,6 +409,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   let popytki = 0
   // опыт low (28.11): писатель без долгого рассуждения, проверка «выверенность от глубины»
   let syroe = await pisat(p.user, opyt('low') ? [['low', 60000]] : [['medium', 60000], ['low', 30000]])
+  syroe = kirillica(syroe)
   let rez = razobrat(syroe, f)
   podoydetIzRanga(rez)
   // реплики сцены строго по записи: склеенные раскладываются по строкам с тем, кто говорит, чужие убираются

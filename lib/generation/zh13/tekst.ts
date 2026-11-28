@@ -92,3 +92,7 @@ export const ochistit13 = (t: string) => String(t)
   .replace(/<\/?(?:текст|живой кусок)>/giu, '')
   .replace(/ё/g, 'е').replace(/Ё/g, 'Е').replace(/\s+[—–]\s+/g, ', ').replace(/[—–]/g, '-').replace(/\*\*/g, '')
   .replace(/\n{3,}/g, '\n\n').trim()
+
+// латинская буква внутри русского слова («нарисовалоcь» с латинской c, прогон 28.11): меняем на русскую того же вида
+const LAT: Record<string, string> = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', K: 'К', M: 'М', O: 'О', P: 'Р', T: 'Т', X: 'Х' }
+export const kirillica = (t: string) => String(t).replace(/[\p{L}]+/gu, w => (/[а-яё]/iu.test(w) && /[a-z]/i.test(w) ? w.replace(/[a-zA-Z]/g, ch => LAT[ch] || ch) : w))
