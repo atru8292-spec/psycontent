@@ -19,6 +19,7 @@ import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometit
 import { estSmert, estSmertVhod, estPomosh, vyrezatSposob, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 import { predstavlenie } from './predstavlenie'
 import { vybratHod } from './hody'
+import { ozvuchit, type Ozvuchka } from './ozvuchka'
 import { opyt } from './pravki'
 import { podpisZadanie, podpisBlok } from './podpis'
 import { perepisatFrazy, perepisatPodpis, type Perepis } from './perepis'
@@ -57,6 +58,7 @@ export type Meta13 = {
   predstavlenie?: boolean
   podpisVariant?: string; podpisTip?: string | null
   hod?: string | null     // устройство текста по кругу (hody.ts)
+  ozvuchka?: Omit<Ozvuchka, 'do' | 'posle'> // перевод сценария в живую речь (ozvuchka.ts, опыт)
   // мысли о смерти (28.11): писателю дано правило безопасности; фразы со способом, вырезанные кодом после переписи
   smert?: boolean; sposobVyrezano?: string[]
 }
@@ -225,6 +227,9 @@ function primeryDlyaMysli(mysl: string, temy: string[], userId: string, bylo: st
 
 // примеры жизни прошлого текста: новые записи (primery) или старые с одной ситуацией (situaciya)
 const primeryIz = (z: any): string[] => (Array.isArray(z?.primery) ? z.primery.filter((x: unknown) => typeof x === 'string') : z?.situaciya ? [String(z.situaciya)] : [])
+
+// сценки по виду вывода: у них роли в строках
+const SO_SCEN = new Set(['scenka', 'sessiya'])
 
 // bezUcheta: прогон без базы (scripts/zh13-progon.ts), расход не пишется в usage_log боевой базы
 export async function napisat(db: SupabaseClient, userId: string, profile: any, z: Zapros13, knownNames: string[], opts?: { bezUcheta?: boolean; t0?: number }): Promise<Itog13> {
@@ -446,6 +451,13 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const pp = await podpisBezMorali(rez, avtor, mysl, f.kod === 'voprosy' ? null : 'vopros', false)
   if (pp) pr.perepis.push(pp)
   const sposobVyrezano = vyrezatSposobIz(rez, smert)
+  // озвучка (опыт 28.11): рилс с речью переводится в то, как его скажет живой человек; надписи и подпись не трогаем
+  let ozv: Ozvuchka | null = null
+  if (opyt('ozvuchka') && f.vid === 'reels' && f.vyvod !== 'ekran' && rez.glavnoe && rez.tekst.includes(rez.glavnoe)) {
+    const k = D.kuski.reels
+    ozv = await ozvuchit({ glavnoe: rez.glavnoe, kuski: [k[(n + sdvig) % k.length].tekst, k[(n + sdvig + 3) % k.length].tekst], scenka: SO_SCEN.has(f.vyvod), matMozhno: avtor.mat === 'tochechno' || avtor.mat === 'mozhno', deadline, userId: uchet, knownNames })
+    if (ozv.vzyato) { rez.tekst = rez.tekst.replace(rez.glavnoe, () => ozv!.posle); rez.glavnoe = ozv.posle }
+  }
   // проверка качества смотрит подпись без представления: иначе «Знакомо?» в конце пряталось бы за ним (ревью 28.11)
   const podpisDoPred = rez.podpis
   const pred = dobavitPredstavlenie(rez)
@@ -467,6 +479,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery, opora, huk: huk || null, predstavlenie: pred, podpisVariant: podpisZ.variant, podpisTip: podpisZ.tip, obrazcy: obrazcy.map(x => x.id), kusok: kusok.id,
     kakSnyat: rez.kakSnyat, podoydet: rez.podoydet, nadpis: rez.nadpis, podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki,
     pometki, perepis: pr.perepis, ...(perepisCelikom ? { perepisCelikom } : {}), pary: p.pary, hod: hod?.kod || null,
+    ...(ozv ? { ozvuchka: { vzyato: ozv.vzyato, ...(ozv.pochemu ? { pochemu: ozv.pochemu } : {}) } } : {}),
     ...(smert ? { smert } : {}), ...(sposobVyrezano.length ? { sposobVyrezano } : {}),
     cel: vybor.cel, hukVid: vybor.huk, rang, vyborPochemu: vybor.pochemu, scena: f.trebuet === 'scena' ? scena?.id || null : null,
     ...(scenaIspravleno.length ? { scenaIspravleno } : {}),
