@@ -398,7 +398,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     throw new Error('zh13_timeout')
   }
   let popytki = 0
-  let syroe = await pisat(p.user, [['medium', 60000], ['low', 30000]])
+  // опыт low (28.11): писатель без долгого рассуждения, проверка «выверенность от глубины»
+  let syroe = await pisat(p.user, opyt('low') ? [['low', 60000]] : [['medium', 60000], ['low', 30000]])
   let rez = razobrat(syroe, f)
   podoydetIzRanga(rez)
   // реплики сцены строго по записи: склеенные раскладываются по строкам с тем, кто говорит, чужие убираются
