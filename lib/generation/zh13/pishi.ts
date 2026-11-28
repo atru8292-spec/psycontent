@@ -18,6 +18,7 @@ import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki } from './tekst'
 import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka } from './pometki'
 import { estSmert, estSmertVhod, estPomosh, vyrezatSposob, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 import { predstavlenie } from './predstavlenie'
+import { vybratHod } from './hody'
 import { podpisZadanie, podpisBlok } from './podpis'
 import { perepisatFrazy, perepisatPodpis, type Perepis } from './perepis'
 import { podpisMoral, podpisVoprosPloho, podpisPerevertysh, podpisPereskaz, moralKonca } from './proverka'
@@ -54,6 +55,7 @@ export type Meta13 = {
   scenaIspravleno?: SverkaScen['ispravleno']
   predstavlenie?: boolean
   podpisVariant?: string; podpisTip?: string | null
+  hod?: string | null     // устройство текста по кругу (hody.ts)
   // мысли о смерти (28.11): писателю дано правило безопасности; фразы со способом, вырезанные кодом после переписи
   smert?: boolean; sposobVyrezano?: string[]
 }
@@ -288,6 +290,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const primery = origin && primeryIz(origin.z).length ? primeryIz(origin.z).filter(x => !(bezSmerti && estSmertVhod(x)))
     : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit, bezSmerti) : primeryZhizni(tema!, userId, bylyeSit, 2, [], bezSmerti)
   const smert = estSmertVhod(mysl, tema, ...primery)
+  const hod = vybratHod(f.kod, n, sdvig, rows.map(r => r.z.hod))
   const opory = oporyPsihologa(profile?.approaches)
   const posledOpory = rows.map(r => r.z.opora).filter(Boolean)
   const opora = vybratOporu(opory, n, posledOpory)
@@ -377,7 +380,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     return { f, rez, meta, proverka, syroe, groupId: origin?.group_id || null, avtor }
   }
 
-  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert })
+  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod })
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
       const ms = Math.min(max, deadline - Date.now())
@@ -460,7 +463,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const meta: Meta13 = {
     kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery, opora, huk: huk || null, predstavlenie: pred, podpisVariant: podpisZ.variant, podpisTip: podpisZ.tip, obrazcy: obrazcy.map(x => x.id), kusok: kusok.id,
     kakSnyat: rez.kakSnyat, podoydet: rez.podoydet, nadpis: rez.nadpis, podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki,
-    pometki, perepis: pr.perepis, ...(perepisCelikom ? { perepisCelikom } : {}), pary: p.pary,
+    pometki, perepis: pr.perepis, ...(perepisCelikom ? { perepisCelikom } : {}), pary: p.pary, hod: hod?.kod || null,
     ...(smert ? { smert } : {}), ...(sposobVyrezano.length ? { sposobVyrezano } : {}),
     cel: vybor.cel, hukVid: vybor.huk, rang, vyborPochemu: vybor.pochemu, scena: f.trebuet === 'scena' ? scena?.id || null : null,
     ...(scenaIspravleno.length ? { scenaIspravleno } : {}),

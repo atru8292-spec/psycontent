@@ -49,7 +49,7 @@ const ROD_SR = new RegExp(`(?<!\\p{L})(?:ты|вы)\\s+${CHASTICY}(?:обяза�
 const NE_A_ODNA = /(?<![а-яё])(?:не\s+потому,?\s+что[^.!?]{1,120},\s*а\s+потому|дело\s+не\s+в\s+[^.!?]{1,80},\s*а\s+в(?![а-яё])|не\s+(?:в|про|о|об)\s+[^.,!?]{1,50},\s*а\s+(?:в|про|о|об)\s|не\s+просто\s+[^.,!?]{1,40},\s*а\s)/iu
 const NE_A_NACH = /^[«"\s]*(?:(?:и|но)\s+)?(?:не\s+потому,?\s+что|дело\s+не\s+в|не\s+то,?\s+(?:что|почему)|это\s+не\s+про)(?![а-яё])/iu
 const ROL = /^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?:,\s*[^:\n]{1,40})?\s*:/u
-export const estNeA = (s: string) => NE_A_ODNA.test(s) || frazy(s).some((f, i, F) => NE_A_NACH.test(f) && /^[«"\s]*А\s/u.test(F[i + 1] || ''))
+export const estNeA = (s: string) => NE_A_ODNA.test(s) || frazy(s).some((f, i, F) => (NE_A_NACH.test(f) && /^[«"\s]*А\s/u.test(F[i + 1] || '')) || (() => { const a = f.match(/^[«"\s]*(ты|вы)\s+не\s+(\p{L}+)/iu), b = (F[i + 1] || '').match(/^[«"\s]*(ты|вы)\s+(\p{L}+)/iu); return !!a && !!b && a[1].toLowerCase() === b[1].toLowerCase() && a[2].toLowerCase() === b[2].toLowerCase() })())
 // строка с ролью («Мама:», «Я:», «Сестра с ключами:»): до четырех слов перед двоеточием в начале строки
 export const bezRoley = (text: string) => text.split('\n').filter(l => !/^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?: \d)?\s*:/u.test(l)).join('\n')
 export function pometitRod(text: string, auditoriya: string, kod = ''): Pometka[] {
@@ -164,7 +164,10 @@ export function pometit(glavnoe: string, kod: string, nadpis = ''): Pometka[] {
   for (let i = 0; i < F.length; i++) {
     if (ROL.test(F[i])) continue
     if (NE_A_ODNA.test(F[i])) { add('ne_a', F[i]); continue }
-    if (i + 1 < F.length && NE_A_NACH.test(F[i]) && /^[«"\s]*А\s/u.test(F[i + 1])) {
+    // «Ты не ищешь выгодную цену. Ты ищешь покупку...»: тот же глагол с «не» и без (слепой судья 28.11)
+    const tn = F[i].match(/^[«"\s]*(ты|вы)\s+не\s+(\p{L}+)/iu), ty = F[i + 1]?.match(/^[«"\s]*(ты|вы)\s+(\p{L}+)/iu)
+    const tyNeTy = !!tn && !!ty && tn[1].toLowerCase() === ty[1].toLowerCase() && tn[2].toLowerCase() === ty[2].toLowerCase()
+    if (i + 1 < F.length && ((NE_A_NACH.test(F[i]) && /^[«"\s]*А\s/u.test(F[i + 1])) || tyNeTy)) {
       const i0 = glavnoe.indexOf(F[i]), i1 = glavnoe.indexOf(F[i + 1], i0)
       if (i0 >= 0 && i1 >= 0) { add('ne_a', glavnoe.slice(i0, i1 + F[i + 1].length)); i++ }
     }

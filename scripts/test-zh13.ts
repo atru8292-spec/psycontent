@@ -8,6 +8,7 @@ import { prompt13, SO_SCENOY, BEZ_SYUZHETA } from '../lib/generation/zh13/prompt
 import { estSmert, estSmertVhod, frazySposob, netPomoshchi, PRAVILO_SMERT, NE_DLYA_SMERTI, vyrezatSposob, estPomosh } from '../lib/mysli-o-smerti'
 import { parseCarouselText } from '../lib/carousel/parse'
 import { pometitSposob, estNeA } from '../lib/generation/zh13/pometki'
+import { HODY, HOD_FORMATY, vybratHod } from '../lib/generation/zh13/hody'
 import { razobrat } from '../lib/generation/zh13/razbor'
 import { proverit, povtoryOborotov, podpisMoral, podpisVopros, podpisVoprosPloho, podpisPereskaz, dolyaPereskaza } from '../lib/generation/zh13/proverka'
 import { podobrat, avtorIz, primeryZhizni } from '../lib/generation/zh13/pishi'
@@ -551,6 +552,22 @@ ok('мысли о смерти, ревью 28.11: без строк о смер�
   assert.ok(Array.from({ length: 300 }, (_, i) => primeryZhizni('Депрессия и апатия', `u${i}`, [])).some(p => p.some(x => estSmertVhod(x))))
   // спорные форматы тоже без строк о смерти (pishi.ts берет cel spor)
   assert.ok(FORMATY.filter(x => x.cel === 'spor').map(x => x.kod).includes('spor'))
+})
+
+ok('устройство текста по кругу 28.11: только форматы мысли, два последних не повторяются, у психологов разное, в промпте', () => {
+  assert.equal(vybratHod('scenka', 1, 0, []), null, 'у сценки свое устройство')
+  for (const k of HOD_FORMATY) assert.ok(formatPo(k), k)
+  // у одного психолога подряд без повторов двух последних
+  let bylo: string[] = []
+  for (let n = 0; n < 30; n++) { const h = vybratHod('mysl', n, 7, bylo)!; assert.ok(!bylo.slice(0, 2).includes(h.kod), `повтор ${h.kod} на ${n}`); bylo = [h.kod, ...bylo] }
+  // у разных психологов на том же ходу разное
+  assert.ok(new Set(Array.from({ length: 20 }, (_, i) => vybratHod('mysl', 3, sdvigIz(`u${i}`), [])!.kod)).size >= 4, 'у разных психологов разные ходы')
+  const a = avtorIz({ author_gender: 'female', reader_address: 'ty', profanity: 'no', approaches: ['КПТ'], klienty: { groups: [], age: [], gender: 'Все', format: [] } })
+  const udar = HODY.find(h => h.kod === 'udar')!
+  const p = prompt13(a, { f: formatPo('mysl')!, tema: 'Т', mysl: null, primery: [], opora: 'о', huk: '', obrazcy: [], kusok: 'к', hod: udar }).user
+  assert.ok(p.includes(`Устройство этого текста: ${udar.kak}.`) && p.includes('около 30 секунд, это примерно 66 слов'), 'ход и его длина в промпте')
+  assert.ok(!prompt13(a, { f: formatPo('mysl')!, tema: 'Т', mysl: null, primery: [], opora: 'о', huk: '', obrazcy: [], kusok: 'к' }).user.includes('Устройство этого текста'), 'без хода нет строки')
+  assert.ok(estNeA('Ты не ищешь выгодную цену. Ты ищешь покупку, за которую не отругают.') && !estNeA('Ты не дура. Ты знаешь, что это вредно.'), 'ты не X. ты X')
 })
 
 ok('строки Инстаграма 28.11: в 22 темах дописаны к прежним, три сомнительные убраны, без «е» и тире', () => {
