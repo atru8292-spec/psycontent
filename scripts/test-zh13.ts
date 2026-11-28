@@ -7,7 +7,7 @@ import { OPORY, oporyPsihologa, vybratOporu } from '../lib/generation/zh13/opory
 import { prompt13, SO_SCENOY, BEZ_SYUZHETA } from '../lib/generation/zh13/prompt'
 import { estSmert, estSmertVhod, frazySposob, netPomoshchi, PRAVILO_SMERT, NE_DLYA_SMERTI, vyrezatSposob, estPomosh } from '../lib/mysli-o-smerti'
 import { parseCarouselText } from '../lib/carousel/parse'
-import { pometitSposob } from '../lib/generation/zh13/pometki'
+import { pometitSposob, estNeA } from '../lib/generation/zh13/pometki'
 import { razobrat } from '../lib/generation/zh13/razbor'
 import { proverit, povtoryOborotov, podpisMoral, podpisVopros, podpisVoprosPloho, podpisPereskaz, dolyaPereskaza } from '../lib/generation/zh13/proverka'
 import { podobrat, avtorIz, primeryZhizni } from '../lib/generation/zh13/pishi'
@@ -113,13 +113,18 @@ ok('промпт: образцы, опора, ритм своего формат
     // 27.11 после прогона: «оттолкнись от одной из строк» (строки у психологов разные), у формата без сюжета свое;
     // 28.11: «оттолкнись» только у форматов со сценой, у форматов мысли строка подсказкой, сцена не обязательна
     if (f.kod === 'pov_assoc') assert.ok(p.user.includes('бери такое же, но свое') && !p.user.includes('Оттолкнись'), f.kod)
-    else if (SO_SCENOY.has(f.kod)) assert.ok(p.user.includes('Оттолкнись от этого: та же жизнь, но свои детали и свои слова.') && p.user.includes('даже то, что боится сказать вслух') && !p.user.includes('Сцена не обязательна'), f.kod)
+    else if (SO_SCENOY.has(f.kod)) assert.ok(p.user.includes('Оттолкнись от этого: та же жизнь, но свои детали и свои слова.') && p.user.includes('Покажи прямой речью, что человек в этот момент правда думает') && !p.user.includes('Сцена не обязательна'), f.kod)
     else assert.ok(p.user.includes('Это подсказка, о чем говорить') && p.user.includes('Сцена не обязательна: хватит примера в одну фразу') && !p.user.includes('Оттолкнись'), f.kod)
     assert.ok(!p.user.includes('Текст держится на ситуации'), `${f.kod}: правило понятности снова требует ситуацию`)
     assert.ok(!p.user.includes('мысли о смерти'), `${f.kod}: правило о смерти без повода`)
     assert.ok(p.user.includes('Как ты смотришь на людей (это твой взгляд; что писать, сказано выше)'), f.kod)
-    // совет как у живых: не в каждом тексте, один, без оговорок (оценки Арины 27.11)
-    assert.ok(p.user.includes('Совет нужен не в каждом тексте') && !p.user.includes('учитывать, что в жизни бывает по-разному'), f.kod)
+    // 28.11, разбор живых залетевших: находка, уверенно, конец без совета (кроме форматов, где совет и есть текст);
+    // «боится сказать вслух» рождало формулу «мысль, которую страшно произнести» в 9 из 38 текстов
+    assert.ok(p.user.includes('Главное в тексте одна находка') && !p.user.includes('учитывать, что в жизни бывает по-разному') && !p.user.includes('боится сказать вслух'), f.kod)
+    if (['pravila', 'p_voprosy'].includes(f.kod)) assert.ok(p.user.includes('Советы или вопросы здесь и есть текст'), f.kod)
+    else assert.ok(p.user.includes('совет, разрешение и вопрос к себе в конце не нужны'), f.kod)
+    assert.ok(!/оговорк\p{L}* (?:где|когда)/u.test(p.user), `${f.kod}: формат снова просит оговорку`)
+    assert.ok(p.system.includes('не ведешь сессию'), f.kod)
     assert.ok(!p.user.includes('Ситуация, от которой можно оттолкнуться'), f.kod)
     if (f.vid === 'post') assert.ok(!p.user.includes('Так звучат живые подписи'))
   }
@@ -251,12 +256,14 @@ ok('род читателя: смешанная аудитория метит о
   assert.deepEqual(pometitRod('Сестра с ключами: Ну ты же проверялась.\nСестра с сумкой: Я напоминаю.', 'Все'), [], 'роль из нескольких слов')
 })
 
-ok('«не там, где..., а там, где...» метится парой фраз, одно «там, где» нет; сценки 6-8 реплик (27.11)', () => {
+ok('«не там, где..., а там, где...» метится парой фраз, одно «там, где» нет; длина сценок (27.11, 28.11)', () => {
   const t = 'Вроде бы тебе помогают. Отдых начинается не всегда там, где ребенка берут на руки. Иногда он начинается там, где от тебя ничего не требуется.'
   assert.deepEqual(pometit(t, 'p_paradoks').filter(x => x.kod === 'tam_gde').map(x => x.fraza), ['Отдых начинается не всегда там, где ребенка берут на руки. Иногда он начинается там, где от тебя ничего не требуется.'])
   assert.deepEqual(pometit('Там, где болит, там и живешь. Это просто.', 'mysl'), [])
-  assert.ok(formatPo('scenka')!.kak.includes('6-8 реплик') && formatPo('golos')!.kak.includes('6-8 реплик'))
-  assert.ok(formatPo('pov_assoc')!.kak.includes('Без сюжета') && !formatPo('p_paradoks')!.kak.includes('объяснение'))
+  // 28.11, разбор залетевших: сценки у живых длиннее (300-440 слов), у нас 8-12 реплик; внутренний голос 6-8
+  assert.ok(formatPo('scenka')!.kak.includes('8-12 реплик'), 'сценка 8-12 реплик')
+  assert.ok(formatPo('golos')!.kak.includes('6-8 реплик'), 'голос 6-8 реплик')
+  assert.ok(formatPo('pov_assoc')!.kak.includes('Без сюжета') && !formatPo('p_paradoks')!.kak.includes('объяснение'), 'ассоциации без сюжета, парадокс без объяснения в рецепте')
 })
 
 ok('живые строки темы: у разных психологов разные, недавние в конце, одна фраза «вокруг», копия ловится (27.11)', () => {
@@ -566,6 +573,15 @@ ok('форматы мысли и сцены 28.11: сцена только у ф
   for (const k of SO_SCENOY) assert.ok(formatPo(k), k)
   for (const k of BEZ_SYUZHETA) assert.ok(!SO_SCENOY.has(k), k)
   for (const k of ['mysl', 'spor', 'pravila', 'kommentariy', 'perevod', 'p_paradoks', 'p_priznanie']) assert.ok(!SO_SCENOY.has(k), k)
+  // «не X, а Y» метится одной фразой или парой соседних, реплики ролей нет (28.11, вырос после правила «находки»)
+  const na = (t: string, kod = 'mysl') => pometit(t, kod).filter(x => x.kod === 'ne_a').map(x => x.fraza)
+  assert.deepEqual(na('Встаете. Не потому, что белье срочное. А потому, что к вам нет претензий. И все.'), ['Не потому, что белье срочное. А потому, что к вам нет претензий.'])
+  assert.deepEqual(na('За откладыванием прячется страх. Дело не в лени, а в страхе.'), ['Дело не в лени, а в страхе.'])
+  assert.deepEqual(na('Мама: Дело не в тебе, а в погоде.\nСын: Ага.', 'scenka'), [], 'реплика роли')
+  assert.ok(!estNeA('Сначала поешь, потом решай. А дальше видно будет.') && estNeA('Тебе нужен не просто учет, а оправдание.'), 'estNeA')
+  // средний род к читателю метится при любой аудитории (28.11, «ты не обязано» у Дмитрия)
+  for (const aud of ['Все', 'В основном женщины', 'В основном мужчины']) assert.equal(pometitRod('Но и ты не обязано всем нравиться.', aud).length, 1, `средний род, ${aud}`)
+  assert.equal(pometitRod('Ты не обязана всем нравиться.', 'В основном женщины').length, 0, 'женский род при женской аудитории не метим')
   const par = formatPo('p_paradoks')!.kak, mysl = formatPo('mysl')!.kak
   assert.ok(!/живая ситуация/.test(par) && /не начинай с «Иногда»/.test(par), par)
   assert.ok(!/на одной живой ситуации/.test(mysl) && /можно без него/.test(mysl), mysl)

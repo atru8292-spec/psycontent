@@ -17,6 +17,7 @@ export const POMETKI: Record<string, string> = {
   moral_konec: 'Мораль в конце текста',
   kopiya_zhizni: 'Почти дословно из живого примера темы (5 слов подряд)',
   tam_gde: 'Парная конструкция «не там, где..., а там, где...»',
+  ne_a: 'Противопоставление «не X, а Y», «не потому, что..., а потому, что...»',
   rod: 'Род читателя не тот, что у аудитории',
   shtamp: 'Дежурная поддержка («это тоже важно», «тоже имеет значение»)',
   sposob: 'Способ или подробности в тексте о мыслях о смерти',
@@ -44,12 +45,18 @@ export function pometitShtamp(text: string): Pometka[] {
 const CHASTICY = '(?:(?:не|же|уже|тоже|опять|снова|ведь|и|все|просто|так|сразу)\\s+){0,2}'
 const ROD_Z = new RegExp(`(?<!\\p{L})(?:ты|вы)\\s+(?:${CHASTICY}\\p{L}{2,}(?:ла|лась)|(?:\\p{L}+\\s+){0,2}(?:сама|одна|должна|готова|рада|виновата|уверена|обязана|сильной))(?!\\p{L})`, 'iu')
 const ROD_M = new RegExp(`(?<!\\p{L})(?:(?:ты|вы)\\s+(?:${CHASTICY}(?:\\p{L}{1,}(?:ал|ял|ел|ил|ыл|ул|ол|ался|ялся|елся|ился)|(?:с|по|за)?мог|(?:при|от)?вык|лег|сел|(?:у|при|на|во|вы|за|подо|по)шел|(?:вы)?рос)|(?:\\p{L}+\\s+){0,2}(?:сам|один|должен|готов|рад|виноват|уверен|обязан|сильным))|сам\\s+(?:видишь|знаешь|понимаешь|решаешь|выбираешь))(?!\\p{L})`, 'iu')
+const ROD_SR = new RegExp(`(?<!\\p{L})(?:ты|вы)\\s+${CHASTICY}(?:обязано|должно|готово|само|одно|виновато|уверено|устало|смогло|сделало|захотело)(?!\\p{L})`, 'iu')
+const NE_A_ODNA = /(?<![а-яё])(?:не\s+потому,?\s+что[^.!?]{1,120},\s*а\s+потому|дело\s+не\s+в\s+[^.!?]{1,80},\s*а\s+в(?![а-яё])|не\s+(?:в|про|о|об)\s+[^.,!?]{1,50},\s*а\s+(?:в|про|о|об)\s|не\s+просто\s+[^.,!?]{1,40},\s*а\s)/iu
+const NE_A_NACH = /^[«"\s]*(?:(?:и|но)\s+)?(?:не\s+потому,?\s+что|дело\s+не\s+в|не\s+то,?\s+(?:что|почему)|это\s+не\s+про)(?![а-яё])/iu
+const ROL = /^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?:,\s*[^:\n]{1,40})?\s*:/u
+export const estNeA = (s: string) => NE_A_ODNA.test(s) || frazy(s).some((f, i, F) => NE_A_NACH.test(f) && /^[«"\s]*А\s/u.test(F[i + 1] || ''))
 // строка с ролью («Мама:», «Я:», «Сестра с ключами:»): до четырех слов перед двоеточием в начале строки
 export const bezRoley = (text: string) => text.split('\n').filter(l => !/^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?: \d)?\s*:/u.test(l)).join('\n')
 export function pometitRod(text: string, auditoriya: string, kod = ''): Pometka[] {
   if (kod === 'voprosy') return []
   const zh = /женщин/i.test(auditoriya), m = /мужчин/i.test(auditoriya)
-  const ploho = (f: string) => (!zh && ROD_Z.test(f)) || (!m && ROD_M.test(f))
+  // средний род к читателю («ты не обязано») не по-русски при любой аудитории (28.11, прогон zhivoy: так модель обходила род)
+  const ploho = (f: string) => ROD_SR.test(f) || (!zh && ROD_Z.test(f)) || (!m && ROD_M.test(f))
   return [...new Set(frazy(bezRoley(text)).filter(ploho))].map(fraza => ({ kod: 'rod', fraza }))
 }
 
@@ -150,6 +157,16 @@ export function pometit(glavnoe: string, kod: string, nadpis = ''): Pometka[] {
     if ((para.match(TAM_GDE) || []).length >= 2 && /(?<![а-яё])(не|иногда|а)(?![а-яё])/iu.test(para)) {
       const i0 = glavnoe.indexOf(F[i]), i1 = glavnoe.indexOf(F[i + 1], i0)
       if (i0 >= 0 && i1 >= 0) { add('tam_gde', glavnoe.slice(i0, i1 + F[i + 1].length)); i++ }
+    }
+  }
+  // «не X, а Y» (28.11: запрет номер один из CLAUDE.md; после правила «находки» вырос с 0 до 4 на 9 текстов, у живых в 7 из 180):
+  // одной фразой («дело не в X, а в Y») или парой соседних («Не потому, что X. А потому, что Y.»); реплики ролей не трогаем
+  for (let i = 0; i < F.length; i++) {
+    if (ROL.test(F[i])) continue
+    if (NE_A_ODNA.test(F[i])) { add('ne_a', F[i]); continue }
+    if (i + 1 < F.length && NE_A_NACH.test(F[i]) && /^[«"\s]*А\s/u.test(F[i + 1])) {
+      const i0 = glavnoe.indexOf(F[i]), i1 = glavnoe.indexOf(F[i + 1], i0)
+      if (i0 >= 0 && i1 >= 0) { add('ne_a', glavnoe.slice(i0, i1 + F[i + 1].length)); i++ }
     }
   }
   if (kod === 'voprosy') {

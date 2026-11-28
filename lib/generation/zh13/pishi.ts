@@ -125,7 +125,9 @@ export function avtorIz(profile: any): Avtor13 {
   const k = parseKlienty(profile?.klienty)
   const gruppy = k.groups.map(c => GRUPPY.find(g => g.kod === c)?.imya.replace(/\s*\(.*\)$/, '')).filter((x): x is string => !!x)
   const golos = s.voiceBrief ? s.voiceBrief.replace(/\n+/g, '; ')
-    : s.toneVerbal ? `так ты отвечаешь клиентам, твоими словами: «${s.toneVerbal}»` : manera(profile?.manera).length ? 'разговорный' : 'спокойный, разговорный'
+    // голос из знакомства это речь на сессии (28.11: «Давайте не будем торопиться» и «Слушай, давай без паники» уходили
+    // в тексты дословно, а тон сессии делал из блога утешение): берем манеру и словечки, фразы целиком нет
+    : s.toneVerbal ? `так ты говоришь с клиентами на сессии: «${s.toneVerbal}». В блоге ты не на сессии: бери отсюда манеру и свои словечки, фразы целиком не повторяй` : manera(profile?.manera).length ? 'разговорный' : 'спокойный, разговорный'
   return {
     rod: profile?.author_gender === 'male' ? 'm' : 'f',
     vy: /на вы/.test(s.address),
@@ -152,20 +154,33 @@ const RODNYE: Record<string, string[]> = {
   pov_scenka: ['pov_assoc', 'ekran'], slyshit: ['ekran', 'pov_assoc'], sebe20: ['istoriya', 'mysl'], dve_zhizni: ['mysl', 'spor'],
   film_bez: ['film_lico'], film_lico: ['film_bez', 'mysl'], golos: ['scenka'], vrednye: ['scenka'], istoriya: ['sebe20'], pov_assoc: ['ekran'],
 }
-export function podobrat(f: Format13, tema: string, situacii: string[], mat: boolean, seed: number, nedavnie: Set<string>): Obrazec13[] {
+// тон живых образцов под манеру психолога (28.11, Арина: «и с матом, и без, и бережные, но живые»): раньше образцы шли
+// только по формату, и бережному психологу могли выпасть жесткие, а прямому спокойные. Прибавка внутри своего уровня
+// (формат по-прежнему важнее тона): образец того же формата, но чужого тона, не уступает образцу чужого формата
+const TON_MANERY: Record<string, RegExp> = {
+  pryamo: /жестк|дерз|прям|злой|резк|язвит|провокац/,
+  ironiya: /ирон|юмор|абсурд|игрив|подкол|самоирон/,
+  berezhno: /спокой|тепл|береж|груст|глубок|тих|нежн|мягк|понима/,
+  posvoyski: /тепл|ирон|жизнен|юмор|самоирон|искрен/,
+  obyasnyayu: /спокой|экспертн|объясн|серьезн/,
+}
+export const tonPodhodit = (ton: string | undefined, manera: string[] = []) => manera.some(m => TON_MANERY[m]?.test((ton || '').toLowerCase()))
+export function podobrat(f: Format13, tema: string, situacii: string[], mat: boolean, seed: number, nedavnie: Set<string>, manera: string[] = []): Obrazec13[] {
+  // разброс по психологу 0-6 (было 0-2): иначе у всех психологов одного тона одни и те же три образца
+  const ton = (x: Obrazec13) => (tonPodhodit(x.ton, manera) ? 8 : 0) + (mat && x.mat ? 3 : 0)
   const svoi = new Set(D.nahodkiTem[tema] || [])
   const ok = (x: Obrazec13) => !x.metod && (mat || !x.mat) && !(f.vid === 'post' && x.format === 'carousel') && !svoi.has(x.id)
     && !taZheTema(tema, x.tekst) && !situacii.some(s => taZheTema(s, x.tekst))
   const kand: { x: Obrazec13; o: number }[] = []
   // находки Инстаграма 19.11 размечены форматами (kody): им первое место; у форматов с одной находкой добираем
   // из родственных (RODNYE), чтобы образцов было 2-3
-  for (const x of D.obrazcy) if (x.kody?.includes(f.kod) && ok(x)) kand.push({ x, o: 100 + (seedIz(`${seed}|${x.id}`) % 3) - (nedavnie.has(x.id) ? 6 : 0) })
+  for (const x of D.obrazcy) if (x.kody?.includes(f.kod) && ok(x)) kand.push({ x, o: 100 + ton(x) + (seedIz(`${seed}|${x.id}`) % 7) - (nedavnie.has(x.id) ? 6 : 0) })
   ;(RODNYE[f.kod] || []).forEach((k, i) => {
-    for (const x of D.obrazcy) if (x.kody?.includes(k) && ok(x) && !kand.some(c => c.x.id === x.id)) kand.push({ x, o: 60 - i * 5 + (seedIz(`${seed}|${x.id}`) % 3) - (nedavnie.has(x.id) ? 6 : 0) })
+    for (const x of D.obrazcy) if (x.kody?.includes(k) && ok(x) && !kand.some(c => c.x.id === x.id)) kand.push({ x, o: 60 - i * 5 + ton(x) + (seedIz(`${seed}|${x.id}`) % 7) - (nedavnie.has(x.id) ? 6 : 0) })
   })
   f.podachi.forEach((p, i) => {
     for (const x of D.obrazcy) if (x.podacha === p && ok(x) && !kand.some(k => k.x.id === x.id))
-      kand.push({ x, o: (f.podachi.length - i) * 10 + (x.format === (f.vid === 'post' ? 'reels' : f.vid) ? 5 : 0) + (mat && x.mat ? 2 : 0) + (seedIz(`${seed}|${x.id}`) % 3) - (nedavnie.has(x.id) ? 6 : 0) })
+      kand.push({ x, o: (f.podachi.length - i) * 10 + (x.format === (f.vid === 'post' ? 'reels' : f.vid) ? 5 : 0) + ton(x) + (seedIz(`${seed}|${x.id}`) % 7) - (nedavnie.has(x.id) ? 6 : 0) })
   })
   kand.sort((a, b) => b.o - a.o || a.x.id.localeCompare(b.x.id))
   const out: Obrazec13[] = []
@@ -282,7 +297,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const avtor: Avtor13 = { ...avtor0, ...(popravki ? { popravki } : {}) }
   const nedavnieObr = new Set<string>(rows.slice(0, 3).flatMap(r => r.z.obrazcy || []))
   // образцы и живой кусок по кругу со своим сдвигом у каждого психолога (27.11): от одного n у всех новых выходили одни и те же
-  const obrazcy = podobrat(f, tema || mysl || '', tema ? situaciiTemy(tema) : [], (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), n + sdvig, nedavnieObr)
+  const obrazcy = podobrat(f, tema || mysl || '', tema ? situaciiTemy(tema) : [], (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), n + sdvig, nedavnieObr, avtor.manera)
   const kuski = D.kuski[f.vid]
   const kusok = kuski[(n + sdvig) % kuski.length]
 
@@ -416,7 +431,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   if (mk) pometki2.push({ kod: 'moral_konec', fraza: mk })
   // очередь переписи (не больше четырех): копия и мораль в конце раньше рода и дежурной поддержки (ревью 28.11)
   // способ в тексте о мыслях о смерти раньше всего
-  const VAZHNOST: Record<string, number> = { sposob: -1, kopiya_zhizni: 0, moral_konec: 1 }
+  const VAZHNOST: Record<string, number> = { sposob: -1, kopiya_zhizni: 0, moral_konec: 1, ne_a: 1 }
   pometki2.sort((x, y) => (VAZHNOST[x.kod] ?? (x.kod === 'rod' || x.kod === 'shtamp' ? 3 : 2)) - (VAZHNOST[y.kod] ?? (y.kod === 'rod' || y.kod === 'shtamp' ? 3 : 2)))
   for (const x of pometki2) if (!pometki.some(y => y.kod === x.kod && y.fraza === x.fraza)) pometki.push(x)
   const pr = await perepisatFrazy({ text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: pometki2, kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '', smert })

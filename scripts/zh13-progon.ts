@@ -17,7 +17,7 @@ import { MODEL_PRICES, USD_TO_RUB_DRAFT } from '../lib/energy'
 const argv = process.argv.slice(2)
 const flag = (n: string) => (argv.find(a => a.startsWith(`--${n}=`)) || '').split('=').slice(1).join('=')
 const NABOR = flag('nabor') || 'zh13'
-const DIR = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', ...(NABOR === 'zh14' ? ['zh14'] : NABOR === 'zh14b' ? ['zh14b'] : NABOR === 'zhivye' ? ['zhivye'] : NABOR === 'zhivye2' ? ['zhivye2'] : NABOR === 'zhivye3' ? ['zhivye3'] : NABOR === 'podpisi' ? ['podpisi'] : NABOR === 'podpisi2' ? ['podpisi2'] : NABOR === 'podpisi3' ? ['podpisi3'] : NABOR === 'podpisA' ? ['podpisA'] : NABOR === 'podpisB' ? ['podpisB2'] : NABOR === 'mysl' ? [`mysl-${flag('papka') || 'novoe'}`] : []))
+const DIR = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', ...(NABOR === 'zh14' ? ['zh14'] : NABOR === 'zh14b' ? ['zh14b'] : NABOR === 'zhivye' ? ['zhivye'] : NABOR === 'zhivye2' ? ['zhivye2'] : NABOR === 'zhivye3' ? ['zhivye3'] : NABOR === 'podpisi' ? ['podpisi'] : NABOR === 'podpisi2' ? ['podpisi2'] : NABOR === 'podpisi3' ? ['podpisi3'] : NABOR === 'podpisA' ? ['podpisA'] : NABOR === 'podpisB' ? ['podpisB2'] : NABOR === 'mysl' ? [`mysl-${flag('papka') || 'novoe'}`] : NABOR === 'zhivoy' ? [`zhivoy-${flag('papka') || 'do'}`] : []))
 // zh14b: 5 текстов zh14 заново после правок 19.11; прошлый текст психолога (для «Слушай» и совета подряд) из zh14
 const ZH14 = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', 'zh14', 'rezultaty.json')
 const USAGE = join(DIR, 'usage.jsonl')
@@ -37,7 +37,27 @@ const FAKTY = 'В 20 лет я вышла замуж за первого пар�
 // zhivye2 (27.11 вечер): тот же набор после правок по оценкам Арины, для сравнения «было / стало»
 // podpisi (28.11): шесть рилсов из набора zhivye у тех же психологов, после правки подписей
 // mysl (28.11): шесть текстов-мыслей до и после правки «сцена не обязательна» (--papka=staroe в копии main, --papka=novoe в ветке)
-const ZADANIYA: { kod: string; mysl?: string; tema?: string; tolkoVybor?: boolean; n?: number; pred?: string; u?: string }[] = NABOR === 'mysl' ? [
+// zhivoy (28.11, Арина: «писать как живые, и с матом, и без, и бережно»): три психолога разного тона, у каждого голос так,
+// как его пишут в знакомстве («как ты говоришь с клиентами»); сравнение всегда с живыми залетевшими того же тона
+const PROFILI: Record<string, any> = {
+  pryamo: { full_name: 'Ольга', author_gender: 'female', reader_address: 'ty', profanity: 'free', manera: ['pryamo'], approaches: ['КПТ'],
+    klienty: { groups: ['otnosheniya', 'rabota', 'trevoga'], age: ['25-45'], gender: 'В основном женщины', format: ['Онлайн'] },
+    tone_verbal: 'Смотри, давай честно. Ты опять тащишь все на себе и ждешь, что кто-то заметит. Никто не заметит, пока сама не скажешь.' },
+  berezhno: { full_name: 'Марина', author_gender: 'female', reader_address: 'vy', profanity: 'no', manera: ['berezhno'], approaches: ['Гештальт'],
+    klienty: { groups: ['roditeli', 'samoocenka'], age: ['25-45', '45+'], gender: 'Все', format: ['Онлайн'] },
+    tone_verbal: 'Я слышу, как вам сейчас тяжело. Давайте не будем торопиться. Расскажите, что для вас сейчас самое трудное.' },
+  ironiya: { full_name: 'Дмитрий', author_gender: 'male', reader_address: 'ty', profanity: 'light', manera: ['ironiya', 'posvoyski'], approaches: ['КПТ', 'Схема-терапия'],
+    klienty: { groups: ['otnosheniya', 'samoocenka'], age: ['25-45'], gender: 'Все', format: ['Онлайн'] },
+    tone_verbal: 'Ну классика. Сначала всех спас, потом лежишь и ненавидишь мир. Я сам так умею, кстати.' },
+}
+const ZADANIYA: { kod: string; mysl?: string; tema?: string; tolkoVybor?: boolean; n?: number; pred?: string; u?: string; prof?: string }[] = NABOR === 'zhivoy' ? [
+  { kod: 'mysl', tema: 'Вина за траты на себя', u: 'olga', prof: 'pryamo' }, { kod: 'p_priznanie', tema: 'Работа на износ', u: 'olga', prof: 'pryamo' },
+  { kod: 'golos', tema: 'Тревожная привязанность', u: 'olga', prof: 'pryamo' },
+  { kod: 'mysl', tema: 'Неумение отдыхать и вина за отдых', u: 'marina', prof: 'berezhno' }, { kod: 'p_paradoks', tema: 'Мамы и взрослые дочери', u: 'marina', prof: 'berezhno' },
+  { kod: 'kommentariy', tema: 'Не знаю, чего хочу', u: 'marina', prof: 'berezhno' },
+  { kod: 'mysl', tema: 'Свекровь и родня', u: 'dmitriy', prof: 'ironiya' }, { kod: 'perevod', tema: 'Отношения без статуса', u: 'dmitriy', prof: 'ironiya' },
+  { kod: 'scenka', tema: 'Перфекционизм', u: 'dmitriy', prof: 'ironiya' },
+] : NABOR === 'mysl' ? [
   { kod: 'mysl', tema: 'Перфекционизм', u: 'psiholog-12' }, { kod: 'p_paradoks', tema: 'Неумение отдыхать и вина за отдых', u: 'psiholog-14' },
   { kod: 'spor', tema: 'Ревность', u: 'psiholog-21' }, { kod: 'p_paradoks', tema: 'Материнское выгорание и декрет', u: 'psiholog-3' },
   { kod: 'mysl', tema: 'Стареющие родители и уход за ними', u: 'psiholog-5' }, { kod: 'kommentariy', tema: 'Тревожная привязанность', u: 'psiholog-22' },
@@ -120,7 +140,8 @@ async function main() {
       }
       if (NABOR === 'podpisB') process.env.PODPIS_TIP_IDX = String(i) // все пять типов подписи по разу
       const pred = z.pred && existsSync(ZH14) ? JSON.parse(readFileSync(ZH14, 'utf8')).find((x: any) => x.key === z.pred)?.meta : undefined
-      const it = await napisat(stubDb((z.n ?? i) * 5 + 1, pred), z.u || '', NABOR === 'podpisi2' || NABOR === 'podpisi3' || NABOR === 'podpisA' || NABOR === 'podpisB' ? { ...PROFIL, full_name: 'Анна', niches: ZADANIYA.map(x => x.tema).filter(Boolean), klienty: { ...PROFIL.klienty, groups: ['trevoga', 'roditeli'] } } : NABOR === 'zhivye' || NABOR === 'zhivye2' || NABOR === 'zhivye3' || NABOR === 'podpisi' || NABOR === 'mysl' ? { ...PROFIL, niches: ZADANIYA.map(x => x.tema).filter(Boolean), klienty: { ...PROFIL.klienty, groups: [] } } : PROFIL, { formatKod: z.kod === 'auto' ? null : z.kod, mysl: z.mysl || null, tema: z.tema || null, fromPostId: null }, [], { bezUcheta: true })
+      const profil = z.prof ? { ...PROFILI[z.prof], niches: ZADANIYA.filter(x => x.prof === z.prof).map(x => x.tema) } : null
+      const it = await napisat(stubDb((z.n ?? i) * 5 + 1, pred), z.u || '', profil ? profil : NABOR === 'podpisi2' || NABOR === 'podpisi3' || NABOR === 'podpisA' || NABOR === 'podpisB' ? { ...PROFIL, full_name: 'Анна', niches: ZADANIYA.map(x => x.tema).filter(Boolean), klienty: { ...PROFIL.klienty, groups: ['trevoga', 'roditeli'] } } : NABOR === 'zhivye' || NABOR === 'zhivye2' || NABOR === 'zhivye3' || NABOR === 'podpisi' || NABOR === 'mysl' ? { ...PROFIL, niches: ZADANIYA.map(x => x.tema).filter(Boolean), klienty: { ...PROFIL.klienty, groups: [] } } : PROFIL, { formatKod: z.kod === 'auto' ? null : z.kod, mysl: z.mysl || null, tema: z.tema || null, fromPostId: null }, [], { bezUcheta: true })
       out.push({ key, kod: z.kod, imya: it.f.imya, vid: it.f.vid, ms: Date.now() - t0, meta: it.meta, problemy: it.proverka.problemy, detali: it.proverka.detali, blizost: it.proverka.blizost, tekst: it.rez.tekst, glavnoe: it.rez.glavnoe, podpis: it.rez.podpis, syroe: it.syroe })
       console.log(`${key}: ${Math.round((Date.now() - t0) / 1000)} с, пометок ${it.meta.pometki.length}, переписано ${it.meta.perepis.filter(x => x.vzyato).length}, проблемы: ${it.proverka.problemy.join(', ') || 'нет'}; всего ${rub().toFixed(2)} ₽`)
     } catch (e: any) {
