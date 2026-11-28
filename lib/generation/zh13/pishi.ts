@@ -15,7 +15,8 @@ import { prompt13, manera, matStroka, podachaStroka, type Avtor13, type Obrazec1
 import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki } from './tekst'
-import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, rubrikaVoprosov, type Pometka } from './pometki'
+import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka } from './pometki'
+import { estSmert, estSmertVhod, estPomosh, vyrezatSposob, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 import { predstavlenie } from './predstavlenie'
 import { podpisZadanie, podpisBlok } from './podpis'
 import { perepisatFrazy, perepisatPodpis, type Perepis } from './perepis'
@@ -53,6 +54,8 @@ export type Meta13 = {
   scenaIspravleno?: SverkaScen['ispravleno']
   predstavlenie?: boolean
   podpisVariant?: string; podpisTip?: string | null
+  // мысли о смерти (28.11): писателю дано правило безопасности; фразы со способом, вырезанные кодом после переписи
+  smert?: boolean; sposobVyrezano?: string[]
 }
 export type Itog13 = { f: Format13; rez: Rezultat13; meta: Meta13; proverka: Proverka; syroe: string; groupId: string | null; avtor: Avtor13 }
 
@@ -181,11 +184,12 @@ export function podobrat(f: Format13, tema: string, situacii: string[], mat: boo
 // 27.11, прогон 2: с тремя строками и «оттолкнись от одной» модель у двух психологов выбирала одну и ту же, самую
 // яркую (паника: оба «в туалете на работе звонит маме»). Теперь одна ситуация на текст (k = 2: ситуация и, если есть,
 // одна фраза «что говорят вокруг»), у каждого психолога своя по кругу: выбирать «самую яркую» не из чего.
-export function primeryZhizni(tema: string, userId: string, bylo: string[], k = 2, krome: string[] = []): string[] {
+// bezSmerti: строки о мыслях о смерти не берем (первый текст человека, юмор, спор), тогда идет следующая ситуация
+export function primeryZhizni(tema: string, userId: string, bylo: string[], k = 2, krome: string[] = [], bezSmerti = false): string[] {
   const t = temaAnkety(tema)
   if (!t || !t.situacii.length) return []
   // своя мысль: строки, у которых общая цепочка 5 слов с мыслью автора, не даем (иначе слова автора метились бы копией)
-  const chuzhie = (xs: string[]) => xs.filter(x => !krome.some(m => obshieCepochki(x, m, 5).length))
+  const chuzhie = (xs: string[]) => xs.filter(x => !krome.some(m => obshieCepochki(x, m, 5).length) && !(bezSmerti && estSmertVhod(x)))
   const svezhie = (xs: string[]) => [...xs.filter(x => !bylo.includes(x)), ...xs.filter(x => bylo.includes(x))]
   const s = svezhie(peremeshat(chuzhie(t.situacii), seedIz(`${userId}|${t.tema}`)))
   const v = svezhie(peremeshat(chuzhie(t.vokrug || []), seedIz(`${userId}|vokrug|${t.tema}`)))
@@ -193,9 +197,9 @@ export function primeryZhizni(tema: string, userId: string, bylo: string[], k = 
 }
 
 // своя мысль: примеры только из темы анкеты, похожей на мысль (по названию темы или ее ситуациям)
-function primeryDlyaMysli(mysl: string, temy: string[], userId: string, bylo: string[]): string[] {
+function primeryDlyaMysli(mysl: string, temy: string[], userId: string, bylo: string[], bezSmerti = false): string[] {
   for (const t of temy) {
-    if (pohozhe(mysl, t) || situaciiTemy(t).some(x => pohozhe(mysl, x))) return primeryZhizni(t, userId, bylo, 2, [mysl])
+    if (pohozhe(mysl, t) || situaciiTemy(t).some(x => pohozhe(mysl, x))) return primeryZhizni(t, userId, bylo, 2, [mysl], bezSmerti)
   }
   return []
 }
@@ -225,10 +229,6 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     tema = (z.tema || origin?.z?.tema || '').trim() || null
     if (!tema) tema = temaPoKrugu(temy, n, rows)
   }
-  // «другой формат» на ту же мысль: примеры жизни те же, что у исходного текста (если у него они были)
-  const primery = origin && primeryIz(origin.z).length ? primeryIz(origin.z)
-    : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit) : primeryZhizni(tema!, userId, bylyeSit)
-
   const uchet = opts?.bezUcheta ? undefined : userId
   // факты о себе: своя мысль или банк историй профиля; сцена: проверенная под тему (sceny.json)
   const istoriiAvtora = buildAuthorSettings(profile).stories.map(x => x.text).filter(Boolean)
@@ -265,6 +265,14 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     vybor = vybratFormat(rang.map(x => x.kod), istoriyaSmesi, n, usl)
   }
   const f = formatPo(vybor.kod)!
+  // «другой формат» на ту же мысль: примеры жизни те же, что у исходного текста (если у него они были).
+  // Строки о мыслях о смерти (28.11): не в самом первом тексте человека, не в черном юморе и вредном совете и не
+  // в форматах спора (спорный тезис, парадокс, разоблачение); выбор идет внутри, поэтому берется следующая ситуация.
+  // Если они остались (или они в теме и мысли автора), писатель получает правило безопасности (lib/mysli-o-smerti.ts)
+  const bezSmerti = n === 0 || f.cel === 'spor' || NE_DLYA_SMERTI.has(f.kod)
+  const primery = origin && primeryIz(origin.z).length ? primeryIz(origin.z).filter(x => !(bezSmerti && estSmertVhod(x)))
+    : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit, bezSmerti) : primeryZhizni(tema!, userId, bylyeSit, 2, [], bezSmerti)
+  const smert = estSmertVhod(mysl, tema, ...primery)
   const opory = oporyPsihologa(profile?.approaches)
   const posledOpory = rows.map(r => r.z.opora).filter(Boolean)
   const opora = vybratOporu(opory, n, posledOpory)
@@ -289,7 +297,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const podpisZ = podpisZadanie(f.kod, n + sdvig, userId)
   const podpisBezMorali = async (rez: Rezultat13, a: Avtor13, _mysl: string | null, _povod: string | null, voprosToje: boolean): Promise<Perepis | null> => {
     if (!rez.podpis) return null
-    const moral = podpisMoral(rez.podpis), perev = podpisPerevertysh(rez.podpis), vopros = voprosToje && podpisVoprosPloho(rez.podpis)
+    // подпись с фразой о специалисте в тексте о мыслях о смерти моралью не переписываем: фраза могла бы пропасть
+    const moral = podpisMoral(rez.podpis) && !estPomosh(rez.podpis), perev = podpisPerevertysh(rez.podpis), vopros = voprosToje && podpisVoprosPloho(rez.podpis)
     const rolik = `${rez.nadpis || ''}\n${rez.glavnoe}`
     const peresk = f.vid !== 'post' && podpisPereskaz(rez.podpis, rolik)
     if (!moral && !perev && !vopros && !peresk) return null
@@ -308,6 +317,19 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     return true
   }
 
+  // способ в тексте о мыслях о смерти, который перепись не убрала (нет времени, ошибка вызова, снова способ):
+  // вырезаем целой фразой, безопасность важнее гладкости
+  // все вхождения во всех полях, надпись тоже; решение «текст о смерти» одно на весь текст (подпись сама может быть без слов о смерти)
+  const vyrezatSposobIz = (r: Rezultat13, smertDano: boolean): string[] => {
+    const vse: string[] = []
+    const est = smertDano || estSmert(`${r.tekst}\n${r.nadpis || ''}`)
+    for (const k of ['tekst', 'glavnoe', 'podpis', 'nadpis'] as const) {
+      const v = vyrezatSposob(r[k] || '', est)
+      if (v.vyrezano.length) { r[k] = v.tekst; vse.push(...v.vyrezano) }
+    }
+    return [...new Set(vse)]
+  }
+
   // карусель: рецепт zh6, как на проде (оценки Арины 19.11: карусели zh13 слабые во всех вариантах)
   if (f.zh6) {
     const ctx = await buildContext(db, userId, profile)
@@ -317,7 +339,9 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     if (/мужчин/i.test(avtor.gender || '')) ctx.settings.readerGenderRule = 'о читателе в мужском роде'
     else if (!/женщин/i.test(avtor.gender || '')) ctx.settings.readerGenderRule = 'без родовых окончаний'
     // поправки по «Не совсем» и в карусели (ревью 26.11: иначе «учтем» было бы неправдой для каруселей)
-    const pz = [podachaStroka(avtor.manera, 'avtor'), popravkiIz(feedback, 'avtor')].filter(Boolean).join(' ')
+    // строки жизни в карусель zh6 не передаются, поэтому повод для правила только тема и мысль автора (ревью 28.11)
+    const smertK = estSmertVhod(mysl, tema)
+    const pz = [podachaStroka(avtor.manera, 'avtor'), popravkiIz(feedback, 'avtor'), smertK ? PRAVILO_SMERT : ''].filter(Boolean).join(' ')
     if (pz) ctx.settings.popravki = pz
     const req: GenRequest = { topic: tema || (mysl || '').slice(0, 300), format: 'carousel', intent: null, intentChoices: null, userDetail: mysl }
     const r = await zh6Write(ctx, req)
@@ -325,18 +349,20 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     const rez = razobrat(syroe, f)
     podoydetIzRanga(rez)
     const pp = await podpisBezMorali(rez, avtor, mysl, null, true)
+    const sposobVyrezano = vyrezatSposobIz(rez, smertK)
     const podpisDoPred = rez.podpis
     const predK = dobavitPredstavlenie(rez)
-    const proverka = proverit({ f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [], kusok: '', opora: '', poslednyayaOpora: null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || ''), mysl, proshlyy })
+    const proverka = proverit({ f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [], kusok: '', opora: '', poslednyayaOpora: null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || ''), mysl, proshlyy, smert: smertK })
     if (pp) proverka.detali.perepis = [pp]
     const meta: Meta13 = {
       kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery: [], opora: '', huk: null, hukVid: 'net', cel: vybor.cel, rang, vyborPochemu: vybor.pochemu, obrazcy: [], kusok: '', dvizhok: 'zh6', zh4: (r as any).zh4 || null, predstavlenie: predK,
       kakSnyat: [], podoydet: rez.podoydet, nadpis: '', podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki: 1, pometki: [], perepis: pp ? [pp] : [],
+      ...(smertK ? { smert: smertK } : {}), ...(sposobVyrezano.length ? { sposobVyrezano } : {}),
     }
     return { f, rez, meta, proverka, syroe, groupId: origin?.group_id || null, avtor }
   }
 
-  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null })
+  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert })
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
       const ms = Math.min(max, deadline - Date.now())
@@ -383,25 +409,29 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // остальные пометки: перепись только помеченной фразы, текст вокруг не трогаем
   // плюс повтор обращения («Слушай,») в тексте или подряд с прошлым текстом (место может быть в подписи) и мораль
   // в конце текста: переписываются так же, одной фразой; копия живой строки темы первой (переписей не больше четырех)
-  const pometki2 = [...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`), ...(perepisCelikom?.vzyato ? pometit(rez.glavnoe, f.kod, rez.nadpis) : pometki), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy)]
-  const mk = moralKonca(f, rez.tekst, rez.glavnoe, mysl)
+  const pometki2 = [...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`), ...pometitSposob(`${rez.nadpis || ''}\n${rez.glavnoe}\n${rez.podpis}`, smert), ...(perepisCelikom?.vzyato ? pometit(rez.glavnoe, f.kod, rez.nadpis) : pometki), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy)]
+  // фраза о том, что с такими мыслями идут к специалисту, моралью не считается: перепись могла бы ее убрать
+  const mk0 = moralKonca(f, rez.tekst, rez.glavnoe, mysl)
+  const mk = mk0 && !estPomosh(mk0) ? mk0 : null
   if (mk) pometki2.push({ kod: 'moral_konec', fraza: mk })
   // очередь переписи (не больше четырех): копия и мораль в конце раньше рода и дежурной поддержки (ревью 28.11)
-  const VAZHNOST: Record<string, number> = { kopiya_zhizni: 0, moral_konec: 1 }
+  // способ в тексте о мыслях о смерти раньше всего
+  const VAZHNOST: Record<string, number> = { sposob: -1, kopiya_zhizni: 0, moral_konec: 1 }
   pometki2.sort((x, y) => (VAZHNOST[x.kod] ?? (x.kod === 'rod' || x.kod === 'shtamp' ? 3 : 2)) - (VAZHNOST[y.kod] ?? (y.kod === 'rod' || y.kod === 'shtamp' ? 3 : 2)))
   for (const x of pometki2) if (!pometki.some(y => y.kod === x.kod && y.fraza === x.fraza)) pometki.push(x)
-  const pr = await perepisatFrazy({ text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: pometki2, kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '' })
+  const pr = await perepisatFrazy({ text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: pometki2, kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '', smert })
   for (const x of pr.perepis) if (x.vzyato) { rez.tekst = rez.tekst.replace(x.do, x.posle); rez.glavnoe = rez.glavnoe.replace(x.do, x.posle); rez.podpis = rez.podpis.replace(x.do, x.posle) }
   // подпись с моралью: переписываем только подпись (своя мысль в конце текста моралью не считается, подпись проверяем всегда)
   const pp = await podpisBezMorali(rez, avtor, mysl, f.kod === 'voprosy' ? null : 'vopros', false)
   if (pp) pr.perepis.push(pp)
+  const sposobVyrezano = vyrezatSposobIz(rez, smert)
   // проверка качества смотрит подпись без представления: иначе «Знакомо?» в конце пряталось бы за ним (ревью 28.11)
   const podpisDoPred = rez.podpis
   const pred = dobavitPredstavlenie(rez)
 
   const proverka = proverit({
     f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: obrazcy.map(x => x.tekst), kusok: kusok.tekst,
-    opora, poslednyayaOpora: posledOpory[0] || null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || ''), mysl, proshlyy,
+    opora, poslednyayaOpora: posledOpory[0] || null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || ''), mysl, proshlyy, smert,
   })
   if (scenaF) {
     if (scenaIspravleno.length) proverka.detali.scena = scenaIspravleno
@@ -416,6 +446,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery, opora, huk: huk || null, predstavlenie: pred, podpisVariant: podpisZ.variant, podpisTip: podpisZ.tip, obrazcy: obrazcy.map(x => x.id), kusok: kusok.id,
     kakSnyat: rez.kakSnyat, podoydet: rez.podoydet, nadpis: rez.nadpis, podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki,
     pometki, perepis: pr.perepis, ...(perepisCelikom ? { perepisCelikom } : {}), pary: p.pary,
+    ...(smert ? { smert } : {}), ...(sposobVyrezano.length ? { sposobVyrezano } : {}),
     cel: vybor.cel, hukVid: vybor.huk, rang, vyborPochemu: vybor.pochemu, scena: f.trebuet === 'scena' ? scena?.id || null : null,
     ...(scenaIspravleno.length ? { scenaIspravleno } : {}),
   }

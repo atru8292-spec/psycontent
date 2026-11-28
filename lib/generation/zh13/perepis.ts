@@ -9,6 +9,7 @@ import { aforizm, estGlagol, obshieCepochki } from './tekst'
 import { podpisPerevertysh, kontrast } from './proverka'
 import { ochistit13, slova, frazy } from './tekst'
 import { PEREPIS_PODSKAZKA } from './pravki'
+import { estSmert, estSposob, estPomosh } from '@/lib/mysli-o-smerti'
 
 export type Perepis = { kod: string; do: string; posle: string; vzyato: boolean; pochemu?: string }
 
@@ -25,6 +26,7 @@ export async function perepisatFrazy(o: {
   deadline: number; userId?: string; knownNames: string[]
   primery?: string[]   // живые строки темы: новая фраза на месте копии не должна снова совпадать с ними (27.11)
   auditoriya?: string  // пол аудитории из анкеты: новая фраза на месте пометки рода не должна снова быть с родом
+  smert?: boolean      // писателю дано правило о мыслях о смерти: новая фраза без способа даже без слов о смерти
 }): Promise<{ text: string; perepis: Perepis[] }> {
   const zadachi = o.pometki.filter((p, i, a) => p.kod !== 'adresat' && o.text.includes(p.fraza) && a.findIndex(q => q.fraza === p.fraza) === i).slice(0, 4)
   const perepis: Perepis[] = []
@@ -37,7 +39,8 @@ export async function perepisatFrazy(o: {
     try {
       const pd = PEREPIS_PODSKAZKA[p.kod]
       const user = [
-        'Скажи эту фразу проще и живее, смысл не меняй.',
+        // способ: смысл как раз меняем, убираем «как и чем» (ревью 28.11: «смысл не меняй» спорило с подсказкой)
+        p.kod === 'sposob' ? 'Перепиши эту фразу без способа и подробностей, мысль и чувство оставь.' : 'Скажи эту фразу проще и живее, смысл не меняй.',
         `<фраза>\n${p.fraza}\n</фраза>`,
         pd ? `${pd.chto}${pd.para ? ` Например, было: «${pd.para.bylo}», живо: «${pd.para.zhivo}». Слова примера не бери.` : ''}` : '',
         `Рядом в тексте (для смысла, это не трогай):\n${sosedi(o.text, p.fraza)}`,
@@ -61,6 +64,10 @@ export async function perepisatFrazy(o: {
       else if (p.kod === 'kopiya_zhizni' && (o.primery || []).some(x => obshieCepochki(nov, x, 5).length)) pochemu = 'снова копия'
       else if (p.kod === 'rod' && pometitRod(nov, o.auditoriya || '', o.kod).length) pochemu = 'снова род'
       else if (pometitShtamp(nov).length) pochemu = 'снова дежурная поддержка'
+      // в тексте о мыслях о смерти новая фраза без способа (у любой пометки, и если о смерти заговорила сама новая фраза)
+      else if ((o.smert || estSmert(o.text) || estSmert(nov)) && estSposob(nov)) pochemu = 'снова способ'
+      // фраза о том, что с такими мыслями идут к специалисту, при переписи не теряется
+      else if (estPomosh(p.fraza) && !estPomosh(nov)) pochemu = 'пропал специалист'
       else if (/<|>|^(Речь|Подпись|Текст на экране)\s*:/i.test(nov)) pochemu = 'метки'
       return { kod: p.kod, do: p.fraza, posle: nov, vzyato: !pochemu, ...(pochemu ? { pochemu } : {}) }
     } catch {
@@ -111,6 +118,9 @@ export async function perepisatPodpis(o: {
     else if (o.auditoriya !== undefined && pometitRod(nov, o.auditoriya).length) pochemu = 'род'
     else if (slova(nov).length > Math.max(90, slova(o.podpis).length * 1.5)) pochemu = 'длиннее'
     else if (/^(можно|иногда)(?![а-яё])/i.test(nov)) pochemu = 'шаблон начала'
+    // фраза о специалисте в подписи текста о мыслях о смерти не теряется; способ не появляется
+    else if (estPomosh(o.podpis) && !estPomosh(nov)) pochemu = 'пропал специалист'
+    else if ((estSmert(o.glavnoe) || estSmert(nov)) && estSposob(nov)) pochemu = 'способ'
     return { ...base, posle: nov, vzyato: !pochemu, ...(pochemu ? { pochemu } : {}) }
   } catch {
     return { ...base, posle: '', vzyato: false, pochemu: 'ошибка вызова' }

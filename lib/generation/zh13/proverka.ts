@@ -70,6 +70,7 @@ export function moralKonca(f: Format13, tekst: string, glavnoe: string, mysl?: s
 }
 import type { Format13 } from './formaty'
 import { POMETKI } from './pometki'
+import { frazySposob, netPomoshchi, estPomosh } from '@/lib/mysli-o-smerti'
 import { TEKSTY_PRAVOK } from './pravki'
 import { PODPISI } from './prompt'
 import { PODPISI_PUL } from './podpis'
@@ -78,6 +79,8 @@ export const PROBLEMY: Record<string, string> = {
   moral: 'Мораль или вывод в конце',
   vopros_konec: 'Вопрос подписчикам в конце',
   pereskaz: 'Подпись пересказывает ролик',
+  smert_bez_pomoshchi: 'Мысли о смерти без фразы о специалисте',
+  smert_sposob: 'Способ в тексте о мыслях о смерти',
   podozhdi: 'Хук «Подожди,»',
   podpis_shablon: 'Подпись по шаблону («Иногда», «Можно ... и ...»)',
   povtor_podpisi: 'Начало подписи повторяется (больше 15% за неделю)',
@@ -121,6 +124,7 @@ export function proverit(o: {
   mysl?: string | null
   proshlyy?: string        // прошлый текст психолога (основной текст и подпись): повтор совета с числом
   nadpis?: string          // надпись рилса: пересказ подписи меряется по ролику целиком, как при переписи
+  smert?: boolean          // писателю дано правило о мыслях о смерти (lib/mysli-o-smerti.ts)
 }): Proverka {
   const { f } = o
   const osn = osnova(o.tekst, f.vid) || o.glavnoe
@@ -132,8 +136,9 @@ export function proverit(o: {
   // мораль: конец текста (кроме сценки и сессии, там конец это реплика) или любая фраза подписи
   // текст из своей мысли: ее повтор в конце моралью не считаем (решение Арины 19.11)
   const povtorMysli = !!o.mysl && (pohozhe(konec, o.mysl) || shodstvo(konec, o.mysl) > 0.4 || shodstvo(o.mysl, konec) > 0.4)
-  const moralKonec = !['sessiya', 'scenka'].includes(f.vyvod) && aforizm(konec) && !povtorMysli
-  const moralPodpis = podpisMoral(o.podpis)
+  // фраза о специалисте в тексте о мыслях о смерти моралью не считается
+  const moralKonec = !['sessiya', 'scenka'].includes(f.vyvod) && aforizm(konec) && !povtorMysli && !estPomosh(konec)
+  const moralPodpis = podpisMoral(o.podpis) && !estPomosh(o.podpis)
   if (moralKonec || moralPodpis) { problemy.push('moral'); detali.moral = moralPodpis ? o.podpis : konec }
   if (o.podpis && podpisPerevertysh(o.podpis)) { problemy.push('perevertysh'); detali.perevertysh = o.podpis }
   if (o.podpis && f.vid !== 'post' && podpisPereskaz(o.podpis, `${o.nadpis || ''}\n${o.glavnoe}`)) { problemy.push('pereskaz'); detali.pereskaz = o.podpis }
@@ -152,6 +157,12 @@ export function proverit(o: {
 
   if (/<\/?[а-яa-z ]{3,}>/iu.test(o.tekst) || /(?:^|\n)\s*(Образец|Живой кусок|Как снять|Подойдет еще)\s*:?/iu.test(o.glavnoe)) problemy.push('metki')
   // «ё» и длинные тире чистит ochistit13 до показа: проблема, только если они дошли до текста
+  // текст о мыслях о смерти (28.11): без фразы, что с частыми такими мыслями идут к специалисту, или со способом
+  // весь текст с надписью: то, что уходит человеку (ревью 28.11: надпись и остаток в tekst иначе не видны)
+  const vse = `${o.nadpis || ''}\n${o.tekst}`
+  if (netPomoshchi(vse)) problemy.push('smert_bez_pomoshchi')
+  const sposob = frazySposob(frazy(vse), vse, o.smert)
+  if (sposob.length) { problemy.push('smert_sposob'); detali.sposob = sposob }
   if (/[ёЁ]/.test(o.tekst)) problemy.push('yo')
   if (/[—–]/.test(o.tekst)) problemy.push('tire')
 

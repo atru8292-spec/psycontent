@@ -2,6 +2,7 @@
 // мат, метафоры, обрывки и неровный ритм не трогаем, слова не запрещаем. Пометка это фраза текста и ее код;
 // перепись делает perepis.ts одним коротким вызовом на фразу.
 import { frazy, slova, obshieCepochki, nGrams } from './tekst'
+import { frazySposob } from '@/lib/mysli-o-smerti'
 
 export type Pometka = { kod: string; fraza: string }
 export const POMETKI: Record<string, string> = {
@@ -18,7 +19,12 @@ export const POMETKI: Record<string, string> = {
   tam_gde: 'Парная конструкция «не там, где..., а там, где...»',
   rod: 'Род читателя не тот, что у аудитории',
   shtamp: 'Дежурная поддержка («это тоже важно», «тоже имеет значение»)',
+  sposob: 'Способ или подробности в тексте о мыслях о смерти',
 }
+
+// Способ в тексте о мыслях о смерти (28.11, lib/mysli-o-smerti.ts): фраза переписывается первой, остаток вырезает pishi.ts
+// smert: писателю дано правило (повод в строках, теме или мысли): ищем способ, даже если в тексте нет слов о смерти
+export const pometitSposob = (text: string, smert = false): Pometka[] => frazySposob(frazy(text), text, smert).map(fraza => ({ kod: 'sposob', fraza }))
 
 // Дежурная поддержка (28.11, Арина: «Твое «мне не хочется продолжать» тоже имеет значение» непонятно): «это тоже важно»,
 // «тоже имеет значение», «тебе тоже нужны силы». У 209 живых текстов zh13/dannye.json ни разу, у наших 8 на 96.

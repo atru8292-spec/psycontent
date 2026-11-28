@@ -4,7 +4,10 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { FORMATY, formatPo, vybratAuto, KRUG_AUTO } from '../lib/generation/zh13/formaty'
 import { OPORY, oporyPsihologa, vybratOporu } from '../lib/generation/zh13/opory'
-import { prompt13 } from '../lib/generation/zh13/prompt'
+import { prompt13, SO_SCENOY, BEZ_SYUZHETA } from '../lib/generation/zh13/prompt'
+import { estSmert, estSmertVhod, frazySposob, netPomoshchi, PRAVILO_SMERT, NE_DLYA_SMERTI, vyrezatSposob, estPomosh } from '../lib/mysli-o-smerti'
+import { parseCarouselText } from '../lib/carousel/parse'
+import { pometitSposob } from '../lib/generation/zh13/pometki'
 import { razobrat } from '../lib/generation/zh13/razbor'
 import { proverit, povtoryOborotov, podpisMoral, podpisVopros, podpisVoprosPloho, podpisPereskaz, dolyaPereskaza } from '../lib/generation/zh13/proverka'
 import { podobrat, avtorIz, primeryZhizni } from '../lib/generation/zh13/pishi'
@@ -15,6 +18,7 @@ import { anketaTopics } from '../lib/first-topic'
 import { zh13Dlya } from '../lib/generation/zh13/flag'
 import { vysheePoroga } from '../lib/generation/zh13/kachestvo-db'
 import { situaciiTemy, temaAnkety, GRUPPY } from '../lib/anketa'
+import dannyeZh13 from '../lib/generation/zh13/dannye.json'
 import { pometit, rubrikaVoprosov, pometitKopiyuZhizni, pometitRod, pometitShtamp } from '../lib/generation/zh13/pometki'
 import { TEKSTY_PRAVOK, paryDlya, gruppaPar } from '../lib/generation/zh13/pravki'
 import { progonSmesi } from './zh13-smes'
@@ -106,9 +110,13 @@ ok('промпт: образцы, опора, ритм своего формат
     assert.ok(!p.user.includes('Светину дочку'), 'пример вопросов маме в промпте')
     // живые строки темы образцом, свою ситуацию писатель придумывает (27.11)
     assert.ok(p.user.includes('Так эта тема выглядит в жизни у живых людей: партнер не отвечает час, а в голове уже авария; мама говорит: «это от усталости».'), f.kod)
-    // 27.11 после прогона: «оттолкнись от одной из строк» (строки у психологов разные), у формата без сюжета свое
+    // 27.11 после прогона: «оттолкнись от одной из строк» (строки у психологов разные), у формата без сюжета свое;
+    // 28.11: «оттолкнись» только у форматов со сценой, у форматов мысли строка подсказкой, сцена не обязательна
     if (f.kod === 'pov_assoc') assert.ok(p.user.includes('бери такое же, но свое') && !p.user.includes('Оттолкнись'), f.kod)
-    else assert.ok(p.user.includes('Оттолкнись от этого: та же жизнь, но свои детали и свои слова.') && p.user.includes('даже то, что боится сказать вслух'), f.kod)
+    else if (SO_SCENOY.has(f.kod)) assert.ok(p.user.includes('Оттолкнись от этого: та же жизнь, но свои детали и свои слова.') && p.user.includes('даже то, что боится сказать вслух') && !p.user.includes('Сцена не обязательна'), f.kod)
+    else assert.ok(p.user.includes('Это подсказка, о чем говорить') && p.user.includes('Сцена не обязательна: хватит примера в одну фразу') && !p.user.includes('Оттолкнись'), f.kod)
+    assert.ok(!p.user.includes('Текст держится на ситуации'), `${f.kod}: правило понятности снова требует ситуацию`)
+    assert.ok(!p.user.includes('мысли о смерти'), `${f.kod}: правило о смерти без повода`)
     assert.ok(p.user.includes('Как ты смотришь на людей (это твой взгляд; что писать, сказано выше)'), f.kod)
     // совет как у живых: не в каждом тексте, один, без оговорок (оценки Арины 27.11)
     assert.ok(p.user.includes('Совет нужен не в каждом тексте') && !p.user.includes('учитывать, что в жизни бывает по-разному'), f.kod)
@@ -446,6 +454,121 @@ ok('правки 19.11 после zh14: обращение, перевертыш
   const dz = 'Попробуй начать с недорогой покупки.\n\nЗадача не в том, чтобы никогда не жалеть. А в том, чтобы сожаление можно было пережить без наказания себя.'
   assert.equal(moralKonca(formatPo('dve_zhizni')!, dz, dz, null), 'Задача не в том, чтобы никогда не жалеть. А в том, чтобы сожаление можно было пережить без наказания себя.')
   assert.equal(moralKonca(formatPo('mysl')!, 'Тревога не враг. Попросить о помощи можно всегда.', 'Тревога не враг. Попросить о помощи можно всегда.', 'попросить о помощи можно всегда'), null)
+})
+
+ok('мысли о смерти 28.11: узнаем желание не жить, не страх смерти и не «как жить»; способ и путь к помощи', () => {
+  for (const x of ['приходит мысль: если меня не станет, всем будет проще', 'пугает собственная мысль: я больше не хочу жить', 'Иногда жить не хочется совсем', 'думаешь, что без меня им будет легче', 'мысли о самоубийстве', 'Я не хочу жить.'])
+    assert.ok(estSmert(x), `не узнали: ${x}`)
+  for (const x of ['боюсь умереть от инфаркта', 'хочу жить спокойно', 'не хочу жить с мамой', 'я больше не хочу жить как раньше', 'не хочу жить так дальше', 'устала так, что хочется исчезнуть', 'психиатр подберет таблетки', 'я больше не вытяну эту смену'])
+    assert.ok(!estSmert(x), `лишнее: ${x}`)
+  // на входе шире: строка Арины про маму ночью
+  assert.ok(estSmertVhod(null, 'с маленьким ребенком бывают ночи, когда думаешь: я больше не вытяну, и пугаешься этой мысли'))
+  const t = 'Иногда приходит мысль: если меня не станет, всем будет проще. Хочется выйти из окна. Психиатр подберет таблетки.'
+  assert.deepEqual(frazySposob(t.split(/(?<=\.)\s+/), t), ['Хочется выйти из окна.'])
+  assert.deepEqual(pometitSposob(t).map(x => x.kod), ['sposob'])
+  // без мыслей о смерти «окно» и «повесить» не способ
+  assert.deepEqual(pometitSposob('Попросить открыть окно в автобусе страшно. Повесила куртку и села.'), [])
+  assert.ok(!netPomoshchi(t), 'психиатр в тексте есть')
+  assert.ok(netPomoshchi('Иногда приходит мысль: если меня не станет, всем будет проще. Так бывает у многих.'))
+  assert.ok(!netPomoshchi('Обычный текст про усталость.'))
+  // живые тексты zh13: мыслей о смерти почти нет, способа нет ни у одного
+  const zhivye = (dannyeZh13.obrazcy as { tekst: string }[]).map(x => x.tekst)
+  const sm = zhivye.filter(x => estSmert(x))
+  assert.ok(sm.length <= 3, `у живых мысли о смерти ${sm.length}`)
+  for (const x of zhivye) assert.deepEqual(pometitSposob(x), [], 'способ у живого текста')
+})
+
+ok('мысли о смерти 28.11: правило в промпте только по поводу; не в первом тексте, не в юморе и споре; не темой дня', () => {
+  const a = avtorIz({ author_gender: 'female', reader_address: 'ty', profanity: 'no', approaches: ['КПТ'], klienty: { groups: [], age: [], gender: 'Все', format: [] } })
+  const f = formatPo('mysl')!
+  const baza = { f, tema: 'Депрессия и апатия', mysl: null, primery: ['приходит мысль: если меня не станет, всем будет проще'], opora: 'опора', huk: '', obrazcy: [], kusok: 'кусок' }
+  assert.ok(prompt13(a, { ...baza, smert: true }).user.includes(PRAVILO_SMERT))
+  assert.ok(!prompt13(a, baza).user.includes(PRAVILO_SMERT))
+  assert.ok(/психиатру или психотерапевту сразу/.test(PRAVILO_SMERT) && /Номеров телефонов не пиши/.test(PRAVILO_SMERT) && !/[ёЁ—–]/.test(PRAVILO_SMERT))
+  for (const k of NE_DLYA_SMERTI) assert.ok(formatPo(k), k)
+  // строки Арины лежат в своих темах
+  assert.ok(situaciiTemy('Депрессия и апатия').includes('приходит мысль: если меня не станет, всем будет проще'))
+  assert.ok(situaciiTemy('Депрессия и апатия').includes('пугает собственная мысль: я больше не хочу жить'))
+  assert.ok(situaciiTemy('Материнское выгорание и декрет').some(x => x.startsWith('с маленьким ребенком бывают ночи')))
+  // тема дня: строки о смерти на экран не выходят ни у одного психолога
+  for (let i = 0; i < 400; i++) for (const t of anketaTopics(['Депрессия и апатия', 'Материнское выгорание и декрет'], `u${i}`)) assert.ok(!estSmertVhod(t), `тема дня: ${t}`)
+})
+
+ok('мысли о смерти, ревью 28.11: формы на «ты» и в третьем лице, без ложных «как жить», «умереть от стыда», «не будет дома»', () => {
+  for (const x of ['ты больше не хочешь жить', 'клиентка говорит, что не хочет жить', 'Я не хотела жить', 'приходит мысль, что всем будет проще без тебя', 'если тебя не станет', 'лучше бы тебя не было', 'всем без меня будет проще', 'нет смысла жить', 'жить незачем', 'уснуть и не проснуться', 'хочешь умереть', 'хотела умереть', 'не хочется жить.'])
+    assert.ok(estSmert(x), `не узнали: ${x}`)
+  for (const x of ['не хочу жить, как мама', 'я больше не хочу жить, как раньше', 'не хочу жить чужой жизнью', 'не хочу жить для других', 'не хочу жить прошлым', 'когда меня не будет дома', 'если меня не будет рядом', 'когда меня не станет, поймешь', 'хочу свести счеты', 'лучше умереть, чем выступать', 'хочется умереть от стыда', 'Отвезите меня домой, я хочу умереть там'])
+    assert.ok(!estSmert(x), `лишнее: ${x}`)
+  const s = (x: string) => frazySposob([x], x, true).length > 0
+  for (const x of ['хочется спрыгнуть с балкона', 'сброситься с девятого этажа', 'броситься под поезд', 'отравиться', 'утопиться', 'накопила таблетки', 'выпил все таблетки', 'режу себя', 'стоишь на краю крыши', 'выйти в окно'])
+    assert.ok(s(x), `способ не найден: ${x}`)
+  for (const x of ['прыгнуть выше головы', 'Смотришь из окна на двор', 'Застреваешь в петле мыслей', 'Все вскрылось на сессии', 'психиатр подберет таблетки'])
+    assert.ok(!s(x), `лишний способ: ${x}`)
+  // путь к помощи
+  assert.ok(estPomosh('Если такие мысли не отпускают, к психотерапевту сразу.') && estPomosh('обратиться за помощью') && estPomosh('к психологам'))
+  assert.ok(!estPomosh('я как специалист скажу') && !estPomosh('врач сказал, что все в порядке') && !estPomosh('мне никто не поможет'))
+})
+
+ok('мысли о смерти, ревью 28.11: вырезание всех вхождений с метками, надпись, пустой слайд, флаг правила', () => {
+  // дубль в речи и подписи: в tekst не остается ни одного
+  const t = 'Речь: Иногда приходит мысль: если меня не станет, всем будет проще. Хочется шагнуть из окна.\n\nПодпись: Хочется шагнуть из окна. Так бывает у многих.'
+  const v = vyrezatSposob(t)
+  assert.ok(!/шагнуть/.test(v.tekst), v.tekst)
+  assert.ok(v.tekst.includes('Речь: Иногда приходит мысль: если меня не станет, всем будет проще.') && v.tekst.includes('Подпись: Так бывает у многих.'), v.tekst)
+  // роль в сценке сохраняется, пустая реплика уходит целиком
+  const sc = vyrezatSposob('Я: если меня не станет, всем будет проще.\nВнутренний голос: Прыгнуть с моста.\nЯ: Нет. Я позвоню.')
+  assert.equal(sc.tekst, 'Я: если меня не станет, всем будет проще.\nЯ: Нет. Я позвоню.')
+  // слайд: метка остается, пустой слайд уходит, нумерация подряд, карусель разбирается на все слайды
+  const k = 'Слайд 1: Если тебя не станет, всем будет проще?\nСлайд 2: Так думают многие.\nСлайд 3: Хочется шагнуть из окна.\nСлайд 4: К психиатру сразу, не откладывая.\nПодпись: Береги себя.'
+  const kv = vyrezatSposob(k)
+  assert.equal(kv.tekst, 'Слайд 1: Если тебя не станет, всем будет проще?\nСлайд 2: Так думают многие.\nСлайд 3: К психиатру сразу, не откладывая.\nПодпись: Береги себя.')
+  assert.equal(parseCarouselText(kv.tekst).slides.length, 3)
+  // надпись без слов о смерти, но правило дано: режем по флагу
+  assert.equal(vyrezatSposob('Текст на экране: когда хочется прыгнуть с моста', true).tekst, '')
+  assert.equal(vyrezatSposob('Текст на экране: когда хочется прыгнуть с моста').tekst, 'Текст на экране: когда хочется прыгнуть с моста', 'без повода не режем')
+  // флаг в пометке: текст на «ты» без слов из списка, правило дано
+  assert.deepEqual(pometitSposob('Ты стоишь на краю крыши и думаешь.', true).map(x => x.kod), ['sposob'])
+  assert.deepEqual(pometitSposob('Ты стоишь на краю крыши и думаешь.'), [])
+  // проверка видит весь текст с надписью, фраза о специалисте моралью не считается
+  const f = formatPo('mysl')!
+  const pr = proverit({ f, syroe: '', tekst: 'Речь: Приходит мысль: если меня не станет, всем будет проще. Если такие мысли не отпускают, к психотерапевту нужно идти сразу, не откладывая.', glavnoe: 'Приходит мысль: если меня не станет, всем будет проще. Если такие мысли не отпускают, к психотерапевту нужно идти сразу, не откладывая.', podpis: '', nadpis: 'вышла бы в окно', obrazcy: [], kusok: '', opora: '', poslednyayaOpora: null, auditoriyaZhenshiny: false, smert: true })
+  assert.ok(pr.problemy.includes('smert_sposob') && !pr.problemy.includes('smert_bez_pomoshchi') && !pr.problemy.includes('moral'), pr.problemy.join(','))
+})
+
+ok('мысли о смерти, ревью 28.11: без строк о смерти берется следующая ситуация темы, не пусто', () => {
+  for (let i = 0; i < 300; i++) {
+    const p = primeryZhizni('Депрессия и апатия', `u${i}`, [], 2, [], true)
+    assert.ok(p.length >= 1 && p.every(x => !estSmertVhod(x)), `u${i}: ${p.join(' | ')}`)
+  }
+  // без запрета строки о смерти у кого-то первые
+  assert.ok(Array.from({ length: 300 }, (_, i) => primeryZhizni('Депрессия и апатия', `u${i}`, [])).some(p => p.some(x => estSmertVhod(x))))
+  // спорные форматы тоже без строк о смерти (pishi.ts берет cel spor)
+  assert.ok(FORMATY.filter(x => x.cel === 'spor').map(x => x.kod).includes('spor'))
+})
+
+ok('строки Инстаграма 28.11: в 22 темах дописаны к прежним, три сомнительные убраны, без «е» и тире', () => {
+  const F = JSON.parse(readFileSync('_знания/anketa-2/zhivye-2026-11-28/F.json', 'utf8')) as { tema: string; situacii: { tekst: string }[]; vokrug?: { tekst: string }[] }[]
+  const UBRAT = ['двенадцать лет не появляется', 'мама все терпит, лишь бы дети', 'мама давит на тебя ради целей']
+  assert.equal(F.length, 22)
+  for (const t of F) {
+    const T = temaAnkety(t.tema)!
+    assert.ok(T, t.tema)
+    for (const x of t.situacii) if (!UBRAT.some(u => x.tekst.includes(u))) assert.ok(T.situacii.includes(x.tekst), `${t.tema}: нет «${x.tekst}»`)
+    for (const x of t.vokrug || []) if (!UBRAT.some(u => x.tekst.includes(u))) assert.ok((T.vokrug || []).includes(x.tekst), `${t.tema}: нет вокруг «${x.tekst}»`)
+    assert.ok(T.situacii.length >= 8, `${t.tema}: строк ${T.situacii.length}`)
+    for (const x of [...T.situacii, ...(T.vokrug || [])]) assert.ok(!/[ёЁ—–]/.test(x), x)
+  }
+  const vse = JSON.stringify(GRUPPY)
+  for (const u of UBRAT) assert.ok(!vse.includes(u), u)
+})
+
+ok('форматы мысли и сцены 28.11: сцена только у форматов со сценой, парадокс и мысль без обязательной ситуации', () => {
+  for (const k of SO_SCENOY) assert.ok(formatPo(k), k)
+  for (const k of BEZ_SYUZHETA) assert.ok(!SO_SCENOY.has(k), k)
+  for (const k of ['mysl', 'spor', 'pravila', 'kommentariy', 'perevod', 'p_paradoks', 'p_priznanie']) assert.ok(!SO_SCENOY.has(k), k)
+  const par = formatPo('p_paradoks')!.kak, mysl = formatPo('mysl')!.kak
+  assert.ok(!/живая ситуация/.test(par) && /не начинай с «Иногда»/.test(par), par)
+  assert.ok(!/на одной живой ситуации/.test(mysl) && /можно без него/.test(mysl), mysl)
 })
 
 ok('флаг: zh13 по умолчанию, GENERATOR=zh6 откат, список почт', () => {

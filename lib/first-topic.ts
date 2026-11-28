@@ -8,6 +8,7 @@
 // Нейтральный род (словарь 17.11): темы видят и психологи-мужчины, и психологи-женщины.
 
 import { situaciiTemy } from './anketa'
+import { estSmertVhod } from './mysli-o-smerti'
 import { sdvigIz } from './seed'
 
 export const GENERIC_TOPIC = 'Почему клиенты бросают терапию на третьей встрече'
@@ -79,7 +80,8 @@ export function anketaTopics(temy: string[] | null | undefined, seed = ''): stri
   const k = all.length ? d % all.length : 0
   const list = [...all.slice(k), ...all.slice(0, k)]
   return list.flatMap(t => {
-    const sit = situaciiTemy(t)
+    // строки о мыслях о смерти темой дня на экран не выходят (28.11): их видит только генератор с правилом безопасности
+    const sit = situaciiTemy(t).filter(x => !estSmertVhod(x))
     if (sit.length) return [up(sit[d % sit.length])]
     // старые чипы ниш (до 19.11) темой поста не годятся, для них дальше работает nicheTopics
     return OLD_NICHE_CHIPS.has(t) ? [] : [t]
