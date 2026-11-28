@@ -1,4 +1,5 @@
 // zh13: смесь целей в блоге психолога (задача 19.11, часть 4). На каждые 5 текстов: 2 узнавание, 1 польза, 1 спор,
+import { NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 // 1 доверие; код считает по истории текстов психолога (окно = тексты с начала текущей пятерки). Спорный тезис не два
 // раза подряд и не на тяжелых темах. Формат и вид хука не два раза подряд. При «Подбери сам» модель ранжирует форматы
 // под тему (podbor.ts), код берет первый из ранжирования, который держит смесь; если такого нет, по кругу KRUG_AUTO.
@@ -11,8 +12,10 @@ export type Proshlyy = { kod?: string; cel?: Cel; huk?: Huk }
 const TYAZHELO = /(утрат|горе(?!\p{L})|смерт|умер|похорон|насили|абьюз|избиен|бьет|самоповрежд|суицид|режет себя|нарцисс|притянула|как уйти и не вернуться)/iu
 export const tyazhelayaTema = (t: string) => TYAZHELO.test(t)
 
-export type Uslovie = { fakty: boolean; scena: boolean; tema: string }
+// smert: в мысли или теме мысли о смерти, юмор, вредный совет и спорные форматы недоступны (ревью 28.11)
+export type Uslovie = { fakty: boolean; scena: boolean; tema: string; smert?: boolean }
 export const dostupen = (f: Format13, u: Uslovie) => (f.trebuet !== 'fakty' || u.fakty) && (f.trebuet !== 'scena' || u.scena)
+  && !(u.smert && (NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor'))
 
 // сколько каждой цели еще нужно в текущей пятерке
 export function nuzhno(istoriya: Proshlyy[], n: number): Record<Cel, number> {

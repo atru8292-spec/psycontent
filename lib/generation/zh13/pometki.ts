@@ -161,15 +161,15 @@ export function pometit(glavnoe: string, kod: string, nadpis = ''): Pometka[] {
   }
   // «не X, а Y» (28.11: запрет номер один из CLAUDE.md; после правила «находки» вырос с 0 до 4 на 9 текстов, у живых в 7 из 180):
   // одной фразой («дело не в X, а в Y») или парой соседних («Не потому, что X. А потому, что Y.»); реплики ролей не трогаем
-  for (let i = 0; i < F.length; i++) {
-    if (ROL.test(F[i])) continue
-    if (NE_A_ODNA.test(F[i])) { add('ne_a', F[i]); continue }
+  const FN = frazy(bezRoley(glavnoe))
+  for (let i = 0; i < FN.length; i++) {
+    if (NE_A_ODNA.test(FN[i])) { add('ne_a', FN[i]); continue }
     // «Ты не ищешь выгодную цену. Ты ищешь покупку...»: тот же глагол с «не» и без (слепой судья 28.11)
-    const tn = F[i].match(/^[«"\s]*(ты|вы)\s+не\s+(\p{L}+)/iu), ty = F[i + 1]?.match(/^[«"\s]*(ты|вы)\s+(\p{L}+)/iu)
+    const tn = FN[i].match(/^[«"\s]*(ты|вы)\s+не\s+(\p{L}+)/iu), ty = FN[i + 1]?.match(/^[«"\s]*(ты|вы)\s+(\p{L}+)/iu)
     const tyNeTy = !!tn && !!ty && tn[1].toLowerCase() === ty[1].toLowerCase() && tn[2].toLowerCase() === ty[2].toLowerCase()
-    if (i + 1 < F.length && ((NE_A_NACH.test(F[i]) && /^[«"\s]*А\s/u.test(F[i + 1])) || tyNeTy)) {
-      const i0 = glavnoe.indexOf(F[i]), i1 = glavnoe.indexOf(F[i + 1], i0)
-      if (i0 >= 0 && i1 >= 0) { add('ne_a', glavnoe.slice(i0, i1 + F[i + 1].length)); i++ }
+    if (i + 1 < FN.length && ((NE_A_NACH.test(FN[i]) && /^[«"\s]*А\s/u.test(FN[i + 1])) || tyNeTy)) {
+      const i0 = glavnoe.indexOf(FN[i]), i1 = glavnoe.indexOf(FN[i + 1], i0)
+      if (i0 >= 0 && i1 >= 0) { add('ne_a', glavnoe.slice(i0, i1 + FN[i + 1].length)); i++ }
     }
   }
   if (kod === 'voprosy') {

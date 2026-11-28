@@ -31,7 +31,7 @@ import { podpisPerevertysh, povtorSoveta, moralKonca } from '../lib/generation/z
 let n = 0
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log('ok', name) }
 
-ok('26 форматов (карусель одна, на zh6), у каждого цель и хук, коды разные, у каждого zh13 есть 2-3 образца', () => {
+ok('27 форматов (карусель одна, на zh6), у каждого цель и хук, коды разные, у каждого zh13 есть 2-3 образца', () => {
   assert.equal(FORMATY.length, 27)
   assert.equal(new Set(FORMATY.map(f => f.kod)).size, 27)
   for (const f of FORMATY) { assert.ok(['uznavanie', 'polza', 'spor', 'doverie'].includes(f.cel), f.kod); assert.ok(f.huki.length, f.kod) }
@@ -121,11 +121,12 @@ ok('промпт: образцы, опора, ритм своего формат
     assert.ok(p.user.includes('Как ты смотришь на людей (это твой взгляд; что писать, сказано выше)'), f.kod)
     // 28.11, разбор живых залетевших: находка, уверенно, конец без совета (кроме форматов, где совет и есть текст);
     // «боится сказать вслух» рождало формулу «мысль, которую страшно произнести» в 9 из 38 текстов
+    if (['rol', 'vrednye', 'p_antisovet'].includes(f.kod)) { assert.ok(p.user.includes('Находка видна через абсурд') && !p.user.includes('Это живая речь в камеру'), `${f.kod}: своя находка роли`); continue }
     assert.ok(p.user.includes('Главное в тексте одна находка') && !p.user.includes('учитывать, что в жизни бывает по-разному') && !p.user.includes('боится сказать вслух'), f.kod)
     if (['pravila', 'p_voprosy'].includes(f.kod)) assert.ok(p.user.includes('Советы или вопросы здесь и есть текст'), f.kod)
     else assert.ok(p.user.includes('совет, разрешение и вопрос к себе в конце не нужны'), f.kod)
     assert.ok(!/оговорк\p{L}* (?:где|когда)/u.test(p.user), `${f.kod}: формат снова просит оговорку`)
-    assert.ok(p.system.includes('не ведешь сессию'), f.kod)
+    assert.ok(p.system.includes('Сессии остаются в кабинете'), f.kod)
     assert.ok(!p.user.includes('Ситуация, от которой можно оттолкнуться'), f.kod)
     if (f.vid === 'post') assert.ok(!p.user.includes('Так звучат живые подписи'))
   }
@@ -544,12 +545,27 @@ ok('мысли о смерти, ревью 28.11: вырезание всех в
 })
 
 ok('мысли о смерти 28.11: фраза о специалисте всегда последней (Арина: «всегда в конец»)', () => {
-  const t = 'Приходит мысль: если меня не станет, всем будет проще. Если такие мысли не отпускают, к психотерапевту сразу. А потом утро, и снова на работу.'
-  assert.equal(pomoshVKonce(t, false), `${t}\n\n${FRAZA_POMOSHCHI(false)}`, 'фраза в середине: все равно в конец')
+  const t = 'Приходит мысль: если меня не станет, всем будет проще. А потом утро, и снова на работу.'
+  assert.equal(pomoshVKonce(t, false), `${t}\n\n${FRAZA_POMOSHCHI(false)}`, 'фразы нет: дописывается в конец')
   assert.equal(pomoshVKonce('Приходит мысль: если меня не станет, всем будет проще. Если такие мысли не отпускают, к психотерапевту сразу.', true), null, 'уже последняя')
   assert.ok(pomoshVKonce('Иногда жить не хочется совсем.', true)!.endsWith(FRAZA_POMOSHCHI(true)) && /идите/.test(FRAZA_POMOSHCHI(true)) && /иди /.test(FRAZA_POMOSHCHI(false)), 'на вы и на ты')
   assert.equal(pomoshVKonce('Обычный текст про усталость.', false), null, 'без мыслей о смерти ничего')
   assert.ok(!/[ёЁ—–]/.test(FRAZA_POMOSHCHI(true) + FRAZA_POMOSHCHI(false)), 'без ё и тире')
+})
+
+ok('мысли о смерти, второе ревью 28.11: расставание, усталость и шутки не ловятся; роль не пишется на мысль о смерти', () => {
+  for (const x of ['Ты говоришь ему: без тебя мне будет легче', 'Будет лучше без тебя, сказала она и хлопнула дверью', 'Лучше бы тебя не было на этом совещании', 'Хочу уснуть и не проснуться до понедельника', 'Я сама хочу умереть, когда слышу этот рингтон'])
+    assert.ok(!estSmert(x), `лишнее: ${x}`)
+  for (const x of ['без меня всем будет проще', 'лучше бы меня не было', 'хочется уснуть и не проснуться', 'им без меня будет легче'])
+    assert.ok(estSmert(x), `не узнали: ${x}`)
+  const u = { fakty: false, scena: false, tema: 'Т', smert: true }
+  for (const k of ['rol', 'vrednye', 'p_antisovet', 'spor']) assert.ok(!dostupen(formatPo(k)!, u), `${k} доступен при мысли о смерти`)
+  assert.ok(dostupen(formatPo('mysl')!, u), 'мысль доступна')
+  // фраза о помощи в середине переносится в конец, второй нет
+  const t = 'Приходит мысль: если меня не станет, всем будет проще. Если такие мысли не отпускают, к психотерапевту сразу. А потом утро.'
+  assert.equal(pomoshVKonce(t, false), 'Приходит мысль: если меня не станет, всем будет проще. А потом утро.\n\nЕсли такие мысли не отпускают, к психотерапевту сразу.')
+  // реплика героя сценки с «не X, а Y» не метится
+  assert.deepEqual(pometit('Мама: Ну что ты. Дело не в тебе, а в погоде.\nСын: Ага.', 'scenka').filter(x => x.kod === 'ne_a'), [], 'реплика роли')
 })
 
 ok('мысли о смерти, ревью 28.11: без строк о смерти берется следующая ситуация темы, не пусто', () => {

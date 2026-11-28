@@ -16,7 +16,7 @@ import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
 import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka } from './pometki'
-import { estSmert, estSmertVhod, estPomosh, vyrezatSposob, pomoshVKonce, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
+import { estSmert, estSmertVhod, estPomosh, vyrezatSposob, pomoshVKonce, FRAZA_POMOSHCHI, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 import { predstavlenie } from './predstavlenie'
 import { vybratHod, vybratRamku } from './hody'
 import { ozvuchit, type Ozvuchka } from './ozvuchka'
@@ -133,7 +133,7 @@ export function avtorIz(profile: any): Avtor13 {
   const golos = s.voiceBrief ? s.voiceBrief.replace(/\n+/g, '; ')
     // голос из знакомства это речь на сессии (28.11: «Давайте не будем торопиться» и «Слушай, давай без паники» уходили
     // в тексты дословно, а тон сессии делал из блога утешение): берем манеру и словечки, фразы целиком нет
-    : s.toneVerbal ? `так ты говоришь с клиентами на сессии: «${s.toneVerbal}». В блоге ты не на сессии: бери отсюда манеру и свои словечки, фразы целиком не повторяй` : manera(profile?.manera).length ? 'разговорный' : 'спокойный, разговорный'
+    : s.toneVerbal ? `так ты говоришь с клиентами на сессии: «${s.toneVerbal}». Для блога бери отсюда манеру и свои словечки, фразы целиком не повторяй` : manera(profile?.manera).length ? 'разговорный' : 'спокойный, разговорный'
   return {
     rod: profile?.author_gender === 'male' ? 'm' : 'f',
     vy: /на вы/.test(s.address),
@@ -259,7 +259,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const istoriiAvtora = buildAuthorSettings(profile).stories.map(x => x.text).filter(Boolean)
   const fakty = mysl || (istoriiAvtora.length ? istoriiAvtora.slice(0, 3).join('\n') : null)
   const scena = scenaDlya(tema, mysl, rows.slice(0, 5).map(r => r.z.scena).filter(Boolean))
-  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '' }
+  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema) }
   // свои слова автора: совпадение с ними копией живой строки не считается (ревью 27.11)
   const svoe = [mysl, fakty].filter((x): x is string => !!x)
   const istoriyaSmesi: Proshlyy[] = rows.map(r => ({ kod: r.z.kod, cel: r.z.cel, huk: r.z.hukVid }))
@@ -273,7 +273,9 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   if (vybran) {
     if (vybran.trebuet === 'fakty' && !fakty) throw new KodOshibki('net_faktov')
     if (vybran.trebuet === 'scena' && !scena) throw new KodOshibki('net_sceny')
-    vybor = { kod: vybran.kod, cel: vybran.cel, huk: vybratHuk(vybran, istoriyaSmesi[0]?.huk, n) || vybran.huki[0], pochemu: 'выбран психологом' }
+    // мысль о смерти в комической роли, вредном совете или споре: пишем мыслью в камеру (ревью 28.11)
+    const f0 = dostupen(vybran, usl) ? vybran : formatPo('mysl')!
+    vybor = { kod: f0.kod, cel: f0.cel, huk: vybratHuk(f0, istoriyaSmesi[0]?.huk, n) || f0.huki[0], pochemu: f0 === vybran ? 'выбран психологом' : 'мысль о смерти: формат юмора или спора заменен' }
   } else if (n === 0) {
     // самый первый текст человека всегда пост (26.11, разбор пути нового психолога): лендинг обещает «первый пост»,
     // а из 26 форматов 19 это рилсы; сценарий рилса нельзя просто взять, его надо снимать. Рилсы и карусель
@@ -315,7 +317,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
 
   // при «Подбери сам» тройка «Подойдет еще» это следующие за выбранным форматы из ранжирования (с причиной модели)
   const podoydetIzRanga = (rez: Rezultat13) => {
-    const iz = rang.filter(x => x.kod !== f.kod).slice(0, 3)
+    const iz = rang.filter(x => x.kod !== f.kod && dostupen(formatPo(x.kod) || f, usl)).slice(0, 3)
     if (!iz.length) return
     rez.podoydet = [...iz, ...rez.podoydet.filter(x => !iz.some(y => y.kod === x.kod) && x.kod !== f.kod)].slice(0, 3)
   }
@@ -337,7 +339,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // представление в конце подписи (28.11): кодом, в каждой третьей, имя в модель не уходит
   const dobavitPredstavlenie = (r: Rezultat13) => {
     // под ролью представление всегда (Арина 28.11: «...и потом подпись: я Анна, психолог, КПТ, тут говорим»)
-    const pred = r.podpis ? predstavlenie(profile, avtor.vy, f.kod === 'rol' ? 0 : n + sdvig) : null
+    const pred = r.podpis ? predstavlenie(profile, avtor.vy, f.kod === 'rol' ? (n + sdvig) - ((n + sdvig) % 3) : n + sdvig) : null
     if (!pred) return false
     const bylo = r.podpis
     r.podpis = `${bylo}\n\n${pred}`
@@ -358,7 +360,17 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     return [...new Set(vse)]
   }
   // текст о мыслях о смерти кончается фразой о специалисте (Арина 28.11: «всегда в конец»)
+  // в сценке, тексте на экране и карусели строка без роли или кадра ломала бы вид: туда она идет в конец подписи (ревью 28.11)
   const pomoshVKonceIz = (r: Rezultat13): boolean => {
+    const vPodpis = SO_SCEN.has(f.vyvod) || f.vyvod === 'ekran' || f.vid === 'carousel' || ['golos', 'scenka', 'pov_scenka'].includes(f.kod)
+    if (vPodpis) {
+      if (!estSmert(`${r.glavnoe}\n${r.podpis}`) || estPomosh((r.podpis || '').split(/(?<=[.!?…])\s+/u).pop() || '')) return false
+      const nov = `${(r.podpis || '').trimEnd()}\n\n${FRAZA_POMOSHCHI(avtor.vy)}`.trim()
+      if (r.podpis && r.tekst.includes(r.podpis)) r.tekst = r.tekst.replace(r.podpis, () => nov)
+      else r.tekst = `${r.tekst.trimEnd()}\n\nПодпись: ${nov}`
+      r.podpis = nov
+      return true
+    }
     const nov = pomoshVKonce(r.glavnoe, avtor.vy)
     if (!nov || !r.tekst.includes(r.glavnoe)) return false
     r.tekst = r.tekst.replace(r.glavnoe, () => nov); r.glavnoe = nov
