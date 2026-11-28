@@ -105,4 +105,4 @@ export const PRAVILO_SMERT = 'В этой теме у людей бывают м
 
 // форматы, где мыслям о смерти не место: черный юмор и вредный совет всерьез; плюс все форматы с целью «спор»
 // (спорный тезис, парадокс, разоблачение), их добавляет pishi.ts по cel
-export const NE_DLYA_SMERTI = new Set(['vrednye', 'p_antisovet'])
+export const NE_DLYA_SMERTI = new Set(['vrednye', 'p_antisovet', 'rol'])

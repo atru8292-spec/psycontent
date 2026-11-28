@@ -32,8 +32,8 @@ let n = 0
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log('ok', name) }
 
 ok('26 форматов (карусель одна, на zh6), у каждого цель и хук, коды разные, у каждого zh13 есть 2-3 образца', () => {
-  assert.equal(FORMATY.length, 26)
-  assert.equal(new Set(FORMATY.map(f => f.kod)).size, 26)
+  assert.equal(FORMATY.length, 27)
+  assert.equal(new Set(FORMATY.map(f => f.kod)).size, 27)
   for (const f of FORMATY) { assert.ok(['uznavanie', 'polza', 'spor', 'doverie'].includes(f.cel), f.kod); assert.ok(f.huki.length, f.kod) }
   for (const k of ['pov_assoc', 'pov_scenka', 'golos', 'vrednye', 'sebe20', 'slyshit', 'dve_zhizni', 'film_bez', 'film_lico', 'spor', 'pravila', 'istoriya']) assert.ok(formatPo(k), k)
   assert.deepEqual(FORMATY.filter(f => f.vid === 'carousel').map(f => [f.kod, f.zh6]), [['karusel', true]])

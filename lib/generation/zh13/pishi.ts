@@ -157,7 +157,7 @@ const temyAnkety = (profile: any): string[] => {
 // не находки, из которых собрана тема; не похожие друг на друга; недавние у психолога реже
 const RODNYE: Record<string, string[]> = {
   pov_scenka: ['pov_assoc', 'ekran'], slyshit: ['ekran', 'pov_assoc'], sebe20: ['istoriya', 'mysl'], dve_zhizni: ['mysl', 'spor'],
-  film_bez: ['film_lico'], film_lico: ['film_bez', 'mysl'], golos: ['scenka'], vrednye: ['scenka'], istoriya: ['sebe20'], pov_assoc: ['ekran'],
+  film_bez: ['film_lico'], film_lico: ['film_bez', 'mysl'], golos: ['scenka'], vrednye: ['scenka'], rol: ['vrednye', 'scenka'], istoriya: ['sebe20'], pov_assoc: ['ekran'],
 }
 // тон живых образцов под манеру психолога (28.11, Арина: «и с матом, и без, и бережные, но живые»): раньше образцы шли
 // только по формату, и бережному психологу могли выпасть жесткие, а прямому спокойные. Прибавка внутри своего уровня
