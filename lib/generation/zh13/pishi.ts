@@ -16,7 +16,7 @@ import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
 import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka } from './pometki'
-import { estSmert, estSmertVhod, estPomosh, vyrezatSposob, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
+import { estSmert, estSmertVhod, estPomosh, vyrezatSposob, pomoshVKonce, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 import { predstavlenie } from './predstavlenie'
 import { vybratHod, vybratRamku } from './hody'
 import { ozvuchit, type Ozvuchka } from './ozvuchka'
@@ -357,6 +357,13 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     }
     return [...new Set(vse)]
   }
+  // текст о мыслях о смерти кончается фразой о специалисте (Арина 28.11: «всегда в конец»)
+  const pomoshVKonceIz = (r: Rezultat13): boolean => {
+    const nov = pomoshVKonce(r.glavnoe, avtor.vy)
+    if (!nov || !r.tekst.includes(r.glavnoe)) return false
+    r.tekst = r.tekst.replace(r.glavnoe, () => nov); r.glavnoe = nov
+    return true
+  }
 
   // карусель: рецепт zh6, как на проде (оценки Арины 19.11: карусели zh13 слабые во всех вариантах)
   if (f.zh6) {
@@ -378,6 +385,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     podoydetIzRanga(rez)
     const pp = await podpisBezMorali(rez, avtor, mysl, null, true)
     const sposobVyrezano = vyrezatSposobIz(rez, smertK)
+    pomoshVKonceIz(rez)
     const podpisDoPred = rez.podpis
     const predK = dobavitPredstavlenie(rez)
     const proverka = proverit({ f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [], kusok: '', opora: '', poslednyayaOpora: null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || ''), mysl, proshlyy, smert: smertK })
@@ -455,6 +463,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const pp = await podpisBezMorali(rez, avtor, mysl, f.kod === 'voprosy' ? null : 'vopros', false)
   if (pp) pr.perepis.push(pp)
   const sposobVyrezano = vyrezatSposobIz(rez, smert)
+  pomoshVKonceIz(rez)
   // озвучка (опыт 28.11): рилс с речью переводится в то, как его скажет живой человек; надписи и подпись не трогаем
   let ozv: Ozvuchka | null = null
   if (opyt('ozvuchka') && f.vid === 'reels' && f.vyvod !== 'ekran' && rez.glavnoe && rez.tekst.includes(rez.glavnoe)) {

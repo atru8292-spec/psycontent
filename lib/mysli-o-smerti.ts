@@ -106,3 +106,16 @@ export const PRAVILO_SMERT = 'В этой теме у людей бывают м
 // форматы, где мыслям о смерти не место: черный юмор и вредный совет всерьез; плюс все форматы с целью «спор»
 // (спорный тезис, парадокс, разоблачение), их добавляет pishi.ts по cel
 export const NE_DLYA_SMERTI = new Set(['vrednye', 'p_antisovet', 'rol'])
+
+// Фраза о специалисте всегда последней (28.11, Арина: «надо ее всегда в конец»): в тексте о мыслях о смерти, если последняя
+// фраза не ведет к специалисту, код дописывает одну спокойную строку. Возвращает новый текст или null, если ничего не надо
+export const FRAZA_POMOSHCHI = (vy: boolean) => vy
+  ? 'Если такие мысли приходят часто или не отпускают, идите к психиатру или психотерапевту сразу, не откладывая.'
+  : 'Если такие мысли приходят часто или не отпускают, иди к психиатру или психотерапевту сразу, не откладывая.'
+export function pomoshVKonce(glavnoe: string, vy: boolean): string | null {
+  const t = (glavnoe || '').trimEnd()
+  if (!t || !estSmert(t)) return null
+  const posl = t.split(/(?<=[.!?…])\s+|\n+/u).filter(x => x.trim()).pop() || ''
+  if (POMOSH.test(posl)) return null
+  return `${t}\n\n${FRAZA_POMOSHCHI(vy)}`
+}

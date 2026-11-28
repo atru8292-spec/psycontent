@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { FORMATY, formatPo, vybratAuto, KRUG_AUTO } from '../lib/generation/zh13/formaty'
 import { OPORY, oporyPsihologa, vybratOporu } from '../lib/generation/zh13/opory'
 import { prompt13, SO_SCENOY, BEZ_SYUZHETA } from '../lib/generation/zh13/prompt'
-import { estSmert, estSmertVhod, frazySposob, netPomoshchi, PRAVILO_SMERT, NE_DLYA_SMERTI, vyrezatSposob, estPomosh } from '../lib/mysli-o-smerti'
+import { estSmert, estSmertVhod, frazySposob, netPomoshchi, PRAVILO_SMERT, NE_DLYA_SMERTI, vyrezatSposob, estPomosh, pomoshVKonce, FRAZA_POMOSHCHI } from '../lib/mysli-o-smerti'
 import { parseCarouselText } from '../lib/carousel/parse'
 import { pometitSposob, estNeA } from '../lib/generation/zh13/pometki'
 import { HODY, HOD_FORMATY, vybratHod } from '../lib/generation/zh13/hody'
@@ -541,6 +541,15 @@ ok('мысли о смерти, ревью 28.11: вырезание всех в
   const f = formatPo('mysl')!
   const pr = proverit({ f, syroe: '', tekst: 'Речь: Приходит мысль: если меня не станет, всем будет проще. Если такие мысли не отпускают, к психотерапевту нужно идти сразу, не откладывая.', glavnoe: 'Приходит мысль: если меня не станет, всем будет проще. Если такие мысли не отпускают, к психотерапевту нужно идти сразу, не откладывая.', podpis: '', nadpis: 'вышла бы в окно', obrazcy: [], kusok: '', opora: '', poslednyayaOpora: null, auditoriyaZhenshiny: false, smert: true })
   assert.ok(pr.problemy.includes('smert_sposob') && !pr.problemy.includes('smert_bez_pomoshchi') && !pr.problemy.includes('moral'), pr.problemy.join(','))
+})
+
+ok('мысли о смерти 28.11: фраза о специалисте всегда последней (Арина: «всегда в конец»)', () => {
+  const t = 'Приходит мысль: если меня не станет, всем будет проще. Если такие мысли не отпускают, к психотерапевту сразу. А потом утро, и снова на работу.'
+  assert.equal(pomoshVKonce(t, false), `${t}\n\n${FRAZA_POMOSHCHI(false)}`, 'фраза в середине: все равно в конец')
+  assert.equal(pomoshVKonce('Приходит мысль: если меня не станет, всем будет проще. Если такие мысли не отпускают, к психотерапевту сразу.', true), null, 'уже последняя')
+  assert.ok(pomoshVKonce('Иногда жить не хочется совсем.', true)!.endsWith(FRAZA_POMOSHCHI(true)) && /идите/.test(FRAZA_POMOSHCHI(true)) && /иди /.test(FRAZA_POMOSHCHI(false)), 'на вы и на ты')
+  assert.equal(pomoshVKonce('Обычный текст про усталость.', false), null, 'без мыслей о смерти ничего')
+  assert.ok(!/[ёЁ—–]/.test(FRAZA_POMOSHCHI(true) + FRAZA_POMOSHCHI(false)), 'без ё и тире')
 })
 
 ok('мысли о смерти, ревью 28.11: без строк о смерти берется следующая ситуация темы, не пусто', () => {
