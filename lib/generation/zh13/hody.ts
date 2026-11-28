@@ -27,3 +27,15 @@ export function vybratHod(kod: string, n: number, sdvig: number, proshlye: (stri
   }
   return HODY[start]
 }
+
+// Рамка роли по кругу (28.11: все 6 ролей первого прогона вышли «горячей линией», первой в списке и в примере вывески)
+export const RAMKI = [
+  'служба поддержки или горячая линия', 'родительское собрание или урок в школе', 'реклама или телемагазин', 'инструктаж или техника безопасности',
+  'тренинг «как стать счастливой»', 'прием у врача', 'голосовое подруге', 'всезнающий друг, к которому пришли с бедой', 'экскурсия', 'мама-эксперт по телефону',
+]
+export function vybratRamku(n: number, sdvig: number, proshlye: (string | undefined | null)[]): string {
+  const nedavnie = new Set(proshlye.filter(Boolean).slice(0, 2))
+  const start = (n + sdvig) % RAMKI.length
+  for (let i = 0; i < RAMKI.length; i++) { const r = RAMKI[(start + i) % RAMKI.length]; if (!nedavnie.has(r)) return r }
+  return RAMKI[start]
+}

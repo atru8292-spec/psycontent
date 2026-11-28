@@ -73,6 +73,7 @@ export type Zadanie13 = {
   podpis?: PodpisZadanie  // как писать подпись (podpis.ts): вариант а с живыми образцами или б с типом подписи
   smert?: boolean         // в теме, строках жизни или мысли автора мысли о смерти: правило безопасности (lib/mysli-o-smerti.ts)
   hod?: Hod | null        // устройство текста по кругу (hody.ts): у форматов мысли без своего устройства
+  ramka?: string | null   // рамка роли по кругу (hody.ts vybratRamku), только у формата rol
 }
 
 const kto = (a: Avtor13) => [
@@ -144,7 +145,7 @@ export function prompt13(a: Avtor13, z: Zadanie13): { system: string; user: stri
   }).join('\n\n')
   // начало по виду хука: в форматах с {huk} на своем месте, у остальных отдельной фразой
   // начало по виду хука только там, где у формата есть {huk}: у сценок, фильмов и надписей начало задает сам формат
-  const kak = f.kak.replace('{huk}', z.huk).replace(/\s*\.\s*$/, '')
+  const kak = f.kak.replace('{huk}', z.huk).replace('{ramka}', z.ramka || 'служба поддержки, родительское собрание, реклама, инструктаж, прием у врача, голосовое подруге').replace(/\s*\.\s*$/, '')
   // длина по виду (задача 19.11): текст на экране около 11 с, сценки около минуты, монологи около полутора минут
   const sek = z.hod?.dlina || f.dlina
   const dlina = !sek ? '' : f.vyvod === 'ekran' ? ` Длина: около ${sek} секунд` : ` Длина: около ${sek} секунд, это примерно ${Math.round(sek * 2.2)} слов речи`
