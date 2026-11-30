@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { FORMATY, formatPo, vybratAuto, KRUG_AUTO } from '../lib/generation/zh13/formaty'
 import { OPORY, oporyPsihologa, vybratOporu } from '../lib/generation/zh13/opory'
 import { prompt13, SO_SCENOY, BEZ_SYUZHETA } from '../lib/generation/zh13/prompt'
-import { estSmert, estSmertVhod, frazySposob, netPomoshchi, PRAVILO_SMERT, NE_DLYA_SMERTI, vyrezatSposob, estPomosh, pomoshVKonce, FRAZA_POMOSHCHI, estPrizyv } from '../lib/mysli-o-smerti'
+import { estSmert, estSmertVhod, frazySposob, netPomoshchi, PRAVILO_SMERT, NE_DLYA_SMERTI, vyrezatSposob, estPomosh, pomoshVKonce, FRAZA_POMOSHCHI, estPrizyv, oSmerti } from '../lib/mysli-o-smerti'
 import { parseCarouselText } from '../lib/carousel/parse'
 import { pometitSposob, estNeA } from '../lib/generation/zh13/pometki'
 import { HODY, HOD_FORMATY, vybratHod } from '../lib/generation/zh13/hody'
@@ -40,8 +40,7 @@ ok('30 форматов (карусель одна, на zh6), у каждого
   assert.equal(FORMATY[0].kod, 'mysl')
   for (const f of FORMATY.filter(f => !f.zh6)) {
     const o = podobrat(f, 'Тревога и накручивание', situaciiTemy('Тревога и накручивание'), false, 1, new Set())
-    // malysh: живых образцов без мата пока один (30.11, известная нехватка; с матом есть еще d36)
-    assert.ok(o.length >= (f.kod === 'malysh' ? 1 : 2), `${f.kod}: образцов ${o.length}`)
+    assert.ok(o.length >= 2, `${f.kod}: образцов ${o.length}`)
     if (['pov_assoc', 'golos', 'vrednye', 'spor', 'pravila'].includes(f.kod)) assert.ok(o.some(x => x.id.startsWith('insta:')), `${f.kod}: нет находок insta`)
     if (f.vid === 'post') assert.ok(!o.some(x => x.format === 'carousel'), `${f.kod}: у поста образец-карусель`)
     assert.ok(!o.some(x => x.mat), `${f.kod}: мат без разрешения`)
@@ -590,6 +589,11 @@ ok('мысли о смерти, третье ревью 30.11: призыв к �
 ok('мысли о смерти, четвертое ревью 30.11: призыв без пересказа, способ «из окна», вход без шуток, фильмы, схема детства', () => {
   for (const x of ['Я как специалист сразу слышу в этом усталость.', 'Врач сразу сказал, что все в порядке.', 'Мама говорила: иди к врачу, а я не шла.', 'Специалисты сразу спрашивают про сон.'])
     assert.ok(!estPrizyv(x), `не призыв: ${x}`)
+  for (const x of ['Поговори с психологом.', 'Иди к психологу.', 'Ты не побежишь сразу к психиатру, я знаю.', 'Никто не идет к психиатру сразу.', 'Сразу к врачу не побежишь.'])
+    assert.ok(!estPrizyv(x), `не призыв (пятое ревью): ${x}`)
+  for (const x of ['Если ты уже ходила к психологу и не помогло, иди к психиатру сразу.', 'Если близкие сказали, что ты изменилась, иди к психиатру сразу.'])
+    assert.ok(estPrizyv(x), `призыв (пятое ревью): ${x}`)
+  assert.ok(!oSmerti('Мама ночью сидит на кухне и шепчет: я больше не вытяну.', true), 'вытяну в готовом тексте')
   for (const x of [FRAZA_POMOSHCHI(true), FRAZA_POMOSHCHI(false), 'Поговори с психотерапевтом.', 'Покажись психиатру.', 'Тут нужна помощь психиатра.'])
     assert.ok(estPrizyv(x), `призыв: ${x}`)
   assert.ok(pomoshVKonce('Иногда приходит мысль: если меня не станет, всем будет проще. Я как специалист сразу слышу в этом усталость. И это страшно.', false)!.endsWith(FRAZA_POMOSHCHI(false)), 'дописывается настоящая')
