@@ -23,7 +23,9 @@ import dannyeZh13 from '../lib/generation/zh13/dannye.json'
 import { pometit, rubrikaVoprosov, pometitKopiyuZhizni, pometitRod, pometitShtamp } from '../lib/generation/zh13/pometki'
 import { TEKSTY_PRAVOK, paryDlya, gruppaPar } from '../lib/generation/zh13/pravki'
 import { progonSmesi } from './zh13-smes'
-import { dostupen, tyazhelayaTema } from '../lib/generation/zh13/smes'
+import { dostupen, tyazhelayaTema, dlyaAvto, lichnyeFormaty, vybratFormat, BEZ_LICA } from '../lib/generation/zh13/smes'
+import { KARUSELI_CHASTO, KARUSELI_INOGDA } from '../lib/generation/zh13/pishi'
+import zh6Formaty from '../lib/generation/zh6/formaty.json'
 import { scenaDlya, scenaBlok, SCENY, svestiRepliki, replikiTochno, strokaRepliki } from '../lib/generation/zh13/sceny'
 import { pometitObrashcheniya } from '../lib/generation/zh13/pometki'
 import { podpisPerevertysh, povtorSoveta, moralKonca } from '../lib/generation/zh13/proverka'
@@ -32,8 +34,8 @@ let n = 0
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log('ok', name) }
 
 ok('30 форматов (карусель одна, на zh6), у каждого цель и хук, коды разные, у каждого zh13 есть 2-3 образца', () => {
-  assert.equal(FORMATY.length, 31)
-  assert.equal(new Set(FORMATY.map(f => f.kod)).size, 31)
+  assert.equal(FORMATY.length, 44)
+  assert.equal(new Set(FORMATY.map(f => f.kod)).size, 44)
   for (const f of FORMATY) { assert.ok(['uznavanie', 'polza', 'spor', 'doverie'].includes(f.cel), f.kod); assert.ok(f.huki.length, f.kod) }
   for (const k of ['pov_assoc', 'pov_scenka', 'golos', 'vrednye', 'sebe20', 'slyshit', 'dve_zhizni', 'film_bez', 'film_lico', 'spor', 'pravila', 'istoriya']) assert.ok(formatPo(k), k)
   assert.deepEqual(FORMATY.filter(f => f.vid === 'carousel').map(f => [f.kod, f.zh6]), [['karusel', true]])
@@ -566,6 +568,29 @@ ok('мысли о смерти, второе ревью 28.11: расстава�
   assert.equal(pomoshVKonce(t, false), 'Приходит мысль: если меня не станет, всем будет проще. А потом утро.\n\nЕсли такие мысли не отпускают, к психотерапевту сразу.')
   // реплика героя сценки с «не X, а Y» не метится
   assert.deepEqual(pometit('Мама: Ну что ты. Дело не в тебе, а в погоде.\nСын: Ага.', 'scenka').filter(x => x.kod === 'ne_a'), [], 'реплика роли')
+})
+
+ok('частота и вкус психолога 30.11: редко сам не выпадает, без видео без лица, заходит первым, повод только из мысли', () => {
+  const u = { fakty: false, scena: false, tema: 'Перфекционизм', mysl: false, video: true }
+  for (const f of FORMATY) assert.ok(f.chastota === 'chasto' || f.chastota === 'inogda' || f.chastota === 'redko', `частота у ${f.kod}`)
+  for (const kod of ['voprosy', 'ozhidanie', 'pov_assoc', 'p_paradoks', 'p_antisovet']) assert.ok(!dlyaAvto(formatPo(kod)!, u), `${kod} сам не выпадает`)
+  assert.ok(dlyaAvto(formatPo('film_bez')!, { ...u, scena: true }), 'фильм при сцене выпадает')
+  for (const k of KRUG_AUTO) { const f = formatPo(k); assert.ok(f, `в круге есть ${k}`); assert.ok(f!.chastota !== 'redko' || !!f!.trebuet, `в круге редкий ${k}`) }
+  assert.ok(!dostupen(formatPo('p_povod')!, u) && dostupen(formatPo('p_povod')!, { ...u, mysl: true }), 'повод только из мысли')
+  const bez = { ...u, video: false }
+  for (const f of FORMATY.filter(f => f.vid === 'reels')) if (dlyaAvto(f, bez)) assert.ok(BEZ_LICA.has(f.kod), `без видео рилс с лицом ${f.kod}`)
+  assert.ok(dlyaAvto(formatPo('karusel')!, bez) && dlyaAvto(formatPo('p_portret')!, bez), 'без видео карусели и посты есть')
+  for (let n = 1; n < 40; n++) { const v = vybratFormat([], [], n, bez); assert.ok(formatPo(v.kod)!.vid !== 'reels' || BEZ_LICA.has(v.kod) || v.pochemu === 'запас', `без видео выбран ${v.kod}`) }
+  const l = lichnyeFormaty([{ kod: 'perevod', opublikovan: true }, { kod: 'perevod', izbrannoe: true }, { kod: 'rol', verdict: 'not_like' }, { kod: 'rol', verdict: 'not_like' }, { kod: 'scenka', verdict: 'mine' }])
+  assert.deepEqual(l, { perevod: 4, rol: -4, scenka: 2 })
+  assert.equal(vybratFormat(['rol'], [{ kod: 'mysl', cel: 'doverie' }], 1, u, { rol: -2 }).kod, 'rol', 'одно «Не совсем» формат не убирает')
+  const v1 = vybratFormat([], [{ kod: 'mysl', cel: 'doverie' }], 1, u, l)
+  assert.equal(v1.kod, 'perevod', 'первым то, что заходит'); assert.ok(v1.pochemu.includes('психологу заходит'))
+  const v2 = vybratFormat(['rol', 'scenka'], [{ kod: 'mysl', cel: 'doverie' }], 1, u, l)
+  assert.equal(v2.kod, 'scenka', 'то, что не заходит, после всех, даже если модель поставила первым')
+  const kody6 = new Set((zh6Formaty as { code: string }[]).map(x => x.code))
+  for (const k of [...KARUSELI_CHASTO, ...KARUSELI_INOGDA]) assert.ok(kody6.has(k), `вид карусели ${k}`)
+  for (const kod of ['ugadayka', 'ozhidanie']) assert.ok(NE_DLYA_SMERTI.has(kod), `${kod} не при мыслях о смерти`)
 })
 
 ok('грубо и на пальцах 30.11: свой формат, образец лопаты только с матом, при мысли о смерти нет', () => {

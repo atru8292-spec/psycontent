@@ -2,7 +2,7 @@
 // 1 доверие; код считает по истории текстов психолога (окно = тексты с начала текущей пятерки). Спорный тезис не два
 // раза подряд и не на тяжелых темах. Формат и вид хука не два раза подряд. При «Подбери сам» модель ранжирует форматы
 // под тему (podbor.ts), код берет первый из ранжирования, который держит смесь; если такого нет, по кругу KRUG_AUTO.
-import { FORMATY, KRUG_AUTO, formatPo, type Cel, type Huk, type Format13 } from './formaty'
+import { FORMATY, KRUG_AUTO, formatPo, vAvto, type Cel, type Huk, type Format13 } from './formaty'
 import { NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 
 export const KVOTA: Record<Cel, number> = { uznavanie: 2, polza: 1, spor: 1, doverie: 1 }
@@ -13,9 +13,30 @@ const TYAZHELO = /(утрат|горе(?!\p{L})|смерт|умер|похоро
 export const tyazhelayaTema = (t: string) => TYAZHELO.test(t)
 
 // smert: в мысли или теме мысли о смерти, юмор, вредный совет и спорные форматы недоступны (ревью 28.11)
-export type Uslovie = { fakty: boolean; scena: boolean; tema: string; smert?: boolean }
+// mysl: психолог дал свою мысль (повод для «Реакции на повод» берется только из нее);
+// video: false, если психолог не снимает видео (анкета «Пока без видео»): тогда «Подбери сам» не дает рилсов с лицом
+export type Uslovie = { fakty: boolean; scena: boolean; tema: string; smert?: boolean; mysl?: boolean; video?: boolean }
 export const dostupen = (f: Format13, u: Uslovie) => (f.trebuet !== 'fakty' || u.fakty) && (f.trebuet !== 'scena' || u.scena)
+  && (f.trebuet !== 'mysl' || !!u.mysl)
   && !(u.smert && (NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor'))
+
+// рилсы без лица (надписи, слова на экране, сцена из фильма): их можно снять, не показываясь в кадре
+export const BEZ_LICA = new Set(['ekran', 'ozhidanie', 'pov_assoc', 'pov_scenka', 'slyshit', 'film_bez'])
+// что «Подбери сам» может дать сам: доступен, не «редко» (кроме форматов на сцене и фактах), без лица у тех, кто не снимает
+export const dlyaAvto = (f: Format13, u: Uslovie) => dostupen(f, u) && vAvto(f) && (u.video !== false || f.vid !== 'reels' || BEZ_LICA.has(f.kod))
+
+// что психологу заходит (30.11, Арина: «если ему понравился, то чаще»): по его прошлым текстам. Опубликовал,
+// отметил избранным или «Да, это я» плюс; «Не совсем» минус. Только сам формат, тексты и свои слова не нужны
+export type Signal = { kod?: string; opublikovan?: boolean; izbrannoe?: boolean; verdict?: unknown }
+export function lichnyeFormaty(rows: Signal[]): Record<string, number> {
+  const o: Record<string, number> = {}
+  for (const r of rows) {
+    if (!r.kod) continue
+    const b = (r.opublikovan ? 2 : 0) + (r.izbrannoe ? 2 : 0) + (r.verdict === 'mine' ? 2 : 0) + (r.verdict === 'not_like' ? -2 : 0)
+    if (b) o[r.kod] = (o[r.kod] || 0) + b
+  }
+  return o
+}
 
 // сколько каждой цели еще нужно в текущей пятерке
 export function nuzhno(istoriya: Proshlyy[], n: number): Record<Cel, number> {
@@ -34,11 +55,16 @@ export function vybratHuk(f: Format13, poslednij: Huk | undefined, n: number): H
 
 export type Vybor = { kod: string; huk: Huk; cel: Cel; pochemu: string }
 
-export function vybratFormat(rang: string[], istoriya: Proshlyy[], n: number, u: Uslovie): Vybor {
+export function vybratFormat(rang: string[], istoriya: Proshlyy[], n: number, u: Uslovie, lichno: Record<string, number> = {}): Vybor {
   const last = istoriya[0] || {}
   const need = nuzhno(istoriya, n)
-  const kandidaty = [...new Set([...rang, ...KRUG_AUTO.slice(n % KRUG_AUTO.length), ...KRUG_AUTO, ...FORMATY.map(f => f.kod)])]
-    .map(k => formatPo(k)).filter((f): f is Format13 => !!f && dostupen(f, u))
+  // порядок: ранжирование модели, потом то, что психологу заходит, потом круг; то, что не заходит, в самом конце
+  const nravitsya = Object.keys(lichno).filter(k => lichno[k] > 0).sort((a, b) => lichno[b] - lichno[a])
+  const vse = [...new Set([...rang, ...nravitsya, ...KRUG_AUTO.slice(n % KRUG_AUTO.length), ...KRUG_AUTO, ...FORMATY.map(f => f.kod)])]
+  // «Не совсем» чаще про сам текст (длинно, умно), чем про формат: в конец только после двух без единого плюса
+  const ne = (k: string) => (lichno[k] || 0) <= -4
+  const kandidaty = [...vse.filter(k => !ne(k)), ...vse.filter(ne)]
+    .map(k => formatPo(k)).filter((f): f is Format13 => !!f && dlyaAvto(f, u))
   const ok = (f: Format13, strogo: { kvota: boolean; huk: boolean }) => {
     if (f.kod === last.kod) return null
     if (f.cel === 'spor' && (last.cel === 'spor' || tyazhelayaTema(u.tema))) return null
@@ -50,7 +76,7 @@ export function vybratFormat(rang: string[], istoriya: Proshlyy[], n: number, u:
   for (const [strogo, pochemu] of [[{ kvota: true, huk: true }, 'смесь'], [{ kvota: false, huk: true }, 'вне смеси'], [{ kvota: false, huk: false }, 'вне смеси, хук повтор']] as const) {
     for (const f of kandidaty) {
       const v = ok(f, strogo)
-      if (v) return { ...v, pochemu: rang.includes(f.kod) ? `${pochemu}, ранг ${rang.indexOf(f.kod) + 1}` : `${pochemu}, по кругу` }
+      if (v) return { ...v, pochemu: rang.includes(f.kod) ? `${pochemu}, ранг ${rang.indexOf(f.kod) + 1}` : nravitsya.includes(f.kod) ? `${pochemu}, психологу заходит` : `${pochemu}, по кругу` }
     }
   }
   const f = formatPo('mysl')!

@@ -25,12 +25,12 @@ import { podpisZadanie, podpisBlok } from './podpis'
 import { perepisatFrazy, perepisatPodpis, type Perepis } from './perepis'
 import { podpisMoral, podpisVoprosPloho, podpisPerevertysh, podpisPereskaz, moralKonca } from './proverka'
 import { HUK_TEKST, type Cel, type Huk } from './formaty'
-import { vybratFormat, vybratHuk, dostupen, type Proshlyy, type Uslovie, type Vybor } from './smes'
+import { vybratFormat, vybratHuk, dostupen, dlyaAvto, lichnyeFormaty, type Proshlyy, type Uslovie, type Vybor } from './smes'
 import { ranzhirovat, type Rang } from './podbor'
 import { scenaDlya, scenaBlok, svestiRepliki, replikiTochno, type SverkaScen } from './sceny'
 
 // ошибка с кодом для экрана: формат требует фактов о себе или проверенной сцены, а их нет
-export class KodOshibki extends Error { constructor(public kod: 'net_faktov' | 'net_sceny') { super(kod) } }
+export class KodOshibki extends Error { constructor(public kod: 'net_faktov' | 'net_sceny' | 'net_povoda') { super(kod) } }
 import { PODPISI } from './prompt'
 import { buildContext } from '../context'
 import { zh6Write } from '../zh6/write'
@@ -65,14 +65,18 @@ export type Meta13 = {
 }
 export type Itog13 = { f: Format13; rez: Rezultat13; meta: Meta13; proverka: Proverka; syroe: string; groupId: string | null; avtor: Avtor13 }
 
-type Proshloe = { id: string; created_at: string; topic: string | null; group_id: string | null; z: any }
+export const KARUSELI_CHASTO = ['carousel_spisok_priznakov', 'carousel_odna_shema', 'carousel_yarlyk', 'carousel_istoriya_dialog']
+export const KARUSELI_INOGDA = ['carousel_perevod', 'carousel_govoryu_slyshit', 'carousel_nabor_imena', 'carousel_lestnica', 'carousel_cepochka', 'carousel_spor', 'carousel_golos_iznutri']
+type Proshloe = { id: string; created_at: string; topic: string | null; group_id: string | null; z: any; opublikovan?: boolean; izbrannoe?: boolean; verdict?: unknown }
 
 export async function istoriya(db: SupabaseClient, userId: string): Promise<{ n: number; rows: Proshloe[] }> {
   const [cnt, last] = await Promise.all([
     db.from('generated_posts').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('pipeline_version', VERSIYA),
-    db.from('generated_posts').select('id, created_at, topic, group_id, check_result').eq('user_id', userId).eq('pipeline_version', VERSIYA).order('created_at', { ascending: false }).limit(30),
+    db.from('generated_posts').select('id, created_at, topic, group_id, check_result, published_at, is_favorite, feedback').eq('user_id', userId).eq('pipeline_version', VERSIYA).order('created_at', { ascending: false }).limit(30),
   ])
-  const rows = (last.data || []).map((r: any) => ({ id: r.id, created_at: r.created_at, topic: r.topic, group_id: r.group_id, z: r.check_result?.zh13 || {} }))
+  // published_at, is_favorite, feedback: что психологу заходит (smes.ts lichnyeFormaty, 30.11)
+  const rows = (last.data || []).map((r: any) => ({ id: r.id, created_at: r.created_at, topic: r.topic, group_id: r.group_id, z: r.check_result?.zh13 || {},
+    opublikovan: !!r.published_at, izbrannoe: !!r.is_favorite, verdict: r.feedback?.verdict }))
   return { n: cnt.count || rows.length, rows }
 }
 
@@ -159,6 +163,10 @@ const temyAnkety = (profile: any): string[] => {
 const RODNYE: Record<string, string[]> = {
   pov_scenka: ['pov_assoc', 'ekran'], slyshit: ['ekran', 'pov_assoc'], sebe20: ['istoriya', 'mysl'], dve_zhizni: ['mysl', 'spor'],
   film_bez: ['film_lico'], film_lico: ['film_bez', 'mysl'], golos: ['scenka'], vrednye: ['scenka'], rol: ['vrednye', 'scenka'], napaltsah: ['mysl'], istoriya: ['sebe20'], pov_assoc: ['ekran'],
+  // 30.11: новые и возвращенные форматы
+  kabinet: ['ekran', 'sessiya'], do_posle: ['scenka', 'golos'], doska: ['napaltsah', 'mysl'], yarlyk: ['spor', 'mysl'], ugadayka: ['spisok', 'mysl'],
+  ozhidanie: ['ekran', 'pov_scenka'], p_povod: ['p_razoblachenie', 'spor'], p_otvet: ['kommentariy', 'mysl'], p_portret: ['mysl'], p_udar: ['mysl'],
+  p_fraza: ['pravila', 'mysl'], p_razlichenie: ['mysl'], p_istoriya: ['istoriya', 'sebe20'],
 }
 // тон живых образцов под манеру психолога (28.11, Арина: «и с матом, и без, и бережные, но живые»): раньше образцы шли
 // только по формату, и бережному психологу могли выпасть жесткие, а прямому спокойные. Прибавка внутри своего уровня
@@ -264,7 +272,9 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const istoriiAvtora = buildAuthorSettings(profile).stories.map(x => x.text).filter(Boolean)
   const fakty = mysl || (istoriiAvtora.length ? istoriiAvtora.slice(0, 3).join('\n') : null)
   const scena = scenaDlya(tema, mysl, rows.slice(0, 5).map(r => r.z.scena).filter(Boolean))
-  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema) }
+  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema), mysl: !!mysl,
+    video: buildAuthorSettings(profile).snimaetVideo !== false }
+  const lichno = lichnyeFormaty(rows.map(r => ({ kod: r.z.kod, opublikovan: r.opublikovan, izbrannoe: r.izbrannoe, verdict: r.verdict })))
   // свои слова автора: совпадение с ними копией живой строки не считается (ревью 27.11)
   const svoe = [mysl, fakty].filter((x): x is string => !!x)
   const istoriyaSmesi: Proshlyy[] = rows.map(r => ({ kod: r.z.kod, cel: r.z.cel, huk: r.z.hukVid }))
@@ -278,6 +288,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   if (vybran) {
     if (vybran.trebuet === 'fakty' && !fakty) throw new KodOshibki('net_faktov')
     if (vybran.trebuet === 'scena' && !scena) throw new KodOshibki('net_sceny')
+    if (vybran.trebuet === 'mysl' && !mysl) throw new KodOshibki('net_povoda')
     // мысль о смерти в комической роли, вредном совете или споре: пишем мыслью в камеру (ревью 28.11)
     const f0 = dostupen(vybran, usl) ? vybran : formatPo('mysl')!
     vybor = { kod: f0.kod, cel: f0.cel, huk: vybratHuk(f0, istoriyaSmesi[0]?.huk, n) || f0.huki[0], pochemu: f0 === vybran ? 'выбран психологом' : 'мысль о смерти: формат юмора или спора заменен' }
@@ -286,15 +297,15 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     // а из 26 форматов 19 это рилсы; сценарий рилса нельзя просто взять, его надо снимать. Рилсы и карусель
     // со второго текста и в «Эта же мысль в другом формате»
     // ранжируем все форматы: первым берем лучший пост, а «Подойдет еще» покажет и рилсы с каруселью (ревью 26.11)
-    const posty = FORMATY.filter(x => x.vid === 'post' && dostupen(x, usl))
-    rang = await ranzhirovat({ tema, mysl, situaciya: null, formaty: FORMATY.filter(x => dostupen(x, usl)), timeoutMs: Math.min(15000, deadline - Date.now() - 50000), userId: uchet, knownNames })
-    const pervyy = rang.map(x => formatPo(x.kod)).find((x): x is Format13 => !!x && x.vid === 'post' && dostupen(x, usl)) || posty[n % Math.max(1, posty.length)]
+    const posty = FORMATY.filter(x => x.vid === 'post' && dlyaAvto(x, usl))
+    rang = await ranzhirovat({ tema, mysl, situaciya: null, formaty: FORMATY.filter(x => dlyaAvto(x, usl)), timeoutMs: Math.min(15000, deadline - Date.now() - 50000), userId: uchet, knownNames })
+    const pervyy = rang.map(x => formatPo(x.kod)).find((x): x is Format13 => !!x && x.vid === 'post' && dlyaAvto(x, usl)) || posty[n % Math.max(1, posty.length)]
     vybor = pervyy
       ? { kod: pervyy.kod, cel: pervyy.cel, huk: vybratHuk(pervyy, undefined, n) || pervyy.huki[0], pochemu: 'первый текст постом' }
       : vybratFormat([], istoriyaSmesi, n, usl)
   } else {
-    rang = await ranzhirovat({ tema, mysl, situaciya: null, formaty: FORMATY.filter(x => dostupen(x, usl)), timeoutMs: Math.min(15000, deadline - Date.now() - 50000), userId: uchet, knownNames })
-    vybor = vybratFormat(rang.map(x => x.kod), istoriyaSmesi, n, usl)
+    rang = await ranzhirovat({ tema, mysl, situaciya: null, formaty: FORMATY.filter(x => dlyaAvto(x, usl)), timeoutMs: Math.min(15000, deadline - Date.now() - 50000), userId: uchet, knownNames, lichno })
+    vybor = vybratFormat(rang.map(x => x.kod), istoriyaSmesi, n, usl, lichno)
   }
   const f = formatPo(vybor.kod)!
   // «другой формат» на ту же мысль: примеры жизни те же, что у исходного текста (если у него они были).
@@ -403,7 +414,10 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     const smertK = estSmertVhod(mysl, tema)
     const pz = [podachaStroka(avtor.manera, 'avtor'), popravkiIz(feedback, 'avtor'), smertK ? PRAVILO_SMERT : ''].filter(Boolean).join(' ')
     if (pz) ctx.settings.popravki = pz
-    const req: GenRequest = { topic: tema || (mysl || '').slice(0, 300), format: 'carousel', intent: null, intentChoices: null, userDetail: mysl }
+    // вид карусели (30.11, разбор каруселей): два раза из трех из тех, что залетают сильнее, третий из остальных рабочих;
+    // одна мысль на фото и обзор не даем (слабые). Повтор трех последних видов zh6 убирает сам (mem.ustr)
+    const formatKody = n % 3 === 2 ? KARUSELI_INOGDA : KARUSELI_CHASTO
+    const req: GenRequest = { topic: tema || (mysl || '').slice(0, 300), format: 'carousel', intent: null, intentChoices: null, userDetail: mysl, formatKody }
     const r = await zh6Write(ctx, req)
     const syroe = await cleanAds(ctx, 'carousel', r.text)
     const rez = razobrat(kirillica(syroe), f)

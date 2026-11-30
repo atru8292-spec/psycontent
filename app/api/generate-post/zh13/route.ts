@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
     // формат требует фактов о себе или сцены из фильма: не сбой, человеку понятное объяснение, ничего не списано
     if (e instanceof KodOshibki) {
       await recordFailure(userId, OP).catch(() => {})
-      return fail(e.kod, 422, { message: e.kod === 'net_faktov' ? 'Тут нужна твоя история. Впиши в «Свою мысль», что с тобой было' : 'Под эту тему пока не нашлось подходящего фильма. Выбери другой формат' })
+      return fail(e.kod, 422, { message: e.kod === 'net_faktov' ? 'Тут нужна твоя история. Впиши в «Свою мысль», что с тобой было' : e.kod === 'net_povoda' ? 'Тут нужен повод. Впиши в «Свою мысль», что тебя задело' : 'Под эту тему пока не нашлось подходящего фильма. Выбери другой формат' })
     }
     console.error('zh13 generation failed:', errTag(e))
     await recordFailure(userId, OP).catch(() => {})

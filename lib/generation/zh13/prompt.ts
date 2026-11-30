@@ -134,7 +134,7 @@ const RECH = (rod: 'm' | 'f' | string) => `Это живая речь в кам�
 // темы как опора сцены. Остальным (мысль в камеру, спор, правила, ответ на комментарий, посты) строка только подсказка,
 // о чем говорить: у живых сцена есть в 17-28% рилсов (разбор 28.11: 104 рилса 18, 71 рилс 20, 15 залетевших у Арины 4),
 // а с обязательной сценой наши монологи шли одним шаблоном «история, потом вывод»
-export const SO_SCENOY = new Set(['scenka', 'golos', 'sessiya', 'voprosy', 'vrednye', 'pov_scenka', 'dve_zhizni'])
+export const SO_SCENOY = new Set(['scenka', 'golos', 'sessiya', 'voprosy', 'vrednye', 'pov_scenka', 'dve_zhizni', 'do_posle', 'kabinet'])
 
 export function prompt13(a: Avtor13, z: Zadanie13): { system: string; user: string; pary: string[] } {
   const f = z.f

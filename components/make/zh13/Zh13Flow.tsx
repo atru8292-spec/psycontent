@@ -84,7 +84,8 @@ const imyaFormata = (kod: string | null) => (kod ? imyaNaEkrane(kod) : AUTO.imya
 const vidFormata = (kod: string | null) => (kod ? FORMATY.find(f => f.kod === kod)?.vid || null : null)
 const SBOY = 'Текст не дописался из-за сбоя в PsyCont.'
 const FAKTY = 'Тут нужна твоя история. Впиши в «Свою мысль», что с тобой было'
-const TREBUET: Record<string, string> = { fakty: 'Нужна твоя история, впиши ее в «Свою мысль»', scena: 'Сработает, если под тему найдется подходящий фильм' }
+const POVOD = 'Тут нужен повод. Впиши в «Свою мысль», что тебя задело'
+const TREBUET: Record<string, string> = { fakty: 'Нужна твоя история, впиши ее в «Свою мысль»', scena: 'Сработает, если под тему найдется подходящий фильм', mysl: 'Нужен повод, впиши в «Свою мысль», что тебя задело' }
 const sub = (f: { kod: string; trebuet?: string }) => {
   const k = korotkoNaEkrane(f.kod)
   return f.trebuet ? `${k}. ${TREBUET[f.trebuet]}` : k
@@ -460,7 +461,8 @@ export default function Zh13Flow() {
   const novayaMysl = () => { if (!busy) { setView('compose'); setVarianty([]); setIdx(0) } }
 
   const spend = materials ? spendLine(materials, 1, until) : ''
-  const nuzhnyFakty = FORMATY.find(f => f.kod === formatKod)?.trebuet === 'fakty' && !mysl.trim()
+  const trebuet = FORMATY.find(f => f.kod === formatKod)?.trebuet
+  const nuzhnyFakty = (trebuet === 'fakty' || trebuet === 'mysl') && !mysl.trim()
   const stick = !typing && !noMaterials
 
   // ---------- ввод ----------
@@ -517,7 +519,7 @@ export default function Zh13Flow() {
             <div className="mt-4 lg:mt-6"><EndCard materials={materials} planCode={planCode} paymentsOn={paymentsOn} /></div>
           ) : (
             <div className={`${stick ? 'max-lg:fixed max-lg:inset-x-0 max-lg:z-30 max-lg:bottom-[calc(56px+env(safe-area-inset-bottom))] max-lg:px-4 max-lg:pt-3 max-lg:pb-2 max-lg:bg-brand-bg max-lg:border-t max-lg:border-brand-border' : 'max-lg:mt-4'} lg:mt-6 lg:flex lg:items-center lg:gap-4`}>
-              {nuzhnyFakty && <p className="mb-2 text-[14px] text-brand-text">{FAKTY}</p>}
+              {nuzhnyFakty && <p className="mb-2 text-[14px] text-brand-text">{trebuet === 'mysl' ? POVOD : FAKTY}</p>}
               <button type="button" onClick={() => napisat({ kod: formatKod, first: true })} disabled={transcribing || nuzhnyFakty}
                 className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>
                 Написать · 1 текст
@@ -551,7 +553,7 @@ export default function Zh13Flow() {
   // ---------- результат и ожидание ----------
   const n = varianty.length
   const pokazany = new Set([ready?.kod, ...(ready?.podoydet || []).map(p => p.kod)])
-  const vse = FORMATY.filter(f => !pokazany.has(f.kod) && (f.trebuet !== 'fakty' || !!ready?.mysl))
+  const vse = FORMATY.filter(f => !pokazany.has(f.kod) && ((f.trebuet !== 'fakty' && f.trebuet !== 'mysl') || !!ready?.mysl))
   const podzagolovok = mysl.trim() || topic || ''
   const karusel = ready?.vid === 'carousel' && !!ready.text
   const tekst = ready ? ready.edited ?? ready.glavnoe : ''

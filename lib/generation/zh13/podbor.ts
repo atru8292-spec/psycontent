@@ -10,11 +10,19 @@ export type Rang = { kod: string; pochemu: string }
 
 export async function ranzhirovat(o: {
   tema: string | null; mysl: string | null; situaciya: string | null; formaty: Format13[]; timeoutMs: number; userId?: string; knownNames: string[]
+  lichno?: Record<string, number> // что психологу заходит по прошлым текстам (smes.ts lichnyeFormaty)
 }): Promise<Rang[]> {
-  const spisok = o.formaty.map(f => `${f.kod}: ${f.imya} (${f.korotko})`).join('\n')
+  // «часто залетает» у форматов с пометкой chasto (30.11): модель видела все форматы одинаково и брала узкие так же
+  // часто, как сильные; пометка и строка о вкусе психолога только подсказка, тема по-прежнему главнее
+  const spisok = o.formaty.map(f => `${f.kod}: ${f.imya} (${f.korotko})${f.chastota === 'chasto' ? ' [часто залетает]' : ''}`).join('\n')
+  const im = (k: string) => o.formaty.find(f => f.kod === k)?.imya
+  const plus = Object.entries(o.lichno || {}).filter(([k, v]) => v > 0 && im(k)).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => im(k))
+  const minus = Object.entries(o.lichno || {}).filter(([k, v]) => v <= -4 && im(k)).slice(0, 4).map(([k]) => im(k))
+  const vkus = [plus.length ? `Этому психологу заходят: ${plus.join(', ')}.` : '', minus.length ? `Не заходят: ${minus.join(', ')}.` : ''].filter(Boolean).join(' ')
   const user = [
     o.mysl ? `Мысль психолога: «${o.mysl}».` : `Тема: ${String(o.tema || '').replace(/[«»]/g, '')}.${o.situaciya ? ` Ситуация: ${o.situaciya}.` : ''}`,
     `Форматы:\n${spisok}`,
+    vkus ? `${vkus} Если тема подходит, выше ставь то, что заходит, и то, что часто залетает.` : 'Если тема подходит, выше ставь то, что часто залетает.',
     'Выбери 6 форматов, в которых эта тема или мысль раскроется лучше всего, от лучшего к худшему. У каждого одна короткая причина до 10 слов про эту тему (например «тут есть живой диалог с клиентом»).',
     'Ответ только JSON: {"formaty":[{"kod":"...","pochemu":"..."}]}',
   ].join('\n\n')

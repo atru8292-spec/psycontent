@@ -49,7 +49,7 @@ const ROD_M = new RegExp(`(?<!\\p{L})(?:(?:ты|вы)\\s+(?:${CHASTICY}(?:\\p{L}
 const ROD_SR = new RegExp(`(?<!\\p{L})(?:ты|вы)\\s+${CHASTICY}(?:обязано|должно|готово|само|одно|виновато|уверено|устало|смогло|сделало|захотело)(?!\\p{L})`, 'iu')
 const NE_A_ODNA = /(?<![а-яё])(?:не\s+потому,?\s+что[^.!?]{1,120},\s*а\s+потому|дело\s+не\s+в\s+[^.!?]{1,80},\s*а\s+в(?![а-яё])|не\s+(?:в|про|о|об)\s+[^.,!?]{1,50},\s*а\s+(?:в|про|о|об)\s|не\s+просто\s+[^.,!?]{1,40},\s*а\s)/iu
 const NE_A_NACH = /^[«"\s]*(?:(?:и|но)\s+)?(?:не\s+потому,?\s+что|дело\s+не\s+в|не\s+то,?\s+(?:что|почему)|это\s+не\s+про)(?![а-яё])/iu
-const ROLEVYE = new Set(['scenka', 'golos', 'sessiya', 'pov_scenka', 'dve_zhizni', 'film_bez', 'film_lico'])
+const ROLEVYE = new Set(['scenka', 'golos', 'sessiya', 'pov_scenka', 'dve_zhizni', 'film_bez', 'film_lico', 'do_posle', 'kabinet'])
 export const DETSTVO = /(?<![а-яё])(?:когда|если)\s+(?:(?:дома|в\s+детстве|в\s+семье|в\s+\d+\s+лет|в\s+(?:три|четыре|пять|шесть|семь|восемь)\s+(?:года|лет))[^.!?]{0,160}?|(?:мама|родители|раньше)[^.!?]{0,60}?(?:(?!(?:или|если|мало|тепло|зло|пока)(?!\p{L}))\p{L}+(?:ли|ла|ло|л)|было)(?!\p{L})[^.!?]{0,100}?)(?:вы|ты)\s+(?:научил\p{L}*|привык\p{L}*|усвоил\p{L}*|выучил\p{L}*)/iu
 const ROL = /^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?:,\s*[^:\n]{1,40})?\s*:/u
 export const estNeA = (s: string) => NE_A_ODNA.test(s) || frazy(s).some((f, i, F) => (NE_A_NACH.test(f) && /^[«"\s]*А\s/u.test(F[i + 1] || '')) || (() => { const a = f.match(/^[«"\s]*(ты|вы)\s+не\s+(\p{L}+)/iu), b = (F[i + 1] || '').match(/^[«"\s]*(ты|вы)\s+(\p{L}+)/iu); return !!a && !!b && a[1].toLowerCase() === b[1].toLowerCase() && a[2].toLowerCase() === b[2].toLowerCase() })())
@@ -95,7 +95,7 @@ const TELO = { test: (f: string) => TELO_STARO.test(f) || TELO_RYADOM.test(f) }
 const CHELOVEK = /(?<!\p{L})(мам\p{L}*|пап\p{L}*|отц\p{L}*|отец|матер\p{L}*|мать|муж\p{L}*|жен\p{L}*|партнер\p{L}*|бывш\p{L}*|начальни\p{L}*|руководител\p{L}*|босс\p{L}*|свекров\p{L}*|тещ\p{L}*|свекр\p{L}*|подруг\p{L}*|друг\p{L}*|сестр\p{L}*|брат\p{L}*|родител\p{L}*|родн\p{L}*|родственни\p{L}*|коллег\p{L}*|советчик\p{L}*|бабушк\p{L}*|дедушк\p{L}*|сын\p{L}*|дочер\p{L}*|дочк\p{L}*|ребенк\p{L}*|детям|психолог\p{L}*|терапевт\p{L}*|врач\p{L}*|учител\p{L}*|соседк\p{L}*|сосед\p{L}*|парн\p{L}*|девушк\p{L}*|человек\p{L}*|людям|тем,\s+кто|тому,\s+кто|той,\s+кто|знаком\p{L}*|заказчик\p{L}*|клиент\p{L}*|блогер\p{L}*|тренер\p{L}*|себе)(?!\p{L})/iu
 
 // форматы из надписей и кадров: короткие строки там и есть формат
-const BEZ_RVANO = ['ekran', 'pov_assoc', 'pov_scenka', 'slyshit', 'film_bez']
+const BEZ_RVANO = ['ekran', 'pov_assoc', 'pov_scenka', 'slyshit', 'film_bez', 'kabinet', 'ozhidanie']
 
 export function rubrikaVoprosov(t: string): string | null {
   const m = String(t).match(/неудобные\s+вопросы\s+(.{2,80}?)\s+за\s+(?:вас|тебя)/iu)
