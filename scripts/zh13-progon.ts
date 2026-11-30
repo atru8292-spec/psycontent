@@ -17,7 +17,7 @@ import { MODEL_PRICES, USD_TO_RUB_DRAFT } from '../lib/energy'
 const argv = process.argv.slice(2)
 const flag = (n: string) => (argv.find(a => a.startsWith(`--${n}=`)) || '').split('=').slice(1).join('=')
 const NABOR = flag('nabor') || 'zh13'
-const DIR = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', ...(NABOR === 'zh14' ? ['zh14'] : NABOR === 'zh14b' ? ['zh14b'] : NABOR === 'zhivye' ? ['zhivye'] : NABOR === 'zhivye2' ? ['zhivye2'] : NABOR === 'zhivye3' ? ['zhivye3'] : NABOR === 'podpisi' ? ['podpisi'] : NABOR === 'podpisi2' ? ['podpisi2'] : NABOR === 'podpisi3' ? ['podpisi3'] : NABOR === 'podpisA' ? ['podpisA'] : NABOR === 'podpisB' ? ['podpisB2'] : NABOR === 'mysl' ? [`mysl-${flag('papka') || 'novoe'}`] : NABOR === 'zhivoy' ? [`zhivoy-${flag('papka') || 'do'}`] : NABOR === 'rol' ? ['rol'] : NABOR === 'smert' ? ['smert'] : NABOR === 'rol-depr' ? ['rol-depr'] : NABOR === 'tri' ? ['tri'] : NABOR === 'malysh' ? ['malysh'] : []))
+const DIR = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', ...(NABOR === 'zh14' ? ['zh14'] : NABOR === 'zh14b' ? ['zh14b'] : NABOR === 'zhivye' ? ['zhivye'] : NABOR === 'zhivye2' ? ['zhivye2'] : NABOR === 'zhivye3' ? ['zhivye3'] : NABOR === 'podpisi' ? ['podpisi'] : NABOR === 'podpisi2' ? ['podpisi2'] : NABOR === 'podpisi3' ? ['podpisi3'] : NABOR === 'podpisA' ? ['podpisA'] : NABOR === 'podpisB' ? ['podpisB2'] : NABOR === 'mysl' ? [`mysl-${flag('papka') || 'novoe'}`] : NABOR === 'zhivoy' ? [`zhivoy-${flag('papka') || 'do'}`] : NABOR === 'rol' ? ['rol'] : NABOR === 'smert' ? ['smert'] : NABOR === 'rol-depr' ? ['rol-depr'] : NABOR === 'tri' ? ['tri'] : NABOR === 'malysh' ? ['malysh'] : NABOR === 'napaltsah' ? ['napaltsah'] : NABOR === 'napaltsah2' ? ['napaltsah2'] : []))
 // zh14b: 5 текстов zh14 заново после правок 19.11; прошлый текст психолога (для «Слушай» и совета подряд) из zh14
 const ZH14 = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', 'zh14', 'rezultaty.json')
 const USAGE = join(DIR, 'usage.jsonl')
@@ -50,7 +50,11 @@ const PROFILI: Record<string, any> = {
     klienty: { groups: ['otnosheniya', 'samoocenka'], age: ['25-45'], gender: 'Все', format: ['Онлайн'] },
     tone_verbal: 'Ну классика. Сначала всех спас, потом лежишь и ненавидишь мир. Я сам так умею, кстати.' },
 }
-const ZADANIYA: { kod: string; mysl?: string; tema?: string; tolkoVybor?: boolean; n?: number; pred?: string; u?: string; prof?: string }[] = NABOR === 'malysh' ? [
+const ZADANIYA: { kod: string; mysl?: string; tema?: string; tolkoVybor?: boolean; n?: number; pred?: string; u?: string; prof?: string }[] = NABOR === 'napaltsah2' ? [
+  { kod: 'napaltsah', tema: 'Мамы и взрослые дочери', u: 'marina', prof: 'berezhno' }, { kod: 'napaltsah', tema: 'Перфекционизм', u: 'dmitriy', prof: 'ironiya' },
+] : NABOR === 'napaltsah' ? [
+  { kod: 'napaltsah', tema: 'Тревожная привязанность', u: 'olga', prof: 'pryamo' }, { kod: 'napaltsah', tema: 'Мамы и взрослые дочери', u: 'marina', prof: 'berezhno' }, { kod: 'napaltsah', tema: 'Перфекционизм', u: 'dmitriy', prof: 'ironiya' },
+] : NABOR === 'malysh' ? [
   { kod: 'malysh', tema: 'Тревожная привязанность', u: 'olga', prof: 'pryamo' }, { kod: 'malysh', tema: 'Не знаю, чего хочу', u: 'marina', prof: 'berezhno' }, { kod: 'malysh', tema: 'Свекровь и родня', u: 'dmitriy', prof: 'ironiya' },
 ] : NABOR === 'tri' ? [
   { kod: 'spisok', tema: 'Работа на износ', u: 'olga', prof: 'pryamo' }, { kod: 'malysh', tema: 'Тревожная привязанность', u: 'olga', prof: 'pryamo' }, { kod: 'poslanie', tema: 'Вина за траты на себя', u: 'olga', prof: 'pryamo' },
