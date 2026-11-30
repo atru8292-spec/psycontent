@@ -158,7 +158,7 @@ const temyAnkety = (profile: any): string[] => {
 // не находки, из которых собрана тема; не похожие друг на друга; недавние у психолога реже
 const RODNYE: Record<string, string[]> = {
   pov_scenka: ['pov_assoc', 'ekran'], slyshit: ['ekran', 'pov_assoc'], sebe20: ['istoriya', 'mysl'], dve_zhizni: ['mysl', 'spor'],
-  film_bez: ['film_lico'], film_lico: ['film_bez', 'mysl'], golos: ['scenka'], vrednye: ['scenka'], rol: ['vrednye', 'scenka'], istoriya: ['sebe20'], pov_assoc: ['ekran'],
+  film_bez: ['film_lico'], film_lico: ['film_bez', 'mysl'], golos: ['scenka'], vrednye: ['scenka'], rol: ['vrednye', 'scenka'], napaltsah: ['mysl'], istoriya: ['sebe20'], pov_assoc: ['ekran'],
 }
 // тон живых образцов под манеру психолога (28.11, Арина: «и с матом, и без, и бережные, но живые»): раньше образцы шли
 // только по формату, и бережному психологу могли выпасть жесткие, а прямому спокойные. Прибавка внутри своего уровня
@@ -181,7 +181,11 @@ export function podobrat(f: Format13, tema: string, situacii: string[], mat: boo
   const kand: { x: Obrazec13; o: number }[] = []
   // находки Инстаграма 19.11 размечены форматами (kody): им первое место; у форматов с одной находкой добираем
   // из родственных (RODNYE), чтобы образцов было 2-3
-  for (const x of D.obrazcy) if (x.kody?.includes(f.kod) && ok(x)) kand.push({ x, o: 100 + ton(x) + (seedIz(`${seed}|${x.id}`) % 7) - (nedavnie.has(x.id) ? 6 : 0) })
+  // своя карусель рилсу при своих рилсах меньше двух штрафуется на 20, а не на 40: иначе она уступала родственным
+  // (30.11, «Грубо на пальцах»: единственный свой образец, карусель, выпадал в половине случаев)
+  const svoihReels = D.obrazcy.filter(x => x.kody?.includes(f.kod) && x.format !== 'carousel' && ok(x)).length
+  const myagche = (x: Obrazec13) => (f.vid === 'reels' && x.format === 'carousel' && svoihReels < 2 ? 20 : 0)
+  for (const x of D.obrazcy) if (x.kody?.includes(f.kod) && ok(x)) kand.push({ x, o: 100 + ton(x) + myagche(x) + (seedIz(`${seed}|${x.id}`) % 7) - (nedavnie.has(x.id) ? 6 : 0) })
   ;(RODNYE[f.kod] || []).forEach((k, i) => {
     for (const x of D.obrazcy) if (x.kody?.includes(k) && ok(x) && !kand.some(c => c.x.id === x.id)) kand.push({ x, o: 60 - i * 5 + ton(x) + (seedIz(`${seed}|${x.id}`) % 7) - (nedavnie.has(x.id) ? 6 : 0) })
   })

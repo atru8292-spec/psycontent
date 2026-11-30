@@ -32,8 +32,8 @@ let n = 0
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log('ok', name) }
 
 ok('30 форматов (карусель одна, на zh6), у каждого цель и хук, коды разные, у каждого zh13 есть 2-3 образца', () => {
-  assert.equal(FORMATY.length, 30)
-  assert.equal(new Set(FORMATY.map(f => f.kod)).size, 30)
+  assert.equal(FORMATY.length, 31)
+  assert.equal(new Set(FORMATY.map(f => f.kod)).size, 31)
   for (const f of FORMATY) { assert.ok(['uznavanie', 'polza', 'spor', 'doverie'].includes(f.cel), f.kod); assert.ok(f.huki.length, f.kod) }
   for (const k of ['pov_assoc', 'pov_scenka', 'golos', 'vrednye', 'sebe20', 'slyshit', 'dve_zhizni', 'film_bez', 'film_lico', 'spor', 'pravila', 'istoriya']) assert.ok(formatPo(k), k)
   assert.deepEqual(FORMATY.filter(f => f.vid === 'carousel').map(f => [f.kod, f.zh6]), [['karusel', true]])
@@ -566,6 +566,21 @@ ok('мысли о смерти, второе ревью 28.11: расстава�
   assert.equal(pomoshVKonce(t, false), 'Приходит мысль: если меня не станет, всем будет проще. А потом утро.\n\nЕсли такие мысли не отпускают, к психотерапевту сразу.')
   // реплика героя сценки с «не X, а Y» не метится
   assert.deepEqual(pometit('Мама: Ну что ты. Дело не в тебе, а в погоде.\nСын: Ага.', 'scenka').filter(x => x.kod === 'ne_a'), [], 'реплика роли')
+})
+
+ok('грубо и на пальцах 30.11: свой формат, образец лопаты только с матом, при мысли о смерти нет', () => {
+  const f = formatPo('napaltsah')!
+  assert.ok(f && f.vid === 'reels', 'формат есть')
+  assert.ok(!formatPo('malysh')!.podachi.some(p => p.includes('на пальцах')), 'у малыша подачи на пальцах больше нет')
+  for (const t of ['Тревожная привязанность', 'Свекровь и родня', 'Перфекционизм']) for (let seed = 0; seed < 20; seed++)
+    assert.ok(podobrat(f, t, [], true, seed, new Set())[0]?.id === 'insta:DfCVu4ijZas', `с матом образец лопаты первым: ${t} ${seed}`)
+  const spisokKar = podobrat(formatPo('spisok')!, 'Перфекционизм', [], true, 1, new Set()).filter(x => x.format === 'carousel').length
+  assert.ok(spisokKar <= 1, `у списка каруселей не больше одной: ${spisokKar}`)
+  const bezMata = podobrat(f, 'Тревожная привязанность', [], false, 1, new Set()).map(x => x.id)
+  assert.ok(!bezMata.includes('insta:DfCVu4ijZas'), 'без мата образца лопаты нет')
+  assert.ok(!f.kak.includes('лопат'), 'фраз образца в рецепте нет')
+  assert.ok(NE_DLYA_SMERTI.has('napaltsah'), 'не для мыслей о смерти')
+  assert.ok(KRUG_AUTO.includes('napaltsah'), 'в круге «Подбери сам»')
 })
 
 ok('мысли о смерти, третье ревью 30.11: призыв к специалисту, абзацы, вход без исключений, malysh', () => {
