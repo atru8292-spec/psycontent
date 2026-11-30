@@ -1,9 +1,9 @@
 // zh13: смесь целей в блоге психолога (задача 19.11, часть 4). На каждые 5 текстов: 2 узнавание, 1 польза, 1 спор,
-import { NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 // 1 доверие; код считает по истории текстов психолога (окно = тексты с начала текущей пятерки). Спорный тезис не два
 // раза подряд и не на тяжелых темах. Формат и вид хука не два раза подряд. При «Подбери сам» модель ранжирует форматы
 // под тему (podbor.ts), код берет первый из ранжирования, который держит смесь; если такого нет, по кругу KRUG_AUTO.
 import { FORMATY, KRUG_AUTO, formatPo, type Cel, type Huk, type Format13 } from './formaty'
+import { NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 
 export const KVOTA: Record<Cel, number> = { uznavanie: 2, polza: 1, spor: 1, doverie: 1 }
 export type Proshlyy = { kod?: string; cel?: Cel; huk?: Huk }

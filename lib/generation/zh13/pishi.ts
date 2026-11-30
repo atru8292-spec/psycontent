@@ -16,7 +16,7 @@ import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
 import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka } from './pometki'
-import { estSmert, estSmertVhod, estPomosh, vyrezatSposob, pomoshVKonce, FRAZA_POMOSHCHI, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
+import { estSmert, estSmertVhod, estPomosh, estPrizyv, vyrezatSposob, pomoshVKonce, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 import { predstavlenie } from './predstavlenie'
 import { vybratHod, vybratRamku } from './hody'
 import { ozvuchit, type Ozvuchka } from './ozvuchka'
@@ -173,7 +173,8 @@ const TON_MANERY: Record<string, RegExp> = {
 export const tonPodhodit = (ton: string | undefined, manera: string[] = []) => manera.some(m => TON_MANERY[m]?.test((ton || '').toLowerCase()))
 export function podobrat(f: Format13, tema: string, situacii: string[], mat: boolean, seed: number, nedavnie: Set<string>, manera: string[] = []): Obrazec13[] {
   // разброс по психологу 0-6 (было 0-2): иначе у всех психологов одного тона одни и те же три образца
-  const ton = (x: Obrazec13) => (tonPodhodit(x.ton, manera) ? 8 : 0) + (mat && x.mat ? 3 : 0)
+  // рилсу карусели образцом только если рилсов не хватает (ревью 28.11: «Список» получал 4 карусели из 5)
+  const ton = (x: Obrazec13) => (tonPodhodit(x.ton, manera) ? 8 : 0) + (mat && x.mat ? 3 : 0) - (f.vid === 'reels' && x.format === 'carousel' ? 40 : 0)
   const svoi = new Set(D.nahodkiTem[tema] || [])
   const ok = (x: Obrazec13) => !x.metod && (mat || !x.mat) && !(f.vid === 'post' && x.format === 'carousel') && !svoi.has(x.id)
     && !taZheTema(tema, x.tekst) && !situacii.some(s => taZheTema(s, x.tekst))
@@ -317,6 +318,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
 
   // при «Подбери сам» тройка «Подойдет еще» это следующие за выбранным форматы из ранжирования (с причиной модели)
   const podoydetIzRanga = (rez: Rezultat13) => {
+    // «Подойдет еще» от модели тоже через dostupen: при мысли о смерти без роли и спора (ревью 28.11)
+    rez.podoydet = rez.podoydet.filter(x => { const ff = formatPo(x.kod); return !ff || dostupen(ff, usl) })
     const iz = rang.filter(x => x.kod !== f.kod && dostupen(formatPo(x.kod) || f, usl)).slice(0, 3)
     if (!iz.length) return
     rez.podoydet = [...iz, ...rez.podoydet.filter(x => !iz.some(y => y.kod === x.kod) && x.kod !== f.kod)].slice(0, 3)
@@ -338,6 +341,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
 
   // представление в конце подписи (28.11): кодом, в каждой третьей, имя в модель не уходит
   const dobavitPredstavlenie = (r: Rezultat13) => {
+    // в тексте о мыслях о смерти представление не ставим: последней остается фраза о специалисте (ревью 28.11)
+    if (estSmert(`${r.glavnoe}\n${r.podpis}`)) return false
     // под ролью представление всегда (Арина 28.11: «...и потом подпись: я Анна, психолог, КПТ, тут говорим»)
     const pred = r.podpis ? predstavlenie(profile, avtor.vy, f.kod === 'rol' ? (n + sdvig) - ((n + sdvig) % 3) : n + sdvig) : null
     if (!pred) return false
@@ -362,16 +367,20 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // текст о мыслях о смерти кончается фразой о специалисте (Арина 28.11: «всегда в конец»)
   // в сценке, тексте на экране и карусели строка без роли или кадра ломала бы вид: туда она идет в конец подписи (ревью 28.11)
   const pomoshVKonceIz = (r: Rezultat13): boolean => {
+    const est = estSmert(`${r.glavnoe}\n${r.podpis}`)
+    if (!est) return false
     const vPodpis = SO_SCEN.has(f.vyvod) || f.vyvod === 'ekran' || f.vid === 'carousel' || ['golos', 'scenka', 'pov_scenka'].includes(f.kod)
     if (vPodpis) {
-      if (!estSmert(`${r.glavnoe}\n${r.podpis}`) || estPomosh((r.podpis || '').split(/(?<=[.!?…])\s+/u).pop() || '')) return false
-      const nov = `${(r.podpis || '').trimEnd()}\n\n${FRAZA_POMOSHCHI(avtor.vy)}`.trim()
+      // призыв уже в тексте ролика: в подпись второй не пишем (ревью 28.11)
+      if (r.glavnoe.split(/(?<=[.!?…])\s+|\n+/u).some(estPrizyv)) return false
+      const nov = pomoshVKonce(r.podpis || '', avtor.vy, true)
+      if (!nov) return false
       if (r.podpis && r.tekst.includes(r.podpis)) r.tekst = r.tekst.replace(r.podpis, () => nov)
       else r.tekst = `${r.tekst.trimEnd()}\n\nПодпись: ${nov}`
       r.podpis = nov
       return true
     }
-    const nov = pomoshVKonce(r.glavnoe, avtor.vy)
+    const nov = pomoshVKonce(r.glavnoe, avtor.vy, true)
     if (!nov || !r.tekst.includes(r.glavnoe)) return false
     r.tekst = r.tekst.replace(r.glavnoe, () => nov); r.glavnoe = nov
     return true

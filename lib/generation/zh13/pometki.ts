@@ -49,11 +49,12 @@ const ROD_M = new RegExp(`(?<!\\p{L})(?:(?:ты|вы)\\s+(?:${CHASTICY}(?:\\p{L}
 const ROD_SR = new RegExp(`(?<!\\p{L})(?:ты|вы)\\s+${CHASTICY}(?:обязано|должно|готово|само|одно|виновато|уверено|устало|смогло|сделало|захотело)(?!\\p{L})`, 'iu')
 const NE_A_ODNA = /(?<![а-яё])(?:не\s+потому,?\s+что[^.!?]{1,120},\s*а\s+потому|дело\s+не\s+в\s+[^.!?]{1,80},\s*а\s+в(?![а-яё])|не\s+(?:в|про|о|об)\s+[^.,!?]{1,50},\s*а\s+(?:в|про|о|об)\s|не\s+просто\s+[^.,!?]{1,40},\s*а\s)/iu
 const NE_A_NACH = /^[«"\s]*(?:(?:и|но)\s+)?(?:не\s+потому,?\s+что|дело\s+не\s+в|не\s+то,?\s+(?:что|почему)|это\s+не\s+про)(?![а-яё])/iu
+const ROLEVYE = new Set(['scenka', 'golos', 'sessiya', 'pov_scenka', 'dve_zhizni'])
 export const DETSTVO = /(?<![а-яё])(?:когда|если)\s+(?:дома|в\s+детстве|в\s+семье|раньше|в\s+\d+\s+лет|в\s+(?:три|четыре|пять|шесть|семь|восемь)\s+(?:года|лет)|мама|родители)[^.!?]{0,160}?(?:вы|ты)\s+(?:научил\p{L}*|привык\p{L}*|усвоил\p{L}*|выучил\p{L}*)/iu
 const ROL = /^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?:,\s*[^:\n]{1,40})?\s*:/u
 export const estNeA = (s: string) => NE_A_ODNA.test(s) || frazy(s).some((f, i, F) => (NE_A_NACH.test(f) && /^[«"\s]*А\s/u.test(F[i + 1] || '')) || (() => { const a = f.match(/^[«"\s]*(ты|вы)\s+не\s+(\p{L}+)/iu), b = (F[i + 1] || '').match(/^[«"\s]*(ты|вы)\s+(\p{L}+)/iu); return !!a && !!b && a[1].toLowerCase() === b[1].toLowerCase() && a[2].toLowerCase() === b[2].toLowerCase() })())
 // строка с ролью («Мама:», «Я:», «Сестра с ключами:»): до четырех слов перед двоеточием в начале строки
-export const bezRoley = (text: string) => text.split('\n').filter(l => !/^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?: \d)?\s*:/u.test(l)).join('\n')
+export const bezRoley = (text: string) => text.split('\n').filter(l => !/^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?: \d)?(?:,\s*[^:\n]{1,40})?\s*:/u.test(l)).join('\n')
 export function pometitRod(text: string, auditoriya: string, kod = ''): Pometka[] {
   if (kod === 'voprosy') return []
   const zh = /женщин/i.test(auditoriya), m = /мужчин/i.test(auditoriya)
@@ -163,9 +164,10 @@ export function pometit(glavnoe: string, kod: string, nadpis = ''): Pometka[] {
   }
   // «не X, а Y» (28.11: запрет номер один из CLAUDE.md; после правила «находки» вырос с 0 до 4 на 9 текстов, у живых в 7 из 180):
   // одной фразой («дело не в X, а в Y») или парой соседних («Не потому, что X. А потому, что Y.»); реплики ролей не трогаем
-  const FN = frazy(bezRoley(glavnoe))
-  // «Когда дома на желания отвечали «обойдешься», вы научились...» (30.11: у живых 0 из 180, у наших 3 из 48)
-  for (const f of FN) if (DETSTVO.test(f)) add('detstvo', f)
+  // роли отбрасываем только у форматов с репликами: иначе «Скажу честно: ...» пропадало бы из проверки (ревью 28.11)
+  const FN = frazy(ROLEVYE.has(kod) ? bezRoley(glavnoe) : glavnoe)
+  // «Когда дома на желания отвечали «обойдешься», вы научились...» (30.11: у живых 0 из 180, у наших 3 из 48); у ролей это прием персонажа
+  if (!['rol', 'vrednye', 'p_antisovet'].includes(kod)) for (const f of FN) if (DETSTVO.test(f)) add('detstvo', f)
   for (let i = 0; i < FN.length; i++) {
     if (NE_A_ODNA.test(FN[i])) { add('ne_a', FN[i]); continue }
     // «Ты не ищешь выгодную цену. Ты ищешь покупку...»: тот же глагол с «не» и без (слепой судья 28.11)

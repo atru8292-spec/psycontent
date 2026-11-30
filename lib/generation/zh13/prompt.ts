@@ -202,7 +202,7 @@ export function prompt13(a: Avtor13, z: Zadanie13): { system: string; user: stri
     ...(z.fakty ? [`Факты о тебе (пиши только из них, ничего не добавляй и не выдумывай):\n${z.fakty}`] : []),
     ...(z.scena ? [z.scena] : []),
     psiholog,
-    [opyt('korotko') ? '' : ritm, f.vyvod === 'reels' && !SO_SCENOY.has(f.kod) && !['rol', 'film_bez'].includes(f.kod) ? RECH(a.rod) : '', podpisi, podpisRol, podozhdi, rod].filter(Boolean).join('\n\n'),
+    [opyt('korotko') ? '' : ritm, f.vyvod === 'reels' && !SO_SCENOY.has(f.kod) && !['rol', 'film_bez', 'malysh'].includes(f.kod) ? RECH(a.rod) : '', podpisi, podpisRol, podozhdi, rod].filter(Boolean).join('\n\n'),
     // понятность (ZH13-PRAVKI-ARINY.md): одна строка дословно и 3-4 пары «было / живо» под формат
     opyt('korotko') ? `${PONYATNO}\n\n${nahodka(f.kod)}` : `${PONYATNO}\n\n${nahodka(f.kod)}\n\n${paryBlok(pary)}`,
     'Образцы нужны, чтобы понять устройство. Фразы, истории и примеры из них не бери, все свое.',

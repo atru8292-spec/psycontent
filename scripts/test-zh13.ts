@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { FORMATY, formatPo, vybratAuto, KRUG_AUTO } from '../lib/generation/zh13/formaty'
 import { OPORY, oporyPsihologa, vybratOporu } from '../lib/generation/zh13/opory'
 import { prompt13, SO_SCENOY, BEZ_SYUZHETA } from '../lib/generation/zh13/prompt'
-import { estSmert, estSmertVhod, frazySposob, netPomoshchi, PRAVILO_SMERT, NE_DLYA_SMERTI, vyrezatSposob, estPomosh, pomoshVKonce, FRAZA_POMOSHCHI } from '../lib/mysli-o-smerti'
+import { estSmert, estSmertVhod, frazySposob, netPomoshchi, PRAVILO_SMERT, NE_DLYA_SMERTI, vyrezatSposob, estPomosh, pomoshVKonce, FRAZA_POMOSHCHI, estPrizyv } from '../lib/mysli-o-smerti'
 import { parseCarouselText } from '../lib/carousel/parse'
 import { pometitSposob, estNeA } from '../lib/generation/zh13/pometki'
 import { HODY, HOD_FORMATY, vybratHod } from '../lib/generation/zh13/hody'
@@ -477,7 +477,7 @@ ok('мысли о смерти 28.11: узнаем желание не жить,
   assert.deepEqual(pometitSposob(t).map(x => x.kod), ['sposob'])
   // без мыслей о смерти «окно» и «повесить» не способ
   assert.deepEqual(pometitSposob('Попросить открыть окно в автобусе страшно. Повесила куртку и села.'), [])
-  assert.ok(!netPomoshchi(t), 'психиатр в тексте есть')
+  assert.ok(netPomoshchi(t), 'упоминание психиатра не призыв (30.11)'); assert.ok(!netPomoshchi(t + ' Если такие мысли не отпускают, к психиатру сразу.'), 'призыв есть')
   assert.ok(netPomoshchi('Иногда приходит мысль: если меня не станет, всем будет проще. Так бывает у многих.'))
   assert.ok(!netPomoshchi('Обычный текст про усталость.'))
   // живые тексты zh13: мыслей о смерти почти нет, способа нет ни у одного
@@ -566,6 +566,24 @@ ok('мысли о смерти, второе ревью 28.11: расстава�
   assert.equal(pomoshVKonce(t, false), 'Приходит мысль: если меня не станет, всем будет проще. А потом утро.\n\nЕсли такие мысли не отпускают, к психотерапевту сразу.')
   // реплика героя сценки с «не X, а Y» не метится
   assert.deepEqual(pometit('Мама: Ну что ты. Дело не в тебе, а в погоде.\nСын: Ага.', 'scenka').filter(x => x.kod === 'ne_a'), [], 'реплика роли')
+})
+
+ok('мысли о смерти, третье ревью 30.11: призыв к специалисту, абзацы, вход без исключений, malysh', () => {
+  // «ко мне как к психологу приходят» не призыв: фраза остается на месте, в конец дописывается настоящая
+  const a = 'Иногда жить не хочется совсем. Ко мне как к психологу с этим приходят чаще, чем кажется. И это страшно.'
+  assert.equal(pomoshVKonce(a, false), `${a}\n\n${FRAZA_POMOSHCHI(false)}`)
+  assert.ok(!estPrizyv('Она год ходила к психологу и молчала.') && estPrizyv('Если такие мысли не отпускают, к психиатру сразу.'), 'призыв')
+  // абзацы не слипаются при переносе
+  const b = 'Приходит мысль: если меня не станет, всем будет проще.\n\nЕсли такие мысли не отпускают, иди к психотерапевту.\n\nПотом утро.\nИ снова работа.'
+  assert.equal(pomoshVKonce(b, false), 'Приходит мысль: если меня не станет, всем будет проще.\n\nПотом утро.\nИ снова работа.\n\nЕсли такие мысли не отпускают, иди к психотерапевту.')
+  // на входе ловим и с «когда», «до», «чем так жить»; в готовом тексте шутки не ловим
+  for (const x of ['Иногда хочется умереть, когда остаюсь одна вечером', 'хочу умереть до того, как стану обузой', 'лучше умереть, чем так жить']) assert.ok(estSmertVhod(x), `вход: ${x}`)
+  assert.ok(estSmert('лучше умереть, чем так жить') && !estSmert('Я сама хочу умереть, когда слышу этот рингтон'), 'готовый текст')
+  assert.ok(!dostupen(formatPo('malysh')!, { fakty: false, scena: false, tema: 'Т', smert: true }), 'malysh при мысли о смерти')
+  // «бросилась в работу» не способ, роль через запятую отбрасывается, обычная строка с двоеточием проверяется
+  assert.ok(!frazySposob(['Она бросилась в работу с головой.'], 'x', true).length && frazySposob(['Хотелось броситься под поезд.'], 'x', true).length === 1, 'бросилась')
+  assert.deepEqual(pometit('Мама, устало: Дело не в тебе, а в погоде.\nСын: Ага.', 'scenka').filter(x => x.kod === 'ne_a'), [], 'роль с уточнением')
+  assert.equal(pometit('Скажу честно: дело не в лени, а в страхе.', 'mysl').filter(x => x.kod === 'ne_a').length, 1, 'строка с двоеточием в монологе')
 })
 
 ok('мысли о смерти, ревью 28.11: без строк о смерти берется следующая ситуация темы, не пусто', () => {
