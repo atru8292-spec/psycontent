@@ -16,7 +16,7 @@ import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
 import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka } from './pometki'
-import { estSmert, estSmertVhod, estPomosh, estPrizyv, vyrezatSposob, pomoshVKonce, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
+import { estSmert, estSmertVhod, estPomosh, estPrizyv, oSmerti, vyrezatSposob, pomoshVKonce, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 import { predstavlenie } from './predstavlenie'
 import { vybratHod, vybratRamku } from './hody'
 import { ozvuchit, type Ozvuchka } from './ozvuchka'
@@ -342,7 +342,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // представление в конце подписи (28.11): кодом, в каждой третьей, имя в модель не уходит
   const dobavitPredstavlenie = (r: Rezultat13) => {
     // в тексте о мыслях о смерти представление не ставим: последней остается фраза о специалисте (ревью 28.11)
-    if (estSmert(`${r.glavnoe}\n${r.podpis}`)) return false
+    if (oSmerti(`${r.glavnoe}\n${r.podpis}`, smert)) return false
     // под ролью представление всегда (Арина 28.11: «...и потом подпись: я Анна, психолог, КПТ, тут говорим»)
     const pred = r.podpis ? predstavlenie(profile, avtor.vy, f.kod === 'rol' ? (n + sdvig) - ((n + sdvig) % 3) : n + sdvig) : null
     if (!pred) return false
@@ -367,12 +367,12 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // текст о мыслях о смерти кончается фразой о специалисте (Арина 28.11: «всегда в конец»)
   // в сценке, тексте на экране и карусели строка без роли или кадра ломала бы вид: туда она идет в конец подписи (ревью 28.11)
   const pomoshVKonceIz = (r: Rezultat13): boolean => {
-    const est = estSmert(`${r.glavnoe}\n${r.podpis}`)
+    const est = oSmerti(`${r.glavnoe}\n${r.podpis}`, smert)
     if (!est) return false
     const vPodpis = SO_SCEN.has(f.vyvod) || f.vyvod === 'ekran' || f.vid === 'carousel' || ['golos', 'scenka', 'pov_scenka'].includes(f.kod)
     if (vPodpis) {
       // призыв уже в тексте ролика: в подпись второй не пишем (ревью 28.11)
-      if (r.glavnoe.split(/(?<=[.!?…])\s+|\n+/u).some(estPrizyv)) return false
+      if (r.glavnoe.split(/(?<=[.!?…])\s+|\n+/u).some(estPrizyv)) return false // призыв уже в тексте ролика
       const nov = pomoshVKonce(r.podpis || '', avtor.vy, true)
       if (!nov) return false
       if (r.podpis && r.tekst.includes(r.podpis)) r.tekst = r.tekst.replace(r.podpis, () => nov)
@@ -490,7 +490,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   if (opyt('ozvuchka') && f.vid === 'reels' && f.vyvod !== 'ekran' && rez.glavnoe && rez.tekst.includes(rez.glavnoe)) {
     const k = D.kuski.reels
     ozv = await ozvuchit({ glavnoe: rez.glavnoe, kuski: [k[(n + sdvig) % k.length].tekst, k[(n + sdvig + 3) % k.length].tekst], scenka: SO_SCEN.has(f.vyvod), matMozhno: avtor.mat === 'tochechno' || avtor.mat === 'mozhno', deadline, userId: uchet, knownNames })
-    if (ozv.vzyato) { rez.tekst = rez.tekst.replace(rez.glavnoe, () => ozv!.posle); rez.glavnoe = ozv.posle }
+    if (ozv.vzyato) { rez.tekst = rez.tekst.replace(rez.glavnoe, () => ozv!.posle); rez.glavnoe = ozv.posle; pomoshVKonceIz(rez) }
   }
   // проверка качества смотрит подпись без представления: иначе «Знакомо?» в конце пряталось бы за ним (ревью 28.11)
   const podpisDoPred = rez.podpis

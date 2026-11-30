@@ -160,7 +160,7 @@ export function proverit(o: {
   // текст о мыслях о смерти (28.11): без фразы, что с частыми такими мыслями идут к специалисту, или со способом
   // весь текст с надписью: то, что уходит человеку (ревью 28.11: надпись и остаток в tekst иначе не видны)
   const vse = `${o.nadpis || ''}\n${o.tekst}`
-  if (netPomoshchi(vse)) problemy.push('smert_bez_pomoshchi')
+  if (netPomoshchi(vse, o.smert)) problemy.push('smert_bez_pomoshchi')
   const sposob = frazySposob(frazy(vse), vse, o.smert)
   if (sposob.length) { problemy.push('smert_sposob'); detali.sposob = sposob }
   if (/[ёЁ]/.test(o.tekst)) problemy.push('yo')
