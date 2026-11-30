@@ -1062,7 +1062,7 @@
   "isportit": "Ярлык на самого читателя («у вас программа»); утешение вместо позиции; признаки без сцен.",
   "istochnik": "разбор каруселей 30.11 (olga.paskina 28% лайков от подписчиков, calmsisters)",
   "short": false,
-  "scene": true,
+  "scene": false,
   "talking_head": false
  },
  {

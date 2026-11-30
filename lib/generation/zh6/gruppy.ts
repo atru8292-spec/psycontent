@@ -13,10 +13,10 @@ export const GRUPPY: Record<VidTip, Gruppa[]> = {
     { id: 'otvet', codes: ['reels_otvet'] },
   ],
   carousel: [
-    { id: 'spisok', codes: ['carousel_spisok_priznakov', 'carousel_nabor_imena'] },
+    { id: 'spisok', codes: ['carousel_spisok_priznakov', 'carousel_nabor_imena', 'carousel_lestnica'] },
     { id: 'istoriya', codes: ['carousel_istoriya_dialog', 'carousel_govoryu_slyshit'] },
     { id: 'mysl', codes: ['carousel_odna_mysl', 'carousel_golos_iznutri', 'carousel_odna_shema'] },
-    { id: 'razbor', codes: ['carousel_perevod', 'carousel_spor', 'carousel_obzor'] },
+    { id: 'razbor', codes: ['carousel_perevod', 'carousel_spor', 'carousel_obzor', 'carousel_yarlyk', 'carousel_cepochka'] },
   ],
   post: [
     { id: 'korotko', codes: ['post_udar', 'post_povod'] },

@@ -2,7 +2,7 @@
 //   npx tsx scripts/test-zh13.ts [путь к rezultaty-zh13.json опыта]   (с файлом: разбор и проверка на сохраненных текстах)
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
-import { FORMATY, formatPo, vybratAuto, KRUG_AUTO } from '../lib/generation/zh13/formaty'
+import { FORMATY, formatPo, vybratAuto, KRUG_AUTO, imyaNaEkrane, korotkoNaEkrane } from '../lib/generation/zh13/formaty'
 import { OPORY, oporyPsihologa, vybratOporu } from '../lib/generation/zh13/opory'
 import { prompt13, SO_SCENOY, BEZ_SYUZHETA } from '../lib/generation/zh13/prompt'
 import { estSmert, estSmertVhod, frazySposob, netPomoshchi, PRAVILO_SMERT, NE_DLYA_SMERTI, vyrezatSposob, estPomosh, pomoshVKonce, FRAZA_POMOSHCHI, estPrizyv, oSmerti } from '../lib/mysli-o-smerti'
@@ -23,8 +23,8 @@ import dannyeZh13 from '../lib/generation/zh13/dannye.json'
 import { pometit, rubrikaVoprosov, pometitKopiyuZhizni, pometitRod, pometitShtamp } from '../lib/generation/zh13/pometki'
 import { TEKSTY_PRAVOK, paryDlya, gruppaPar } from '../lib/generation/zh13/pravki'
 import { progonSmesi } from './zh13-smes'
-import { dostupen, tyazhelayaTema, dlyaAvto, lichnyeFormaty, vybratFormat, BEZ_LICA } from '../lib/generation/zh13/smes'
-import { KARUSELI_CHASTO, KARUSELI_INOGDA } from '../lib/generation/zh13/pishi'
+import { dostupen, tyazhelayaTema, dlyaAvto, lichnyeFormaty, vybratFormat, BEZ_LICA, POVOD } from '../lib/generation/zh13/smes'
+import { KARUSELI_CHASTO, KARUSELI_INOGDA, SOBIR_ZH13 } from '../lib/generation/zh13/pishi'
 import zh6Formaty from '../lib/generation/zh6/formaty.json'
 import { scenaDlya, scenaBlok, SCENY, svestiRepliki, replikiTochno, strokaRepliki } from '../lib/generation/zh13/sceny'
 import { pometitObrashcheniya } from '../lib/generation/zh13/pometki'
@@ -591,6 +591,15 @@ ok('частота и вкус психолога 30.11: редко сам не 
   const kody6 = new Set((zh6Formaty as { code: string }[]).map(x => x.code))
   for (const k of [...KARUSELI_CHASTO, ...KARUSELI_INOGDA]) assert.ok(kody6.has(k), `вид карусели ${k}`)
   for (const kod of ['ugadayka', 'ozhidanie']) assert.ok(NE_DLYA_SMERTI.has(kod), `${kod} не при мыслях о смерти`)
+  // повод (ревью 30.11): «Подбери сам» дает «Реакцию на повод» только при поводе в мысли
+  assert.ok(!dlyaAvto(formatPo('p_povod')!, { ...u, mysl: true }), 'без повода в авто нет')
+  assert.ok(dlyaAvto(formatPo('p_povod')!, { ...u, mysl: true, povod: POVOD.test('Листала ленту и увидела картинку') }), 'с поводом есть')
+  assert.ok(!POVOD.test('Хочу рассказать про тревогу у мам'), 'мысль без повода')
+  // «не та тема» не минус формату
+  assert.deepEqual(lichnyeFormaty([{ kod: 'rol', verdict: 'not_like', reasons: ['не та тема'] }]), {})
+  for (const f of FORMATY) { const im = imyaNaEkrane(f.kod); assert.ok(!/^Пост:/.test(im), `на экране «Пост:» у ${f.kod}`); assert.ok(!/[ёЁ—]/.test(`${im} ${korotkoNaEkrane(f.kod)}`), `ё или тире на экране у ${f.kod}`) }
+  // строка «История собирательная» у форматов с клиентом
+  assert.ok(SOBIR_ZH13.has('kabinet') && SOBIR_ZH13.has('sessiya'))
 })
 
 ok('грубо и на пальцах 30.11: свой формат, образец лопаты только с матом, при мысли о смерти нет', () => {

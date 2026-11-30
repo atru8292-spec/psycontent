@@ -25,7 +25,7 @@ import { podpisZadanie, podpisBlok } from './podpis'
 import { perepisatFrazy, perepisatPodpis, type Perepis } from './perepis'
 import { podpisMoral, podpisVoprosPloho, podpisPerevertysh, podpisPereskaz, moralKonca } from './proverka'
 import { HUK_TEKST, type Cel, type Huk } from './formaty'
-import { vybratFormat, vybratHuk, dostupen, dlyaAvto, lichnyeFormaty, type Proshlyy, type Uslovie, type Vybor } from './smes'
+import { vybratFormat, vybratHuk, dostupen, dlyaAvto, lichnyeFormaty, POVOD, type Proshlyy, type Uslovie, type Vybor } from './smes'
 import { ranzhirovat, type Rang } from './podbor'
 import { scenaDlya, scenaBlok, svestiRepliki, replikiTochno, type SverkaScen } from './sceny'
 
@@ -34,6 +34,8 @@ export class KodOshibki extends Error { constructor(public kod: 'net_faktov' | '
 import { PODPISI } from './prompt'
 import { buildContext } from '../context'
 import { zh6Write } from '../zh6/write'
+import { SOBIR_LINE } from '../zh6/text'
+import { errTag } from '@/lib/safe-error'
 import { cleanAds } from '../group'
 import type { GenRequest } from '../pipeline'
 
@@ -65,9 +67,10 @@ export type Meta13 = {
 }
 export type Itog13 = { f: Format13; rez: Rezultat13; meta: Meta13; proverka: Proverka; syroe: string; groupId: string | null; avtor: Avtor13 }
 
+export const SOBIR_ZH13 = new Set(['kabinet', 'sessiya'])
 export const KARUSELI_CHASTO = ['carousel_spisok_priznakov', 'carousel_odna_shema', 'carousel_yarlyk', 'carousel_istoriya_dialog']
 export const KARUSELI_INOGDA = ['carousel_perevod', 'carousel_govoryu_slyshit', 'carousel_nabor_imena', 'carousel_lestnica', 'carousel_cepochka', 'carousel_spor', 'carousel_golos_iznutri']
-type Proshloe = { id: string; created_at: string; topic: string | null; group_id: string | null; z: any; opublikovan?: boolean; izbrannoe?: boolean; verdict?: unknown }
+type Proshloe = { id: string; created_at: string; topic: string | null; group_id: string | null; z: any; opublikovan?: boolean; izbrannoe?: boolean; verdict?: unknown; reasons?: unknown }
 
 export async function istoriya(db: SupabaseClient, userId: string): Promise<{ n: number; rows: Proshloe[] }> {
   const [cnt, last] = await Promise.all([
@@ -76,7 +79,9 @@ export async function istoriya(db: SupabaseClient, userId: string): Promise<{ n:
   ])
   // published_at, is_favorite, feedback: что психологу заходит (smes.ts lichnyeFormaty, 30.11)
   const rows = (last.data || []).map((r: any) => ({ id: r.id, created_at: r.created_at, topic: r.topic, group_id: r.group_id, z: r.check_result?.zh13 || {},
-    opublikovan: !!r.published_at, izbrannoe: !!r.is_favorite, verdict: r.feedback?.verdict }))
+    opublikovan: !!r.published_at, izbrannoe: !!r.is_favorite, verdict: r.feedback?.verdict, reasons: r.feedback?.reasons }))
+  // сбой чтения истории не роняет генерацию (как раньше), но теперь виден в журнале: без истории ломаются круг тем и смесь
+  if (last.error) console.error('zh13 istoriya:', errTag(last.error))
   return { n: cnt.count || rows.length, rows }
 }
 
@@ -273,8 +278,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const fakty = mysl || (istoriiAvtora.length ? istoriiAvtora.slice(0, 3).join('\n') : null)
   const scena = scenaDlya(tema, mysl, rows.slice(0, 5).map(r => r.z.scena).filter(Boolean))
   const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema), mysl: !!mysl,
-    video: buildAuthorSettings(profile).snimaetVideo !== false }
-  const lichno = lichnyeFormaty(rows.map(r => ({ kod: r.z.kod, opublikovan: r.opublikovan, izbrannoe: r.izbrannoe, verdict: r.verdict })))
+    video: buildAuthorSettings(profile).snimaetVideo !== false, povod: !!mysl && POVOD.test(mysl) }
+  const lichno = lichnyeFormaty(rows.map(r => ({ kod: r.z.kod, opublikovan: r.opublikovan, izbrannoe: r.izbrannoe, verdict: r.verdict, reasons: r.reasons })))
   // свои слова автора: совпадение с ними копией живой строки не считается (ревью 27.11)
   const svoe = [mysl, fakty].filter((x): x is string => !!x)
   const istoriyaSmesi: Proshlyy[] = rows.map(r => ({ kod: r.z.kod, cel: r.z.cel, huk: r.z.hukVid }))
@@ -354,6 +359,17 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     return x
   }
 
+  // «История собирательная» у форматов с клиентом (ревью 30.11: в zh6 reels_kabinet получал строку всегда, решение
+  // Арины 11.11; в zh13 ее не было, и ролик выглядел настоящей сессией). Кодом, одна строка, в подписи; прежние формы
+  // строки убираются, чтобы не задвоилась. В тексте о мыслях о смерти последней остается фраза о специалисте:
+  // тогда строка идет первой в подписи
+  const dobavitSobir = (r: Rezultat13) => {
+    if (!SOBIR_ZH13.has(f.kod) || !r.podpis) return
+    const bylo = r.podpis
+    const chist = bylo.split('\n').filter(l => !/^\s*история\s+собирательн/iu.test(l)).join('\n').replace(/\n{3,}/gu, '\n\n').trim()
+    r.podpis = oSmerti(`${r.glavnoe}\n${chist}`, smert) ? `${SOBIR_LINE}\n${chist}` : `${chist}\n${SOBIR_LINE}`
+    if (r.tekst.includes(bylo)) r.tekst = r.tekst.replace(bylo, () => r.podpis)
+  }
   // представление в конце подписи (28.11): кодом, в каждой третьей, имя в модель не уходит
   const dobavitPredstavlenie = (r: Rezultat13) => {
     // в тексте о мыслях о смерти представление не ставим: последней остается фраза о специалисте (ревью 28.11)
@@ -511,6 +527,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     if (ozv.vzyato) { rez.tekst = rez.tekst.replace(rez.glavnoe, () => ozv!.posle); rez.glavnoe = ozv.posle; pomoshVKonceIz(rez) }
   }
   // проверка качества смотрит подпись без представления: иначе «Знакомо?» в конце пряталось бы за ним (ревью 28.11)
+  dobavitSobir(rez)
   const podpisDoPred = rez.podpis
   const pred = dobavitPredstavlenie(rez)
 

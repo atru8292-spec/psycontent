@@ -15,24 +15,31 @@ export const tyazhelayaTema = (t: string) => TYAZHELO.test(t)
 // smert: в мысли или теме мысли о смерти, юмор, вредный совет и спорные форматы недоступны (ревью 28.11)
 // mysl: психолог дал свою мысль (повод для «Реакции на повод» берется только из нее);
 // video: false, если психолог не снимает видео (анкета «Пока без видео»): тогда «Подбери сам» не дает рилсов с лицом
-export type Uslovie = { fakty: boolean; scena: boolean; tema: string; smert?: boolean; mysl?: boolean; video?: boolean }
+// povod: в мысли есть конкретный повод (увидела, прочитала, услышала, написали): «Подбери сам» дает «Реакцию на повод»
+// только тогда (ревью 30.11: иначе модель сочиняла бы повод), явный выбор работает с любой мыслью
+export type Uslovie = { fakty: boolean; scena: boolean; tema: string; smert?: boolean; mysl?: boolean; video?: boolean; povod?: boolean }
+export const POVOD = /(?<![а-яё])(?:увидел|прочитал|прочла|услышал|написал[аи]?\s+мне|пишут|в\s+ленте|листал|новост|сказал[аи]?\s+мне|наткнул|попал[аос]?\s+на|посмотрел|видео\s+про|картинк|пост\s+про|комментари)/iu
 export const dostupen = (f: Format13, u: Uslovie) => (f.trebuet !== 'fakty' || u.fakty) && (f.trebuet !== 'scena' || u.scena)
   && (f.trebuet !== 'mysl' || !!u.mysl)
   && !(u.smert && (NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor'))
 
 // рилсы без лица (надписи, слова на экране, сцена из фильма): их можно снять, не показываясь в кадре
-export const BEZ_LICA = new Set(['ekran', 'ozhidanie', 'pov_assoc', 'pov_scenka', 'slyshit', 'film_bez'])
+// ozhidanie, pov_scenka и pov_assoc сняты (ревью 30.11): там человек в кадре играет реакцию или сидит с чаем
+export const BEZ_LICA = new Set(['ekran', 'slyshit', 'film_bez'])
 // что «Подбери сам» может дать сам: доступен, не «редко» (кроме форматов на сцене и фактах), без лица у тех, кто не снимает
 export const dlyaAvto = (f: Format13, u: Uslovie) => dostupen(f, u) && vAvto(f) && (u.video !== false || f.vid !== 'reels' || BEZ_LICA.has(f.kod))
+  && (f.trebuet !== 'mysl' || !!u.povod)
 
 // что психологу заходит (30.11, Арина: «если ему понравился, то чаще»): по его прошлым текстам. Опубликовал,
 // отметил избранным или «Да, это я» плюс; «Не совсем» минус. Только сам формат, тексты и свои слова не нужны
-export type Signal = { kod?: string; opublikovan?: boolean; izbrannoe?: boolean; verdict?: unknown }
+export type Signal = { kod?: string; opublikovan?: boolean; izbrannoe?: boolean; verdict?: unknown; reasons?: unknown }
 export function lichnyeFormaty(rows: Signal[]): Record<string, number> {
   const o: Record<string, number> = {}
   for (const r of rows) {
     if (!r.kod) continue
-    const b = (r.opublikovan ? 2 : 0) + (r.izbrannoe ? 2 : 0) + (r.verdict === 'mine' ? 2 : 0) + (r.verdict === 'not_like' ? -2 : 0)
+    // «не та тема» про тему, а не про формат: минусом формату не считается
+    const neTema = Array.isArray(r.reasons) && r.reasons.includes('не та тема')
+    const b = (r.opublikovan ? 2 : 0) + (r.izbrannoe ? 2 : 0) + (r.verdict === 'mine' ? 2 : 0) + (r.verdict === 'not_like' && !neTema ? -2 : 0)
     if (b) o[r.kod] = (o[r.kod] || 0) + b
   }
   return o
