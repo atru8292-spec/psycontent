@@ -9,6 +9,7 @@ import nodemailer from 'nodemailer'
 import { errTag } from '@/lib/safe-error'
 import { PROBLEMY, povtoryOborotov, type Proverka } from './proverka'
 import { osnova } from './tekst'
+import { SOBIR_RE } from '../zh6/text'
 
 const NEDELYA = 7 * 24 * 3600 * 1000
 export const POROG_PODPISI = 0.15
@@ -69,7 +70,9 @@ export async function doschitatKachestvo(db: SupabaseClient, o: Q): Promise<void
         db.from('generated_posts').select('content, format').in('id', drugieId).eq('user_id', o.userId),
       ])
       const t = osnova(String(nash.data?.content || ''), o.vid as any) || String(nash.data?.content || '')
-      const povt = povtoryOborotov(t, (drugie.data || []).map((x: any) => String(x.content || '')))
+      // служебная строка «История собирательная» повтором оборотов не считается (ревью 30.11)
+      const bezSobir = (x: string) => x.replace(SOBIR_RE, '')
+      const povt = povtoryOborotov(bezSobir(t), (drugie.data || []).map((x: any) => bezSobir(String(x.content || ''))))
       if (povt.length) { problemy.push('povtor_oborotov'); detali.povtorOborotov = povt.slice(0, 8) }
     }
     const u = await db.from('zh13_kachestvo').update({ dolya_podpisi_vse: dv, dolya_podpisi_avtor: da, dolya_nachala_vse: pv, dolya_nachala_avtor: pa, problemy, detali })

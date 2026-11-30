@@ -24,7 +24,7 @@ import { pometit, rubrikaVoprosov, pometitKopiyuZhizni, pometitRod, pometitShtam
 import { TEKSTY_PRAVOK, paryDlya, gruppaPar } from '../lib/generation/zh13/pravki'
 import { progonSmesi } from './zh13-smes'
 import { dostupen, tyazhelayaTema, dlyaAvto, lichnyeFormaty, vybratFormat, BEZ_LICA, POVOD } from '../lib/generation/zh13/smes'
-import { KARUSELI_CHASTO, KARUSELI_INOGDA, SOBIR_ZH13 } from '../lib/generation/zh13/pishi'
+import { KARUSELI_CHASTO, KARUSELI_INOGDA, SOBIR_ZH13, sobirVPodpis } from '../lib/generation/zh13/pishi'
 import zh6Formaty from '../lib/generation/zh6/formaty.json'
 import { scenaDlya, scenaBlok, SCENY, svestiRepliki, replikiTochno, strokaRepliki } from '../lib/generation/zh13/sceny'
 import { pometitObrashcheniya } from '../lib/generation/zh13/pometki'
@@ -600,6 +600,17 @@ ok('частота и вкус психолога 30.11: редко сам не 
   for (const f of FORMATY) { const im = imyaNaEkrane(f.kod); assert.ok(!/^Пост:/.test(im), `на экране «Пост:» у ${f.kod}`); assert.ok(!/[ёЁ—]/.test(`${im} ${korotkoNaEkrane(f.kod)}`), `ё или тире на экране у ${f.kod}`) }
   // строка «История собирательная» у форматов с клиентом
   assert.ok(SOBIR_ZH13.has('kabinet') && SOBIR_ZH13.has('sessiya'))
+  const L = 'История собирательная, совпадения случайны.'
+  assert.equal(sobirVPodpis('Ты все еще ждешь.', false), `Ты все еще ждешь.\n${L}`, 'строка в конце')
+  assert.equal(sobirVPodpis('Ты все еще ждешь.', true), `${L}\nТы все еще ждешь.`, 'при смерти первой')
+  assert.equal(sobirVPodpis('', false), L, 'пустая подпись')
+  assert.equal(sobirVPodpis(`Ты ждешь. История собирательная, совпадения случайны.\n${L}`, false), `Ты ждешь.\n${L}`, 'не задваивается')
+  assert.equal(sobirVPodpis(sobirVPodpis('Текст.', false), false), `Текст.\n${L}`, 'повторный вызов')
+  // повод: пары «повод / не повод» (ревью 30.11)
+  for (const t of ['Вчера в сериале героиня сказала', 'Видела в инсте марафон про любовь к себе', 'Прочитала новость про закон', 'Наткнулась на пост про токсичных мам', 'Посмотрела видео про границы'])
+    assert.ok(POVOD.test(t), `повод: ${t}`)
+  for (const t of ['Мама в детстве сказала мне, что я неудачница', 'Клиенты пишут, что не могут отдыхать', 'Посмотрела на себя и поняла', 'Попала на терапию в 30', 'Увиделись с подругой'])
+    assert.ok(!POVOD.test(t), `не повод: ${t}`)
 })
 
 ok('грубо и на пальцах 30.11: свой формат, образец лопаты только с матом, при мысли о смерти нет', () => {
