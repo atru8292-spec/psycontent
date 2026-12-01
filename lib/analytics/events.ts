@@ -41,6 +41,14 @@ export const EVENTS = {
   limit_hit: ['reason', 'plan', 'op'],               // сервер: canConsume отказал (lib/energy.ts)
   paywall_view: ['where'],                           // клиент: показан LimitNotice или блок тарифов
   account_delete: ['reason', 'days', 'materials'],  // сервер: человек удалил аккаунт сам (без user_id: аккаунт и его строки стерты). reason коды чипов через запятую
+  // контент-план v2 (01.12): карточка «Сегодня» на «Написать»
+  plan_today_view: ['state'],                        // клиент: карточка показана (state slot|nezabran|konchilis)
+  plan_slot_write: ['kod'],                          // сервер: текст написан по слоту плана
+  plan_slot_skip: [],                                // сервер: слот ушел в конец
+  plan_slot_swap: ['what'],                          // сервер/клиент: «Другая тема» (tema) или «Другой формат» (format)
+  plan_kak_snyat: [],                                // клиент: раскрыла «Как снять» в карточке
+  plan_full_open: [],                                // клиент: «Весь план»
+  plan_ritm: ['v'],                                  // клиент: выбрала ритм 1, 2 или 4 в неделю
   plan_click: ['plan', 'where'],                     // клиент: нажала на тариф (where: tariffs, settings_trial, settings_zero, settings_renew, settings_ended, pay_screen)
   pay_start: ['plan', 'auto', 'via'],                // сервер: человек ушел на страницу ЮKassa (via sbp|any, auto согласие на автопродление)
   pay_done: ['plan', 'kind', 'via'],                 // сервер: платеж подтвержден API ЮKassa (kind first|renewal)

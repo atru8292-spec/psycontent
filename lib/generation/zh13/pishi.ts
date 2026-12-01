@@ -46,7 +46,8 @@ const D = dannye as unknown as {
   nahodkiTem: Record<string, string[]>
 }
 
-export type Zapros13 = { formatKod: string | null; mysl: string | null; tema: string | null; fromPostId: string | null }
+// slot и stroka: текст по дню контент-плана v2 (lib/kontent-plan): живая строка темы идет примером жизни, id слота в meta
+export type Zapros13 = { formatKod: string | null; mysl: string | null; tema: string | null; fromPostId: string | null; slot?: string | null; stroka?: string | null }
 export type Meta13 = {
   kod: string; vid: string; rezhim: 'tema' | 'mysl'; tema: string | null; mysl: string | null
   // situaciya: одна готовая ситуация (до 27.11, старые записи); primery: живые строки темы образцом уровня
@@ -64,6 +65,7 @@ export type Meta13 = {
   ozvuchka?: Omit<Ozvuchka, 'do' | 'posle'> // перевод сценария в живую речь (ozvuchka.ts, опыт)
   // мысли о смерти (28.11): писателю дано правило безопасности; фразы со способом, вырезанные кодом после переписи
   smert?: boolean; sposobVyrezano?: string[]
+  slot?: string; slotStroka?: string | null // текст по дню контент-плана v2
   // выбранный психологом формат, замененный «Мыслью в камеру» из-за мыслей о смерти (экран объясняет замену, 01.12)
   zamenaS?: string
 }
@@ -329,7 +331,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // в форматах спора (спорный тезис, парадокс, разоблачение); выбор идет внутри, поэтому берется следующая ситуация.
   // Если они остались (или они в теме и мысли автора), писатель получает правило безопасности (lib/mysli-o-smerti.ts)
   const bezSmerti = n === 0 || f.cel === 'spor' || NE_DLYA_SMERTI.has(f.kod)
-  const primery = origin && primeryIz(origin.z).length ? primeryIz(origin.z).filter(x => !(bezSmerti && estSmertVhod(x)))
+  const strokaSlota = z.stroka && !(bezSmerti && estSmertVhod(z.stroka)) ? z.stroka : null
+  const primery = strokaSlota ? [strokaSlota] : origin && primeryIz(origin.z).length ? primeryIz(origin.z).filter(x => !(bezSmerti && estSmertVhod(x)))
     : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit, bezSmerti) : primeryZhizni(tema!, userId, bylyeSit, 2, [], bezSmerti)
   const smert = estSmertVhod(mysl, tema, ...primery)
   const hod = vybratHod(f.kod, n, sdvig, rows.map(r => r.z.hod))
@@ -441,13 +444,14 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     else if (!/женщин/i.test(avtor.gender || '')) ctx.settings.readerGenderRule = 'без родовых окончаний'
     // поправки по «Не совсем» и в карусели (ревью 26.11: иначе «учтем» было бы неправдой для каруселей)
     // строки жизни в карусель zh6 не передаются, поэтому повод для правила только тема и мысль автора (ревью 28.11)
-    const smertK = estSmertVhod(mysl, tema)
+    const smertK = estSmertVhod(mysl, tema, z.stroka || '')
     const pz = [podachaStroka(avtor.manera, 'avtor'), popravkiIz(feedback, 'avtor'), smertK ? PRAVILO_SMERT : ''].filter(Boolean).join(' ')
     if (pz) ctx.settings.popravki = pz
     // вид карусели (30.11, разбор каруселей): два раза из трех из тех, что залетают сильнее, третий из остальных рабочих;
     // одна мысль на фото и обзор не даем (слабые). Повтор трех последних видов zh6 убирает сам (mem.ustr)
     const formatKody = n % 3 === 2 ? KARUSELI_INOGDA : KARUSELI_CHASTO
-    const req: GenRequest = { topic: tema || (mysl || '').slice(0, 300), format: 'carousel', intent: null, intentChoices: null, userDetail: mysl, formatKody }
+    // по плану: тема и живая строка вместе, строка как ситуация из жизни читателя (не факт об авторе, поэтому не в userDetail)
+    const req: GenRequest = { topic: z.stroka && tema ? `${tema}. ${z.stroka}` : tema || (mysl || '').slice(0, 300), format: 'carousel', intent: null, intentChoices: null, userDetail: mysl, formatKody }
     const r = await zh6Write(ctx, req)
     const syroe = await cleanAds(ctx, 'carousel', r.text)
     const rez = razobrat(kirillica(syroe), f)
@@ -460,7 +464,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     const proverka = proverit({ f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [], kusok: '', opora: '', poslednyayaOpora: null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || ''), mysl, proshlyy, smert: smertK })
     if (pp) proverka.detali.perepis = [pp]
     const meta: Meta13 = {
-      kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery: [], opora: '', huk: null, hukVid: 'net', cel: vybor.cel, rang, vyborPochemu: vybor.pochemu, obrazcy: [], kusok: '', dvizhok: 'zh6', zh4: (r as any).zh4 || null, predstavlenie: predK,
+      ...(z.slot ? { slot: z.slot, slotStroka: z.stroka || null } : {}), kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery: z.stroka ? [z.stroka] : [], opora: '', huk: null, hukVid: 'net', cel: vybor.cel, rang, vyborPochemu: vybor.pochemu, obrazcy: [], kusok: '', dvizhok: 'zh6', zh4: (r as any).zh4 || null, predstavlenie: predK,
       kakSnyat: [], podoydet: rez.podoydet, nadpis: '', podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki: 1, pometki: [], perepis: pp ? [pp] : [],
       ...(smertK ? { smert: smertK } : {}), ...(sposobVyrezano.length ? { sposobVyrezano } : {}),
     }
@@ -561,7 +565,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   if (perepisCelikom) proverka.detali.perepisCelikom = perepisCelikom
   for (const x of [...pometit(rez.glavnoe, f.kod, rez.nadpis), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy), ...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`)]) if (!proverka.problemy.includes(`pometka_${x.kod}`)) proverka.problemy.push(`pometka_${x.kod}`)
   const meta: Meta13 = {
-    kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery, opora, huk: huk || null, predstavlenie: pred, podpisVariant: podpisZ.variant, podpisTip: podpisZ.tip, obrazcy: obrazcy.map(x => x.id), kusok: kusok.id,
+    ...(z.slot ? { slot: z.slot, slotStroka: z.stroka || null } : {}), kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery, opora, huk: huk || null, predstavlenie: pred, podpisVariant: podpisZ.variant, podpisTip: podpisZ.tip, obrazcy: obrazcy.map(x => x.id), kusok: kusok.id,
     kakSnyat: rez.kakSnyat, podoydet: rez.podoydet, nadpis: rez.nadpis, podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki,
     pometki, perepis: pr.perepis, ...(perepisCelikom ? { perepisCelikom } : {}), pary: p.pary, hod: hod?.kod || null, ramka,
     ...(ozv ? { ozvuchka: { vzyato: ozv.vzyato, ...(ozv.pochemu ? { pochemu: ozv.pochemu } : {}) } } : {}),

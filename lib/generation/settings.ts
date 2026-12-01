@@ -277,7 +277,8 @@ export function buildAuthorSettings(profile: any, opts?: { rotation?: number }):
     approach: arr(profile.approaches) || undefined,
     blogAbout: profile.blog_about ? String(profile.blog_about) : undefined,
     temyAnkety: parseKlienty(profile.klienty).groups.length && Array.isArray(profile.niches) ? profile.niches.map(String).filter(Boolean) : undefined,
-    snimaetVideo: !/без\s+видео|не\s+снима|категорически\s+нет/iu.test(String(profile.video_attitude || '')),
+    // «Голосом за кадром» и «Без лица» тоже без лица в кадре (контент-план v2, 01.12)
+    snimaetVideo: !/без\s+видео|без\s+лица|за\s+кадром|не\s+снима|категорически\s+нет/iu.test(String(profile.video_attitude || '')),
     matZvezdyVybor: typeof profile.mat_zvezdy === 'boolean' ? profile.mat_zvezdy : typeof profile.habits?.mat_zvezdy === 'boolean' ? profile.habits.mat_zvezdy : null,
     // habits пишет клиент без проверки базы: от 2 до 40 знаков, как CHECK у колонки
     kodovoeSlovo: ((k: string) => (k.length >= 2 && k.length <= 40 ? k : undefined))(String(profile.kodovoe_slovo || profile.habits?.kodovoe_slovo || '').trim().replace(/^[«"]|[»"]$/g, '').trim()),

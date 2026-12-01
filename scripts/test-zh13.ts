@@ -701,12 +701,15 @@ ok('устройство текста по кругу 28.11: только фор
 ok('строки Инстаграма 28.11: в 22 темах дописаны к прежним, три сомнительные убраны, без «е» и тире', () => {
   const F = JSON.parse(readFileSync('_знания/anketa-2/zhivye-2026-11-28/F.json', 'utf8')) as { tema: string; situacii: { tekst: string }[]; vokrug?: { tekst: string }[] }[]
   const UBRAT = ['двенадцать лет не появляется', 'мама все терпит, лишь бы дети', 'мама давит на тебя ради целей']
+  // вычитка 01.12 (sborka/vychitka.json): строка заменена или убрана последним слоем сборки
+  const V = new Map((JSON.parse(readFileSync('_знания/anketa-2/sborka/vychitka.json', 'utf8')).zameny as { bylo: string; stalo: string | null }[]).map(z => [z.bylo, z.stalo]))
+  const posle = (s: string) => (V.has(s) ? V.get(s)! : s)
   assert.equal(F.length, 22)
   for (const t of F) {
     const T = temaAnkety(t.tema)!
     assert.ok(T, t.tema)
-    for (const x of t.situacii) if (!UBRAT.some(u => x.tekst.includes(u))) assert.ok(T.situacii.includes(x.tekst), `${t.tema}: нет «${x.tekst}»`)
-    for (const x of t.vokrug || []) if (!UBRAT.some(u => x.tekst.includes(u))) assert.ok((T.vokrug || []).includes(x.tekst), `${t.tema}: нет вокруг «${x.tekst}»`)
+    for (const x of t.situacii) if (!UBRAT.some(u => x.tekst.includes(u)) && posle(x.tekst) !== null) assert.ok(T.situacii.includes(posle(x.tekst)!), `${t.tema}: нет «${posle(x.tekst)}»`)
+    for (const x of t.vokrug || []) if (!UBRAT.some(u => x.tekst.includes(u)) && posle(x.tekst) !== null) assert.ok((T.vokrug || []).includes(posle(x.tekst)!), `${t.tema}: нет вокруг «${posle(x.tekst)}»`)
     assert.ok(T.situacii.length >= 8, `${t.tema}: строк ${T.situacii.length}`)
     for (const x of [...T.situacii, ...(T.vokrug || [])]) assert.ok(!/[ёЁ—–]/.test(x), x)
   }

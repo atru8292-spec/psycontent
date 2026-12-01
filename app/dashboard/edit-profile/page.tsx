@@ -151,6 +151,8 @@ const questions = [
 // чтобы промпты читали осмысленную фразу (схему БД не трогаем).
 const VIDEO_YES = 'Снимаю видео'
 const VIDEO_NO = 'Пока без видео'
+// 01.12 контент-план v2: третье значение из знакомства, генератор и план читают его как «без лица»
+const VIDEO_GOLOS = 'Голосом за кадром'
 
 export default function EditProfile() {
   const [step, setStep] = useState(0)
@@ -557,10 +559,10 @@ export default function EditProfile() {
               {/* 5. Тумблер видео (подэлемент экрана площадок, необязателен) */}
               {(q as any).videoToggle && (
                 <div className="pt-6 mt-6 border-t border-gray-100">
-                  <p className="font-bold text-brand-text mb-1 text-lg">Снимаешь видео?</p>
-                  <p className="text-brand-text-secondary mb-4">Рилс, шортс, кружочки. Если да, в темах появятся сценарии под камеру.</p>
-                  <div className="grid grid-cols-2 gap-3 max-w-sm">
-                    {[{ v: VIDEO_YES, label: 'Да' }, { v: VIDEO_NO, label: 'Нет' }].map((opt) => {
+                  <p className="font-bold text-brand-text mb-1 text-lg">Как тебе удобнее снимать рилсы?</p>
+                  <p className="text-brand-text-secondary mb-4">Под это будем подбирать ролики</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl">
+                    {[{ v: VIDEO_NO, label: 'Без лица' }, { v: VIDEO_GOLOS, label: 'Голосом за кадром' }, { v: VIDEO_YES, label: 'Могу в кадре' }].map((opt) => {
                       const isSelected = answers.video_attitude === opt.v
                       return (
                         <button

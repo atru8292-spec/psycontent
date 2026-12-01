@@ -11,6 +11,7 @@ import { zh6Plan, ZH6_BATCH } from '@/lib/generation/zh6/write'
 import { formatByCode } from '@/lib/generation/zh6/formaty'
 import { errTag } from '@/lib/safe-error'
 import { nishaProfilya, parseKlienty } from '@/lib/anketa'
+import { planV2 } from '@/lib/kontent-plan/db'
 
 // ---------- zh6 (PROMPT_HYP=zh6 и новый мозг): план тем через zh6Plan, пачки по 10 дней ----------
 const ZH6_TOTAL_BATCHES = 3
@@ -93,6 +94,8 @@ export async function POST(request: NextRequest) {
     // userId берём только из проверенной сессии — все запросы к БД идут по user.id.
     const user = await getSessionUser()
     if (!user) return NextResponse.json({ error: 'Не авторизован' }, { status: 401 })
+    // контент-план v2 (01.12): план собирает код (lib/kontent-plan), модель план больше не пишет; старый экран не затирает v2
+    if (planV2(user.email)) return NextResponse.json({ error: 'plan_v2' }, { status: 409 })
     const userId = user.id
 
     const supabaseAdmin = getSupabaseAdmin()

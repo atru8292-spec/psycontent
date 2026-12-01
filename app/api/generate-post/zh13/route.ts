@@ -15,6 +15,7 @@ import { errTag } from '@/lib/safe-error'
 import { zh13Dlya } from '@/lib/generation/zh13/flag'
 import { napisat, VERSIYA, KodOshibki, sleduyushchayaTema } from '@/lib/generation/zh13/pishi'
 import { formatPo } from '@/lib/generation/zh13/formaty'
+import { planV2, proveritSlot } from '@/lib/kontent-plan/db'
 import { vstavitKachestvo, doschitatKachestvo, zapisatDeystvie } from '@/lib/generation/zh13/kachestvo-db'
 import { savePost } from '../new-pipeline'
 
@@ -38,11 +39,13 @@ export async function POST(req: NextRequest) {
 
   let body: any
   try { body = await req.json() } catch { return NextResponse.json({ error: 'bad_request' }, { status: 400 }) }
-  const kod = typeof body?.format === 'string' && formatPo(body.format) ? body.format : null
+  // день контент-плана v2: слот задает тему, строку и формат (сервер проверяет, что строка из банка темы)
+  const slot = planV2(user.email) ? proveritSlot(body?.slot) : null
+  const kod = slot ? slot.kod : typeof body?.format === 'string' && formatPo(body.format) ? body.format : null
   // номер запуска от экрана (26.11): по нему экран найдет текст, если ответ оборвется (GET ?run=)
   const runId = typeof body?.runId === 'string' && UUID_RE.test(body.runId) ? body.runId : null
   const mysl = clean(body?.mysl, 1500) || null
-  const topic = clean(body?.topic, 300) || null
+  const topic = slot ? slot.tema : clean(body?.topic, 300) || null
   const fromPostId = clean(body?.fromPostId, 64) || null
   const zanovo = body?.zanovo === true
 
@@ -76,7 +79,7 @@ export async function POST(req: NextRequest) {
   // бронь материала (canConsume) отпускается в finally на любом исходе; после списания ее уже нет
   try {
     const knownNames = profile.full_name ? [String(profile.full_name)] : []
-    const it = await napisat(db, userId, profile, { formatKod: kod, mysl, tema: topic, fromPostId }, knownNames, { t0 })
+    const it = await napisat(db, userId, profile, { formatKod: kod, mysl: slot ? null : mysl, tema: topic, fromPostId: slot ? null : fromPostId, slot: slot?.id || null, stroka: slot?.stroka || null }, knownNames, { t0 })
     // пустой текст (модель прислала только «Как снять» или «Речь: нет»): не сохраняем и не списываем
     if (!it.rez.glavnoe.trim()) throw new Error('zh13_empty')
     const groupId = it.groupId || randomUUID()
@@ -97,6 +100,7 @@ export async function POST(req: NextRequest) {
     const vstavleno = await vstavitKachestvo(db, q)
     if (vstavleno) after(() => doschitatKachestvo(db, q))
     serverTrack(userId, 'make_done', { formats: it.f.vid, ms: Date.now() - t0, n_ok: 1 })
+    if (slot) serverTrack(userId, 'plan_slot_write', { kod: it.f.kod })
     return NextResponse.json({
       postId, groupId, kod: it.f.kod, vid: it.f.vid, imya: it.f.imya,
       glavnoe: it.rez.glavnoe, podpis: it.rez.podpis, nadpis: it.rez.nadpis, kakSnyat: it.rez.kakSnyat,

@@ -17,6 +17,8 @@ import {
   Layers,
 } from 'lucide-react'
 import Squiggle from '@/components/Squiggle'
+import PlanVse from '@/components/make/zh13/PlanVse'
+import type { PlanDannye } from '@/components/make/zh13/PlanSegodnya'
 import { QUIET_BTN } from '@/lib/ui-classes'
 import { NOT_MATERIAL_FORMAT } from '@/components/make/formats'
 import TopicIdeas, { pillarLabel } from '@/components/TopicIdeas'
@@ -390,7 +392,17 @@ const TOTAL_DAYS = 30
 const TOTAL_BATCHES = Math.ceil(TOTAL_DAYS / BATCH_SIZE)
 
 // ============ MAIN PAGE ============
-export default function ContentPlan() {
+// контент-план v2 (01.12, решение Арины «заменить очередью»): при KONTENT_PLAN=v2 вместо плана на 30 дней очередь тем
+export default function ContentPlanPage() {
+  const [plan, setPlan] = useState<PlanDannye | null | undefined>(undefined)
+  const zagruzit = () => { fetch('/api/plan').then(r => (r.ok ? r.json() : null)).then(d => setPlan(d?.v2 ? d : null)).catch(() => setPlan(null)) }
+  useEffect(() => { zagruzit() }, [])
+  if (plan === undefined) return <div className="px-4 pt-6 lg:px-12 lg:pt-11"><Loader2 className="w-5 h-5 animate-spin text-brand-muted" /></div>
+  if (plan) return <PlanVse plan={plan} onReload={zagruzit} />
+  return <ContentPlan />
+}
+
+function ContentPlan() {
   const [user, setUser] = useState<any>(null)
   const [plan, setPlan] = useState<DayItem[]>([])
   const [loading, setLoading] = useState(true)

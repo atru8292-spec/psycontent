@@ -8,6 +8,7 @@
 # цитаты, и в отчете агента «пора бы уже» не подтвердилась, а в файле стояла как подтвержденная), фразы вокруг полем vokrug.
 # Без вызовов модели, повторный запуск дает тот же результат.  python3 zhivye.py
 import json, os, re
+from vychitka import ZAMENY, vychitat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ANK = os.path.join(HERE, '..')
@@ -81,6 +82,11 @@ def dopolnit(t, polnyy):
         if polnyy:
             dopisat(t.setdefault('ot_ariny', []), [x])
 
+NAIDENO = set()
+for x, y in ZAMENY.items():
+    if y is not None:
+        chk(y)
+
 def primenit(path, polnyy):
     d = json.load(open(path, encoding='utf-8'))
     nashli = set()
@@ -117,6 +123,8 @@ def primenit(path, polnyy):
     assert not ne2, f'темы Инстаграма не нашлись в {path}: {ne2}'
     ne = set(zhivye) - nashli
     assert not ne, f'темы не нашлись в {path}: {ne}'
+    # вычитка 01.12 последним слоем (sborka/vychitka.py): иначе пересборка вернула бы старые строки
+    vychitat(d, norm, NAIDENO)
     if polnyy:
         d['zhivye'] = 'ситуации 23 тем без находок заменены живыми 27.11 (zhivye-2026-11-27, sborka/zhivye.py)'
     json.dump(d, open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
@@ -161,6 +169,28 @@ for tema, x, data in DOP:
 for t in json.load(open(SRC2, encoding='utf-8')):
     z = insta[norm(t['tema'])]
     assert vstavit(t['tema'], [f'- {x} (Инстаграм 28.11)' for x in z['situacii']] + [f'- вокруг: {x} (Инстаграм 28.11)' for x in z['vokrug']]), t['tema']
+# вычитка 01.12 в md: та же таблица, строка «- текст (пометка)» или «- вокруг: текст (пометка)»; повтор в теме убираем
+PRIM = re.compile(r'^- (вокруг: )?(.*?)( \((?:дописано|Инстаграм 28\.11|Арина [\d.]+)\))?$')
+out2, vidno = [], set()
+for l in out:
+    if not l.startswith('- '):
+        if l.startswith('**') or l.startswith('#'):
+            vidno = set()
+        out2.append(l)
+        continue
+    m = PRIM.match(l)
+    if m and m.group(2) in ZAMENY:
+        y = ZAMENY[m.group(2)]
+        if y is None:
+            continue
+        l = '- ' + (m.group(1) or '') + y + (m.group(3) or '')
+        m = PRIM.match(l)
+    klyuch = (m.group(1) or '') + norm(m.group(2)) if m else l
+    if klyuch in vidno:
+        continue
+    vidno.add(klyuch)
+    out2.append(l)
+out = out2
 txt = '\n'.join(out)
 POMETKA = 'Пометка «живые 27.11»: у темы не было находок, ситуации и фразы «вокруг» собраны из живых рассказов людей 27.11, источники в zhivye-2026-11-27.'
 if POMETKA not in txt:
@@ -169,6 +199,9 @@ POMETKA2 = 'Строки с пометкой «Инстаграм 28.11» из �
 if POMETKA2 not in txt:
     txt = txt.replace(POMETKA, POMETKA + ' ' + POMETKA2, 1)
 open(md_path, 'w', encoding='utf-8').write(txt)
+ne_vychitka = {k for k, v in ZAMENY.items() if v is not None} - NAIDENO
+assert not ne_vychitka, f'вычитка: строки не нашлись ни в одной теме: {ne_vychitka}'
+print('вычитка: замен', len(ZAMENY))
 print('тем в ANKETA-DANNYE.json', n1, '| в lib/anketa/dannye.json', n2, '| в md', n3)
 print('ситуаций', sum(len(z['situacii']) for z in zhivye.values()), '| вокруг', sum(len(z['vokrug']) for z in zhivye.values()))
 print('Инстаграм: тем', len(insta), '| ситуаций', sum(len(z['situacii']) for z in insta.values()), '| вокруг', sum(len(z['vokrug']) for z in insta.values()), '| убрано', ubrano)

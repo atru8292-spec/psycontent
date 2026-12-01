@@ -22,6 +22,8 @@ import { KtoPrihodit, SChemRabotaesh } from '@/components/anketa/AnketaBlocks'
 import { track } from '@/lib/track'
 import { MANERY } from '@/lib/manera'
 import { syncEmailName } from '@/lib/auth-name'
+import { SEMKA_STROKI, type Semka } from '@/lib/kontent-plan/semka'
+import { SEMKA_T } from '@/lib/kontent-plan/teksty'
 
 // Метки подхода = ровно ключи getApproachContext в generate-post (иначе стилевой блок
 // молча провалится в «Интегративный»). Матчинг там по includes в обе стороны.
@@ -34,7 +36,8 @@ const TOP_APPROACHES = ['КПТ', 'Гештальт', 'Психоанализ', 
 // раскрытый список: частые на своих местах, остальные после них
 const ALL_APPROACHES = [...TOP_APPROACHES, ...APPROACHES.filter(x => !TOP_APPROACHES.includes(x))]
 const STORE = 'psycont_onb_express'
-const TOTAL = 6
+// 01.12: седьмой вопрос «Как тебе удобнее снимать рилсы?» (шаг 6, после манеры), три мелочи стали шагом 7, финал 8
+const TOTAL = 7
 // Просмотр для проверки верстки: только в dev-сборке, ?preview=1 пропускает проверку профиля и ничего не пишет в базу.
 // В проде переменная NODE_ENV = production, режим не включается.
 const isPreview = () => process.env.NODE_ENV !== 'production' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1'
@@ -47,9 +50,11 @@ type Answers = {
   tone: string; situation: number; situationFor?: string
   // 27.11 «Как ты пишешь в блоге?»: шаг 5 манера (до двух кодов MANERA из lib/generation/zh13/prompt.ts), шаг 6 три коротких
   manera: string[]; address: 'ty' | 'vy' | null; mat: 'no' | 'light' | 'free' | null; oSebe: 'da' | 'net' | null
+  // 01.12 способ съемки (контент-план v2): null = «Решу потом», в базу идет как без лица
+  semka?: Semka | null
 }
 
-const EMPTY: Answers = { name: '', gender: null, approaches: [], klienty: EMPTY_KLIENTY, topics: [], ownTopic: '', phrases: [], ownPhrase: '', tone: '', situation: 0, manera: [], address: null, mat: null, oSebe: null }
+const EMPTY: Answers = { name: '', gender: null, approaches: [], klienty: EMPTY_KLIENTY, topics: [], ownTopic: '', phrases: [], ownPhrase: '', tone: '', situation: 0, manera: [], address: null, mat: null, oSebe: null, semka: null }
 
 // Тексты шагов 5-6 (copywriter-psycont 27.11) и коды манер, как в генераторе (MANERA в lib/generation/zh13/prompt.ts)
 const T6 = {
@@ -63,7 +68,7 @@ const T6 = {
   missAll: 'Отметь по одному ответу в каждом вопросе', missAddr: 'Выбери, на ты или на вы', missMat: 'Выбери ответ про мат',
 }
 // 0 вход, 1-6 вопросы, 7 финал
-type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
+type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
 // Вера и ее реплика: стикер слева, пузырь с хвостиком к лицу
 function Vera({ src, h, w, tilt = '', children, delay, caption }: { src: string; h: number; w: number; tilt?: string; children: React.ReactNode; delay: boolean; caption?: string }) {
@@ -159,7 +164,7 @@ export default function ExpressOnboarding() {
 
   // каждый шаг пишется в sessionStorage
   useEffect(() => {
-    if (!ready || step === 7) return
+    if (!ready || step === 8) return
     try { sessionStorage.setItem(STORE, JSON.stringify({ uid: uidRef.current, a, step })) } catch {}
   }, [a, step, ready])
 
@@ -224,7 +229,7 @@ export default function ExpressOnboarding() {
 
   // темы: отмеченные по кругу между группами и своя тема в конце; фразы так же
   const topics = [...new Set([...temyPoKrugu(a.klienty.groups, a.topics), ...(a.ownTopic.trim() ? [a.ownTopic.trim()] : [])])]
-  const valid: Record<number, boolean> = { 1: !!a.name.trim() && !!a.gender, 2: a.approaches.length > 0, 3: a.klienty.groups.length > 0, 4: true, 5: a.manera.length > 0, 6: !!a.address && !!a.mat }
+  const valid: Record<number, boolean> = { 1: !!a.name.trim() && !!a.gender, 2: a.approaches.length > 0, 3: a.klienty.groups.length > 0, 4: true, 5: a.manera.length > 0, 6: true, 7: !!a.address && !!a.mat }
 
   const save = async () => {
     if (saving) return
@@ -245,6 +250,8 @@ export default function ExpressOnboarding() {
       klienty: a.klienty,
       // 27.11 «Как ты пишешь в блоге?» (читает zh13 avtorIz); tone_verbal и client_pain_phrases знакомство больше не пишет
       manera: a.manera.slice(0, 2),
+      // способ съемки строкой, которую понимают генератор и Профиль; «Решу потом» = без лица (01.12)
+      video_attitude: SEMKA_STROKI[a.semka || 'bez_lica'],
       reader_address: a.address,
       profanity: a.mat,
       ...(a.mat === 'light' ? { mat_zvezdy: true } : a.mat === 'free' ? { mat_zvezdy: false } : {}),
@@ -278,12 +285,12 @@ export default function ExpressOnboarding() {
     setTopic(firstTopic(topics[0], '', topics, uidRef.current || ''))
     track('onb_done')
     setSaving(false)
-    go(7)
+    go(8)
   }
 
   const next = () => {
-    // шаг 6: тап по неактивной «Готово» ведет к первому неотвеченному вопросу (дизайнер 27.11)
-    if (step === 6 && !valid[6] && !moving && !saving) {
+    // шаг 7 (три мелочи): тап по неактивной «Готово» ведет к первому неотвеченному вопросу (дизайнер 27.11)
+    if (step === 7 && !valid[7] && !moving && !saving) {
       const el = document.querySelector<HTMLInputElement>(!a.address ? 'input[name="onb-address"]' : 'input[name="onb-mat"]')
       el?.closest('fieldset')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
       el?.focus({ preventScroll: true })
@@ -328,11 +335,11 @@ export default function ExpressOnboarding() {
     1: !a.name.trim() ? 'Напиши имя' : 'Выбери, как пишешь о себе',
     2: 'Выбери хотя бы один подход',
     3: 'Отметь хотя бы одну группу',
-    6: !a.address && !a.mat ? T6.missAll : !a.address ? T6.missAddr : T6.missMat,
+    7: !a.address && !a.mat ? T6.missAll : !a.address ? T6.missAddr : T6.missMat,
   }
   const nextBlock = (label = 'Дальше') => (
     // прилипает к низу экрана, если карточка длиннее окна (длинный список групп на 375×667)
-    <div ref={actionRef} className={`sticky bottom-0 z-10 bg-brand-bg pt-2 pb-[max(4px,env(safe-area-inset-bottom))] ${step === 6 ? 'mt-1' : step === 3 ? 'mt-2' : 'mt-3'}`}>
+    <div ref={actionRef} className={`sticky bottom-0 z-10 bg-brand-bg pt-2 pb-[max(4px,env(safe-area-inset-bottom))] ${step === 7 ? 'mt-1' : step === 3 ? 'mt-2' : 'mt-3'}`}>
       <button type="button" onClick={next} aria-disabled={!valid[step] || saving} aria-describedby="onb-missing"
         className={valid[step] && !saving ? green : 'w-full h-[52px] rounded-2xl text-[16px] font-semibold bg-brand-border text-brand-muted cursor-not-allowed'}>
         {saving ? <span className="inline-flex items-center gap-2"><Loader2 className="w-5 h-5 animate-spin" />Сохраняется</span> : label}
@@ -367,7 +374,7 @@ export default function ExpressOnboarding() {
     body = (
       <div>
         <Vera src="/vera/privet.webp" h={120} w={93} tilt="-rotate-2" delay={!reduce} caption="Вера · помогаю вести блог">
-          <p className="text-[16px] leading-[22px]">Расскажи о практике и о том, как ты пишешь. Шесть коротких вопросов, пара минут. Остальное берет PsyCont</p>
+          <p className="text-[16px] leading-[22px]">{SEMKA_T.vhod}</p>
         </Vera>
         <button type="button" onClick={() => { if (!moving) go(1) }} className={`mt-8 ${green}`}>Начать</button>
       </div>
@@ -495,6 +502,38 @@ export default function ExpressOnboarding() {
       </div>
     )
   } else if (step === 6) {
+    // Способ съемки (01.12, контент-план v2; designer-psycont, copywriter-psycont): один тап сразу ведет дальше
+    const vybrat = (v: Semka) => {
+      if (moving) return
+      setA({ ...a, semka: v })
+      setTimeout(() => { done(6); go(7) }, reduce ? 0 : 250)
+    }
+    body = (
+      <div>
+        {title(SEMKA_T.vopros)}
+        <p id="onb-semka-hint" className="mt-1.5 text-[14px] leading-5 text-brand-muted">{SEMKA_T.podskazka}</p>
+        <div role="radiogroup" aria-label={SEMKA_T.vopros} aria-describedby="onb-semka-hint" className="mt-3 flex flex-col gap-1.5">
+          {SEMKA_T.varianty.map(v => {
+            const on = a.semka === v.v
+            return (
+              <button key={v.v} type="button" role="radio" aria-checked={on} onClick={() => vybrat(v.v)}
+                className={`w-full min-h-[56px] rounded-2xl border-[1.5px] px-3 py-2 text-left cursor-pointer transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand-bg ${on ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border hover:border-brand-accent/40'}`}>
+                <span className="block text-[16px] leading-5 font-semibold text-brand-text">{v.imya}</span>
+                <span className={`mt-0.5 block text-[14px] leading-[19px] ${on ? 'text-brand-text' : 'text-brand-muted'}`}>{v.pod}</span>
+              </button>
+            )
+          })}
+        </div>
+        <div ref={actionRef} className="sticky bottom-0 z-10 bg-brand-bg pt-2 pb-[max(4px,env(safe-area-inset-bottom))] mt-3">
+          <button type="button" disabled={moving} className={outline}
+            onClick={() => { setA({ ...a, semka: null }); track('onb_skip', { step: 6 }); done(6); go(7) }}>
+            {SEMKA_T.potom}
+          </button>
+          <p className="mt-2 min-h-[18px] text-center text-[13px] text-brand-muted">{SEMKA_T.potomPod}</p>
+        </div>
+      </div>
+    )
+  } else if (step === 7) {
     // Три коротких (27.11): ты/вы и мат обязательны, «о себе» можно не отвечать (тогда поле в базе не трогаем)
     const variant = (name: string, checked: boolean, onPick: () => void, text: string, sub?: string, req = false) => (
       <label className={`${sub ? 'min-h-[60px]' : 'min-h-[48px]'} rounded-2xl border-[1.5px] px-2 py-2 flex flex-col items-center justify-center text-center cursor-pointer transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-brand-bg ${checked ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border hover:border-brand-accent/40'}`}>
@@ -566,7 +605,7 @@ export default function ExpressOnboarding() {
           {/* делений столько же, сколько шагов в подписи «Шаг N из 6» (17.11) */}
           <div className="flex-1 flex gap-1" aria-hidden="true">
             {Array.from({ length: TOTAL }, (_, i) => {
-              const filled = i < q - 1 || step === 7
+              const filled = i < q - 1 || step === 8
               const current = !filled && i === q - 1
               return <span key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${filled ? 'bg-brand-accent' : current ? 'bg-brand-lilac ring-1 ring-inset ring-brand-accent' : 'bg-brand-border'}`} />
             })}

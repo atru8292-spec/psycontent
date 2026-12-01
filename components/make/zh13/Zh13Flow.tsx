@@ -35,6 +35,10 @@ import { isMaterials, spendLine, shagov, END, TARIFF_HREF, TRIAL_SPEND, type Mat
 import { dateRu } from '@/lib/billing/pay-texts'
 import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { readMakeParam, takeMakeOnce } from '@/lib/make-handoff'
+import PlanSegodnya, { type PlanDannye, type PlanSlot } from './PlanSegodnya'
+import { PLAN_SLOT_KEY } from './PlanVse'
+import { BEZ_LICA_PLAN } from '@/lib/kontent-plan/semka'
+import { PLAN_T } from '@/lib/kontent-plan/teksty'
 
 type Ready = {
   status: 'ready'; postId: string; groupId: string; kod: string; vid: 'reels' | 'carousel' | 'post'; imya: string
@@ -250,6 +254,34 @@ export default function Zh13Flow() {
   const area = useRef<HTMLTextAreaElement>(null)
   const doneBar = useRef<HTMLDivElement>(null)
   const autoRan = useRef(false)
+  // контент-план v2 (01.12): undefined пока грузится, null выключен или сбой (тогда экран как раньше)
+  const [plan, setPlan] = useState<PlanDannye | null | undefined>(undefined)
+  const [planErr, setPlanErr] = useState(false)
+  const [planRezhim, setPlanRezhim] = useState<'plan' | 'mysl'>('plan')
+  const [slotCur, setSlotCur] = useState<PlanSlot | null>(null)
+  const [pokazanyStroki, setPokazanyStroki] = useState<string[]>([])
+  const [nezSkryt, setNezSkryt] = useState(false)
+  const [tost, setTost] = useState<string | null>(null) // id пропущенного слота для «Вернуть»
+  const goRef = useRef<string | null>(null)
+  const zagruzitPlan = useCallback(() => {
+    fetch('/api/plan').then(r => (r.ok ? r.json() : Promise.reject(r.status))).then((d: PlanDannye) => {
+      if (!d?.v2) { setPlan(null); return }
+      setPlan(d); setPlanErr(false); setPokazanyStroki([])
+      // тема, выбранная в «Весь план», встает в карточку вместо первой в очереди
+      let vybrana: PlanSlot | null = null
+      try { const id = sessionStorage.getItem(PLAN_SLOT_KEY); if (id) { sessionStorage.removeItem(PLAN_SLOT_KEY); vybrana = d.vse.find(x => x.id === id) || null } } catch {}
+      setSlotCur(vybrana || d.segodnya)
+      if (vybrana) setNezSkryt(true)
+      track('plan_today_view', { state: d.nezabran ? 'nezabran' : d.segodnya ? 'slot' : 'pusto' })
+    }).catch(() => { setPlan(null); setPlanErr(true) })
+  }, [])
+  useEffect(() => { zagruzitPlan() }, [zagruzitPlan])
+  // вернулись к вводу после текста: план перечитываем (слот написан или взят, счетчик недели), своя мысль снова план
+  const bylView = useRef<'compose' | 'result' | null>(null)
+  useEffect(() => {
+    if (bylView.current === 'result' && view === 'compose') { setPlanRezhim('plan'); setNezSkryt(false); zagruzitPlan() }
+    bylView.current = view
+  }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     // тема из адреса или из передачи по ключу h (финал знакомства, «Темы», «Идеи» кладут ее в sessionStorage,
@@ -324,7 +356,7 @@ export default function Zh13Flow() {
   const patchPost = (postId: string, patch: Partial<Ready>) =>
     setVarianty(prev => prev.map(v => (v.status === 'ready' && v.postId === postId ? { ...v, ...patch } : v)))
 
-  const napisat = async (opts: { kod: string | null; fromPostId?: string; zanovo?: boolean; first?: boolean; topic?: string }) => {
+  const napisat = async (opts: { kod: string | null; fromPostId?: string; zanovo?: boolean; first?: boolean; topic?: string; slot?: PlanSlot }) => {
     if (busy) return
     setComposeError(null)
     const pos = opts.first ? 0 : varianty.length
@@ -357,7 +389,8 @@ export default function Zh13Flow() {
         body: JSON.stringify({
           runId: run.id,
           format: opts.kod || 'auto', ...(opts.fromPostId ? { fromPostId: opts.fromPostId, zanovo: !!opts.zanovo } : {}),
-          ...(opts.first && mysl.trim() ? { mysl: mysl.trim() } : {}), ...(opts.first && tema && !mysl.trim() ? { topic: tema } : {}),
+          ...(opts.slot ? { slot: opts.slot } : {}),
+          ...(!opts.slot && opts.first && mysl.trim() ? { mysl: mysl.trim() } : {}), ...(!opts.slot && opts.first && tema && !mysl.trim() ? { topic: tema } : {}),
           voice: rec.state !== 'idle',
         }),
         })
@@ -412,8 +445,18 @@ export default function Zh13Flow() {
     if (takeMakeOnce('go') !== '1' || readMakeParam('post')) return
     const t = (readMakeParam('topic') || '').trim().slice(0, 300)
     if (!t || noMaterials) return
-    napisat({ kod: null, first: true, topic: t })
+    // первый текст после знакомства по первому дню плана (Арина 01.12), если план включен; ждем ответа плана
+    goRef.current = t
+    if (plan !== undefined) zapustitGo()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const zapustitGo = () => {
+    const t = goRef.current
+    if (!t || plan === undefined) return
+    goRef.current = null
+    if (plan?.segodnya && !plan.nezabran) napisat({ kod: plan.segodnya.kod, first: true, slot: plan.segodnya })
+    else napisat({ kod: null, first: true, topic: t })
+  }
+  useEffect(() => { zapustitGo() }, [plan]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const copyText = () => {
     if (!ready) return
@@ -467,7 +510,77 @@ export default function Zh13Flow() {
   const nuzhnyFakty = (trebuet === 'fakty' || trebuet === 'mysl') && !mysl.trim()
   const stick = !typing && !noMaterials
 
+  // ---------- контент-план v2: карточка «Сегодня» ----------
+  const planEst = !!plan && !!(plan.segodnya || plan.nezabran) && !topic
+  const planVid = planEst && planRezhim === 'plan' && !mysl.trim() && !transcribing
+  const metkaDlya = (kod: string): string | null => {
+    if (!plan || FORMATY.find(f => f.kod === kod)?.vid !== 'reels') return null
+    return BEZ_LICA_PLAN.includes(kod) ? 'bez_lica' : plan.semka
+  }
+  const planTema = async () => {
+    if (!slotCur) return
+    const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'drugaya', id: slotCur.id, slot: slotCur, kod: slotCur.kod, pokazany: pokazanyStroki }) }).catch(() => null)
+    const d = r && r.ok ? await r.json().catch(() => null) : null
+    if (d?.slot) { setPokazanyStroki(p => [...p, slotCur.stroka]); setSlotCur({ ...d.slot, kod: slotCur.kod, metka: slotCur.metka }) }
+  }
+  const planFormat = (kod: string) => {
+    if (!slotCur || kod === slotCur.kod) return
+    setSlotCur({ ...slotCur, kod, metka: metkaDlya(kod) })
+    track('plan_slot_swap', { what: 'format' })
+  }
+  const planSkip = async () => {
+    if (!slotCur) return
+    const id = slotCur.id
+    const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'skip', id }) }).catch(() => null)
+    if (r && r.ok) { setTost(id); zagruzitPlan(); setTimeout(() => setTost(t => (t === id ? null : t)), 5000) }
+  }
+  const planVernut = async () => {
+    const id = tost
+    if (!id) return
+    setTost(null)
+    const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'unskip', id }) }).catch(() => null)
+    if (r && r.ok) zagruzitPlan()
+  }
+
   // ---------- ввод ----------
+  if (view === 'compose' && planVid && plan) {
+    return (
+      <div className={`${PAD} xl:max-w-[752px]`}>
+        <div className="min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 ref={titleRef} tabIndex={-1} className="outline-none text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">О чем сегодня?</h1>
+              <Squiggle variant={0} width="150px" />
+            </div>
+            {!noMaterials && (
+              <button type="button" onClick={() => { setPlanRezhim('mysl'); setTimeout(() => area.current?.focus(), 50) }}
+                className="shrink-0 mt-1 h-11 px-4 inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-card text-[15px] font-semibold text-brand-text cursor-pointer hover:bg-brand-soft-2">
+                <Mic className="w-4 h-4" />{PLAN_T.svoyaMysl}
+              </button>
+            )}
+          </div>
+          <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} spend={spend}
+            onWrite={sl => napisat({ kod: sl.kod, first: true, slot: sl })}
+            onOpen={id => { window.location.href = `/dashboard/make?post=${encodeURIComponent(id)}` }}
+            onNext={() => setNezSkryt(true)} onTema={planTema} onFormat={planFormat} onSkip={planSkip} />
+          {tost && (
+            <div role="status" className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-brand-border bg-brand-card px-4 py-2.5 text-[14px] text-brand-text">
+              <span className="min-w-0">{PLAN_T.tostPropusk}</span>
+              <button type="button" onClick={planVernut} className="shrink-0 h-9 font-semibold text-brand-accent cursor-pointer">{PLAN_T.vernut}</button>
+            </div>
+          )}
+          {composeError && !(composeError.limit && noMaterials) && (
+            <div role="status" className="mt-4 rounded-2xl bg-brand-card border border-brand-border p-4 text-[15px] text-brand-text">
+              <p>{composeError.text}</p>
+              {composeError.limit && <Link href={TARIFF_HREF} className={`mt-3 ${BTN_S}`}>{END.button}</Link>}
+            </div>
+          )}
+          {noMaterials && materials && <div className="mt-4 lg:mt-6"><EndCard materials={materials} planCode={planCode} paymentsOn={paymentsOn} /></div>}
+        </div>
+      </div>
+    )
+  }
+
   if (view === 'compose') {
     return (
       <div className={`${PAD} xl:max-w-[752px]`}>
@@ -480,6 +593,18 @@ export default function Zh13Flow() {
           <h1 ref={titleRef} tabIndex={-1} className="outline-none text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">О чем сегодня?</h1>
           <Squiggle variant={0} width="150px" />
 
+          {planEst && slotCur && (
+            <p className="mt-3 text-[14px] leading-5 text-brand-muted truncate">
+              {PLAN_T.poPlanu(sZaglavnoy(slotCur.stroka))}{' · '}
+              <button type="button" onClick={() => { setMysl(''); setPlanRezhim('plan') }} className="font-semibold text-brand-accent cursor-pointer">{PLAN_T.vernutsya}</button>
+            </p>
+          )}
+          {planErr && (
+            <p className="mt-3 text-[14px] leading-5 text-brand-muted">
+              {PLAN_T.oshibka}{' · '}
+              <button type="button" onClick={zagruzitPlan} className="font-semibold text-brand-accent cursor-pointer">{PLAN_T.eshche}</button>
+            </p>
+          )}
           <div className={`mt-4 lg:mt-5 rounded-[20px] bg-brand-card ${SHADOW} ring-brand-accent/40 focus-within:ring-2 transition`}>
             <label htmlFor="zh13-mysl" className="block px-4 lg:px-5 pt-3.5 lg:pt-4 text-[14px] font-semibold text-brand-text">Своя мысль</label>
             <textarea id="zh13-mysl" ref={area} value={mysl} onChange={e => setMysl(e.target.value)} readOnly={transcribing} rows={3}
