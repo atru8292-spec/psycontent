@@ -89,6 +89,7 @@ export const OSNOVA_T = {
     { v: 'net', imya: 'Пока без записи' },
   ] as { v: 'direct' | 'tg' | 'link' | 'net'; imya: string }[],
   tgPlaceholder: 'Ник в Telegram, например @tvoy_nik',
+  tgOsh: 'Такой ник Telegram не примет: латиница, цифры и _, от 5 знаков',
   priglZag: 'Приглашать на консультацию',
   priglPod: 'Одна строка в конце подписи, раз в неделю или реже и не больше трех за месяц. В остальных текстах приглашения нет',
   priglPrimery: 'Звучать будет примерно так:',

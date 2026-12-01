@@ -41,6 +41,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
   const [tg, setTg] = useState('')
   const [prigl, setPrigl] = useState(true)
   const [nastrOsh, setNastrOsh] = useState(false)
+  const [tgOsh, setTgOsh] = useState(false)
   const kartRef = useRef<HTMLDivElement>(null)
   const rec = useVoiceRecorder(t => setTekst(v => appendVoiceText(v, t)), { purpose: 'osnova' })
 
@@ -59,6 +60,8 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
     let zhiv = true
     fetch('/api/plan').then(r => (r.ok ? r.json() : Promise.reject())).then(j => {
       if (!zhiv) return
+      // план выключен для этого человека: страница не нужна
+      if (j?.v2 === false) { router.replace('/dashboard/make'); return }
       setPlan(j)
       const os = j?.osnova || {}
       if (os.zapis) { setZapis(os.zapis); setTg(os.zapis.kak === 'tg' ? os.zapis.adres || '' : '') }
@@ -95,10 +98,11 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
     setPlan(p => (p ? { ...p, osnova: { ...(p.osnova || {}), bol: fraza } } as PlanDannye : p))
     setGotovo({ segodnya: j.segodnya, dalshe: j.dalshe || [] })
   }
-  const nastroit = async (body: Record<string, unknown>, otkat: () => void) => {
+  const nastroit = async (body: Record<string, unknown>, otkat: () => void): Promise<any> => {
     setNastrOsh(false)
     const r = await post(body)
-    if (!r || !r.ok) { otkat(); setNastrOsh(true) }
+    if (!r || !r.ok) { otkat(); setNastrOsh(true); return null }
+    return r.json().catch(() => ({}))
   }
   const vybratZapis = (kak: Zapis['kak']) => {
     const bylo = zapis
@@ -106,7 +110,15 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
     setZapis(nov)
     nastroit({ action: 'zapis', ...nov }, () => setZapis(bylo))
   }
-  const sohranitTg = () => { if (zapis?.kak === 'tg') nastroit({ action: 'zapis', kak: 'tg', adres: tg.trim() }, () => {}) }
+  const sohranitTg = async () => {
+    if (zapis?.kak !== 'tg') return
+    setTgOsh(false)
+    const r = await post({ action: 'zapis', kak: 'tg', adres: tg.trim() })
+    const j = r && r.ok ? await r.json().catch(() => null) : null
+    if (r && r.status === 400) { setTgOsh(true); return }
+    if (!j?.ok) { setNastrOsh(true); return }
+    if (j.adres) { setTg(j.adres); setZapis({ kak: 'tg', adres: j.adres }) }
+  }
   const pereklPrigl = () => {
     const v = !prigl
     setPrigl(v)
@@ -218,6 +230,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
                 <input value={tg} onChange={e => setTg(e.target.value)} onBlur={sohranitTg} placeholder={OSNOVA_T.tgPlaceholder} aria-label={OSNOVA_T.tgPlaceholder}
                   className="mt-2 w-full h-12 rounded-xl bg-brand-card border border-brand-border px-3 text-[16px] text-brand-text placeholder:text-brand-muted focus:outline-none focus:border-brand-accent" />
               )}
+              {zapis?.kak === 'tg' && tgOsh && <p role="status" className="mt-1.5 text-[14px] text-brand-text">{OSNOVA_T.tgOsh}</p>}
             </section>
 
             <section aria-labelledby="os-prigl">
@@ -247,7 +260,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
                 <h2 id="os-rub" className="text-[17px] font-semibold text-brand-text">{OSNOVA_T.rubZag}</h2>
                 <p className="mt-1 text-[16px] font-semibold text-brand-text">{os.rubrika.imya}</p>
                 <p className="text-[14px] text-brand-muted">{os.rubrika.kak}</p>
-                <button type="button" onClick={() => nastroit({ action: 'rubrika_ubrat' }, () => {}).then(() => setPlan(p => (p ? { ...p, osnova: { ...p.osnova!, rubrika: null } } : p)))} className={TIHO}>{OSNOVA_T.rubUbrat}</button>
+                <button type="button" onClick={() => nastroit({ action: 'rubrika_ubrat' }, () => {}).then(j => { if (j) setPlan(p => (p ? { ...p, osnova: { ...p.osnova!, rubrika: null } } : p)) })} className={TIHO}>{OSNOVA_T.rubUbrat}</button>
               </section>
             )}
             {nastrOsh && <p role="status" className="text-[14px] text-brand-text">{OSNOVA_T.oshibka}</p>}

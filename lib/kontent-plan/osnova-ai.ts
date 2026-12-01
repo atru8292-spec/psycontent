@@ -5,6 +5,7 @@ import { GRUPPY, parseKlienty, situaciiTemy } from '../anketa'
 import { estNeA } from '../generation/zh13/pometki'
 import { hardAdPhrases } from '../generation/group'
 import { chistit, OSNOVA, zhestkayaReklama, type Variant } from './osnova'
+import { errTag } from '../safe-error'
 
 const strokiTemy = (tema: string) => situaciiTemy(tema).filter(s => s.trim() && !estNeA(s))
 const SYSTEM = 'Ты психолог-супервизор, который помогает коллегам вести блог так, чтобы его читали их будущие клиенты. Пишешь коротко и по-человечески, без канцелярита и без маркетинговых слов.'
@@ -72,7 +73,8 @@ export async function predlozhitBol(o: { profile: any; temy: string[]; userId: s
   try {
     const r = await callJson<{ varianty?: unknown[] }>({ system: SYSTEM, user, effort: 'low', verbosity: 'low', maxTokens: 1600, timeoutMs: o.timeoutMs ?? 25000, userId: o.userId, operation: 'osnova_bol', knownNames: o.knownNames })
     return proverenyeVarianty(r?.varianty, temy)
-  } catch {
+  } catch (e) {
+    console.error('osnova_bol:', errTag(e))
     return []
   }
 }
@@ -91,7 +93,8 @@ export async function podobratGrani(o: { fraza: string; temy: string[]; userId: 
     const est = new Set(temy)
     const g = [...new Set((r?.grani || []).map(t => String(t).trim()).filter(t => est.has(t)))].slice(0, OSNOVA.granMax)
     return g.length >= OSNOVA.granMin ? g : zapas
-  } catch {
+  } catch (e) {
+    console.error('osnova_grani:', errTag(e))
     return zapas
   }
 }
@@ -113,7 +116,8 @@ export async function napisatPriglasheniya(o: { bol: string; vy: boolean; muzhsk
     return [...new Set((r?.stroki || []).map(x => chistit(String(x)).replace(/[!]+/g, '.').replace(/[.\s]+$/, '')))]
       .filter(x => x && x.split(' ').length <= 16 && !zhestkayaReklama(x) && !hardAdPhrases(x).length && !NE_A(x))
       .slice(0, 4)
-  } catch {
+  } catch (e) {
+    console.error('osnova_prigl:', errTag(e))
     return []
   }
 }

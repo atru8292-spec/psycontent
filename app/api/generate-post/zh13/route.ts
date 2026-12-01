@@ -72,8 +72,11 @@ export async function POST(req: NextRequest) {
     try {
       const d = await dannyePlana(db, userId, profile)
       const o = sobrat(d.vhod)
-      const iz = typeof body?.slot?.iz === 'string' && /^s[a-z0-9]{1,14}$/.test(body.slot.iz) ? body.slot.iz : slot.id
-      const orig = o.vse.find(s => s.id === iz) || o.vse.find(s => s.id === slot.id)
+      // iz (слот очереди до «Другой темы») берем, только если присланного слота в очереди нет: иначе экран мог бы
+      // присвоить себе приглашение чужого слота (ревью 01.12)
+      const vOcheredi = o.vse.find(s => s.id === slot.id)
+      const iz = !vOcheredi && typeof body?.slot?.iz === 'string' && /^s[a-z0-9]{1,14}$/.test(body.slot.iz) ? body.slot.iz : null
+      const orig = vOcheredi || (iz ? o.vse.find(s => s.id === iz) : undefined)
       if (orig?.rubrika && orig.kod === slot.kod) rubrika = orig.rubrika
       if (orig?.prigl) {
         if (body?.bezPrigl === true) serverTrack(userId, 'invite_removed', {})

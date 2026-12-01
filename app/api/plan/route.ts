@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { getSessionUser } from '@/lib/auth'
 import { errTag } from '@/lib/safe-error'
 import { serverTrack } from '@/lib/track-server'
-import { dannyePlana, planV2, sohranit } from '@/lib/kontent-plan/db'
+import { dannyePlana, izmenitPlan, planV2 } from '@/lib/kontent-plan/db'
 import { drugayaStroka, sobrat, strokiTemy, dozvoleny, type Hranimoe } from '@/lib/kontent-plan/plan'
 import { formatPo } from '@/lib/generation/zh13/formaty'
 import { OSNOVA, PRAVILA_OSNOVY, chistit, estKudaZapis, predlozhitRubriku, osnovaIz, strokaPriglasheniya, type Osnova } from '@/lib/kontent-plan/osnova'
@@ -41,16 +41,17 @@ function osnovaDlyaEkrana(d: Awaited<ReturnType<typeof dannyePlana>>) {
     bolKartochka, rubrikaPredlozhenie,
   }
 }
-// перечитать план и записать изменение «Основы» поверх свежего (фоновая запись строк приглашения не затрет выбор)
-async function obnovitOsnovu(db: NonNullable<ReturnType<typeof admin>>, userId: string, p: any, f: (os: Osnova, h: Hranimoe) => Osnova): Promise<boolean> {
-  const d = await dannyePlana(db, userId, p)
-  return sohranit(db, userId, { ...d.hran, osnova: osnovaIz(f({ ...(d.hran.osnova || {}) }, d.hran)) })
+// изменение «Основы» поверх свежего плана с проверкой версии (izmenitPlan): фон и соседние запросы не затирают друг друга
+function obnovitOsnovu(db: NonNullable<ReturnType<typeof admin>>, userId: string, f: (os: Osnova, h: Hranimoe) => Osnova): Promise<boolean> {
+  return izmenitPlan(db, userId, h => ({ ...h, osnova: osnovaIz(f({ ...(h.osnova || {}) }, h)) }))
 }
 // подбор фраз моделью не чаще 6 раз в час на человека (память процесса; план и темы лимит текстов не тратят)
 const podbory = new Map<string, number[]>()
 function mozhnoPodbirat(userId: string): boolean {
   const t = Date.now(), x = (podbory.get(userId) || []).filter(v => t - v < 3600000)
   if (x.length >= 6) return false
+  // старые записи чистим, чтобы карта не росла вечно (ревью 01.12)
+  if (podbory.size > 2000) for (const [k, v] of podbory) if (!v.some(z => t - z < 3600000)) podbory.delete(k)
   podbory.set(userId, [...x, t]); return true
 }
 const temyIz = (p: any) => (Array.isArray(p?.niches) ? p.niches.map(String) : []).filter((t: string) => strokiTemy(t).length)
@@ -88,12 +89,12 @@ export async function POST(req: NextRequest) {
     if (!p) return NextResponse.json({ error: 'need_onboarding' }, { status: 409 })
     const d = await dannyePlana(db, user.id, p)
     if (body?.action === 'skip' && id) {
-      const ok = await sohranit(db, user.id, { ...d.hran, propuski: [...d.hran.propuski.filter(x => x !== id), id] })
+      const ok = await izmenitPlan(db, user.id, h => ({ ...h, propuski: [...h.propuski.filter(x => x !== id), id] }))
       if (ok) serverTrack(user.id, 'plan_slot_skip', {})
       return NextResponse.json({ ok })
     }
-    if (body?.action === 'unskip' && id) return NextResponse.json({ ok: await sohranit(db, user.id, { ...d.hran, propuski: d.hran.propuski.filter(x => x !== id) }) })
-    if (body?.action === 'ritm' && [1, 2, 4].includes(body?.v)) return NextResponse.json({ ok: await sohranit(db, user.id, { ...d.hran, ritm: body.v }) })
+    if (body?.action === 'unskip' && id) return NextResponse.json({ ok: await izmenitPlan(db, user.id, h => ({ ...h, propuski: h.propuski.filter(x => x !== id) })) })
+    if (body?.action === 'ritm' && [1, 2, 4].includes(body?.v)) return NextResponse.json({ ok: await izmenitPlan(db, user.id, h => ({ ...h, ritm: body.v })) })
     if (body?.action === 'drugaya' && id) {
       // слот собираем только из проверенных полей (ревью 01.12): тема из банка, формат существующий и без требований
       const o = sobrat(d.vhod)
@@ -115,7 +116,7 @@ export async function POST(req: NextRequest) {
       if (!mozhnoPodbirat(user.id)) return NextResponse.json({ error: 'slishkom_chasto' }, { status: 429 })
       const varianty = await predlozhitBol({ profile: p, temy: temyIz(p), userId: user.id, knownNames })
       if (!varianty.length) return NextResponse.json({ error: 'ne_vyshlo' }, { status: 502 })
-      await obnovitOsnovu(db, user.id, p, o => ({ ...o, varianty }))
+      await obnovitOsnovu(db, user.id, o => ({ ...o, varianty }))
       return NextResponse.json({ varianty: varianty.map(v => v.fraza) })
     }
     if (body?.action === 'bol_save') {
@@ -125,14 +126,17 @@ export async function POST(req: NextRequest) {
       if (!variant && !mozhnoPodbirat(user.id)) return NextResponse.json({ error: 'slishkom_chasto' }, { status: 429 })
       const grani = variant?.grani?.length ? variant.grani : await podobratGrani({ fraza, temy: temyIz(p), userId: user.id, knownNames })
       if (!grani.length) return NextResponse.json({ error: 'need_onboarding' }, { status: 409 })
-      const ok = await obnovitOsnovu(db, user.id, p, o => ({ ...o, bol: fraza, grani }))
+      // новая фраза: старые строки приглашения про прошлую боль убираем сразу, до новых работают запасные (ревью 01.12)
+      const novaya = d.hran.osnova?.bol !== fraza
+      const ok = await obnovitOsnovu(db, user.id, o => ({ ...o, bol: fraza, grani, ...(o.bol !== fraza ? { priglasheniya: undefined } : {}) }))
       if (!ok) return NextResponse.json({ error: 'server_error' }, { status: 500 })
       serverTrack(user.id, 'bol_pick', { svoya: !variant })
-      // строки приглашения ее голосом в фоне: до готовности план берет спокойные запасные
-      after(async () => {
+      // строки приглашения ее голосом в фоне, только для новой фразы и в пределе вызовов модели (ревью 01.12: повтор
+      // той же фразы иначе звал модель без конца)
+      if ((novaya || !d.hran.osnova?.priglasheniya?.length) && mozhnoPodbirat(user.id)) after(async () => {
         try {
           const stroki = await napisatPriglasheniya({ bol: fraza, vy: /на вы/i.test(String(p.reader_address || '')), muzhskoy: p.author_gender === 'male', userId: user.id, knownNames })
-          if (stroki.length) await obnovitOsnovu(db, user.id, p, o => (o.bol === fraza ? { ...o, priglasheniya: stroki } : o))
+          if (stroki.length) await obnovitOsnovu(db, user.id, o => (o.bol === fraza ? { ...o, priglasheniya: stroki } : o))
         } catch (e) { console.error('osnova prigl:', errTag(e)) }
       })
       const d2 = await dannyePlana(db, user.id, p)
@@ -142,16 +146,24 @@ export async function POST(req: NextRequest) {
     if (body?.action === 'zapis') {
       const kak = ['direct', 'tg', 'link', 'net'].includes(body?.kak) ? body.kak : null
       if (!kak) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
-      const adres = typeof body?.adres === 'string' ? chistit(body.adres).slice(0, 200) : ''
-      return NextResponse.json({ ok: await obnovitOsnovu(db, user.id, p, o => ({ ...o, zapis: { kak, ...(adres ? { adres } : {}) } })) })
+      // адрес только у Telegram и только ник (ревью 01.12: любой текст отсюда попадал в каждое приглашение)
+      let adres = ''
+      if (kak === 'tg' && typeof body?.adres === 'string' && body.adres.trim()) {
+        const m = body.adres.trim().match(/^(?:https?:\/\/)?(?:t\.me\/|telegram\.me\/)?@?([A-Za-z0-9_]{5,32})\/?$/)
+        if (!m) return NextResponse.json({ error: 'bad_nik' }, { status: 400 })
+        adres = `@${m[1]}`
+      }
+      const ok = await obnovitOsnovu(db, user.id, o => ({ ...o, zapis: { kak, ...(adres ? { adres } : {}) } }))
+      if (ok) serverTrack(user.id, 'zapis_set', { kak })
+      return NextResponse.json({ ok, ...(adres ? { adres } : {}) })
     }
     if (body?.action === 'prigl' && typeof body?.on === 'boolean') {
-      const ok = await obnovitOsnovu(db, user.id, p, o => ({ ...o, priglashat: body.on }))
+      const ok = await obnovitOsnovu(db, user.id, o => ({ ...o, priglashat: body.on }))
       if (ok) serverTrack(user.id, 'invite_toggle', { on: body.on })
       return NextResponse.json({ ok })
     }
     if (body?.action === 'bol_later') {
-      const ok = await obnovitOsnovu(db, user.id, p, o => ({ ...o, pozzhe: { raz: (o.pozzhe?.raz || 0) + 1, tekstov: d.vhod.nTekstov } }))
+      const ok = await obnovitOsnovu(db, user.id, o => ({ ...o, pozzhe: { raz: (o.pozzhe?.raz || 0) + 1, tekstov: d.vhod.nTekstov } }))
       if (ok) serverTrack(user.id, 'bol_later', {})
       return NextResponse.json({ ok })
     }
@@ -159,21 +171,22 @@ export async function POST(req: NextRequest) {
       const os = d.hran.osnova || {}
       const predl = predlozhitRubriku({ mozhno: dozvoleny(d.vhod.semka), lichno: d.vhod.lichno, bol: os.bol, krome: os.rubrikaKrome })
       if (body.v === 'net') {
-        const ok = await obnovitOsnovu(db, user.id, p, o => ({ ...o, rubrika: null }))
+        const ok = await obnovitOsnovu(db, user.id, o => ({ ...o, rubrika: null }))
         if (ok) serverTrack(user.id, 'rubrika_pick', { kod: 'net' })
         return NextResponse.json({ ok })
       }
       if (!predl) return NextResponse.json({ error: 'not_found' }, { status: 404 })
       if (body.v === 'other') {
-        const krome = [...(os.rubrikaKrome || []), predl.kod]
-        await obnovitOsnovu(db, user.id, p, o => ({ ...o, rubrikaKrome: krome }))
+        let krome: string[] = []
+        const ok = await obnovitOsnovu(db, user.id, o => { krome = [...new Set([...(o.rubrikaKrome || []), predl.kod])]; return { ...o, rubrikaKrome: krome } })
+        if (!ok) return NextResponse.json({ error: 'server_error' }, { status: 500 })
         return NextResponse.json({ rubrika: predlozhitRubriku({ mozhno: dozvoleny(d.vhod.semka), lichno: d.vhod.lichno, bol: os.bol, krome }) })
       }
-      const ok = await obnovitOsnovu(db, user.id, p, o => ({ ...o, rubrika: predl }))
+      const ok = await obnovitOsnovu(db, user.id, o => ({ ...o, rubrika: predl }))
       if (ok) serverTrack(user.id, 'rubrika_pick', { kod: predl.kod })
       return NextResponse.json({ ok, rubrika: predl })
     }
-    if (body?.action === 'rubrika_ubrat') return NextResponse.json({ ok: await obnovitOsnovu(db, user.id, p, o => ({ ...o, rubrika: null })) })
+    if (body?.action === 'rubrika_ubrat') return NextResponse.json({ ok: await obnovitOsnovu(db, user.id, o => ({ ...o, rubrika: null })) })
     return NextResponse.json({ error: 'bad_request' }, { status: 400 })
   } catch (e) {
     console.error('plan v2 post:', errTag(e))

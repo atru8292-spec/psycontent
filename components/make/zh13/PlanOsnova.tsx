@@ -22,7 +22,7 @@ export function BolKartochka({ onPozzhe }: { onPozzhe: () => void }) {
       <p className="mt-2 text-[15px] leading-[22px] text-brand-text-secondary">{OSNOVA_T.kartTekst}</p>
       <Link href="/dashboard/osnova?iz=segodnya" className={`mt-4 w-full lg:w-auto ${BTN_P} lg:px-7`}>{OSNOVA_T.kartVybrat}</Link>
       <div className="mt-1">
-        <button type="button" disabled={zanyat} onClick={async () => { setZanyat(true); await post({ action: 'bol_later' }); onPozzhe() }} className={TIHO}>{OSNOVA_T.kartPozzhe}</button>
+        <button type="button" disabled={zanyat} onClick={async () => { setZanyat(true); await post({ action: 'bol_later' }); onPozzhe() /* «Позже» прячет карточку и при сбое записи: на этот заход ее намерение важнее */ }} className={TIHO}>{OSNOVA_T.kartPozzhe}</button>
       </div>
     </section>
   )

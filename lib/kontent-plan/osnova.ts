@@ -47,7 +47,8 @@ export function osnovaIz(raw: unknown): Osnova {
   const bol = STROKA(o.bol, OSNOVA.frazaMax); if (bol) out.bol = bol
   const g = grani(o.grani); if (g.length) out.grani = g
   if (o.zapis && ['direct', 'tg', 'link', 'net'].includes(o.zapis.kak)) {
-    const adres = STROKA(o.zapis.adres, 200)
+    // адрес только у Telegram и только ник (проверку делает роут; тут страховка для старых записей)
+    const adres = o.zapis.kak === 'tg' && typeof o.zapis.adres === 'string' && /^@[A-Za-z0-9_]{5,32}$/.test(o.zapis.adres) ? o.zapis.adres : ''
     out.zapis = { kak: o.zapis.kak, ...(adres ? { adres } : {}) }
   }
   if (o.rubrika === null) out.rubrika = null
@@ -75,7 +76,7 @@ export const zhestkayaReklama = (s: string) => ZHESTKO.test(s)
 export function kudaZapis(z?: Zapis): string {
   if (!z || z.kak === 'net') return ''
   if (z.kak === 'direct') return 'Записаться можно в директ'
-  if (z.kak === 'tg') return z.adres ? `Записаться можно в Telegram: ${z.adres.replace(/^https?:\/\/t\.me\//, '@').replace(/^@?/, '@')}` : 'Записаться можно в Telegram, ссылка в шапке'
+  if (z.kak === 'tg') return z.adres ? `Записаться можно в Telegram: ${z.adres}` : 'Записаться можно в Telegram, ссылка в шапке'
   return 'Записаться можно по ссылке в шапке'
 }
 export const estKudaZapis = (z?: Zapis) => !!z && z.kak !== 'net'

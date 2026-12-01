@@ -59,10 +59,35 @@ export async function dannyePlana(db: SupabaseClient, userId: string, profile: a
       userId, niches, semka: semkaIz(profile?.video_attitude), lichno, nTekstov: cnt.count ?? rows.length, napisany, zanyatye, propuski: hran.propuski,
       // v3: «Основа блога». Приглашения включены по умолчанию, но только когда есть куда записываться (критик 01.12)
       ...(os.bol && os.grani?.length ? { grani: os.grani } : {}), rubrika: os.rubrika || null,
-      priglashat: os.priglashat !== false && estKudaZapis(os.zapis), bezPrigl: hran.bezPrigl || [], ritm: hran.ritm,
+      priglashat: os.priglashat !== false && estKudaZapis(os.zapis), ritm: hran.ritm,
     },
     hran, nedelya, vzyato: rows.filter(vzyat).length,
   }
+}
+
+// Изменение хранимого без потери соседних записей (ревью 01.12: фоновая запись строк приглашения затирала пропуск или
+// ритм с соседнего запроса). Читаем строку, применяем f, пишем только если generated_at не поменялся; иначе заново
+// (до 4 раз). Нет строки: вставка, на гонке вставок тоже заново
+export async function izmenitPlan(db: SupabaseClient, userId: string, f: (h: Hranimoe) => Hranimoe): Promise<boolean> {
+  for (let i = 0; i < 4; i++) {
+    const r = await db.from('content_plans').select('plan, generated_at').eq('user_id', userId).maybeSingle()
+    if (r.error) { console.error('plan v2 read:', errTag(r.error)); return false }
+    const nov = f(hranimoeIz(r.data?.plan))
+    const now = new Date().toISOString()
+    if (!r.data) {
+      const ins = await db.from('content_plans').insert({ user_id: userId, plan: nov, generated_at: now })
+      if (!ins.error) return true
+      if (ins.error.code === '23505') continue
+      console.error('plan v2 insert:', errTag(ins.error)); return false
+    }
+    let q = db.from('content_plans').update({ plan: nov, generated_at: now }).eq('user_id', userId)
+    q = r.data.generated_at ? q.eq('generated_at', r.data.generated_at) : q.is('generated_at', null)
+    const u = await q.select('user_id')
+    if (u.error) { console.error('plan v2 update:', errTag(u.error)); return false }
+    if (u.data?.length) return true
+  }
+  console.error('plan v2 save: гонка не разрешилась')
+  return false
 }
 
 export async function sohranit(db: SupabaseClient, userId: string, hran: Hranimoe): Promise<boolean> {

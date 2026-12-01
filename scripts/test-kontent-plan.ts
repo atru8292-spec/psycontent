@@ -160,7 +160,7 @@ ok('v3: смесь задач, грани из «Основы», рубрика,
   for (let i = 0; i < 30; i++) assert.ok(!sobrat(vhod({ userId: `sp${i}`, niches: peremeshat(sTemami, i).slice(0, 8), nTekstov: 0 })).vse.slice(0, PRAVILA.novichok_do).some(s => s.vid === 'spor'), 'спор у новичка')
 })
 
-ok('v3: приглашения по правилу: не раньше 6-го текста, 7 дней между, не больше 3 в месяц, убранное не ставится', () => {
+ok('v3: приглашения по правилу: не раньше 6-го текста, 7 дней между, не больше 3 в месяц', () => {
   const now = Date.parse('2026-12-01T09:00:00Z')
   const grani = sTemami.slice(0, 5)
   for (const ritm of [1, 2, 4] as const) {
@@ -185,7 +185,6 @@ ok('v3: приглашения по правилу: не раньше 6-го т�
   const o = sobrat(v)
   const p1 = o.vse.find(s => s.prigl)
   assert.ok(p1, 'приглашение есть у опытного')
-  assert.ok(!sobrat({ ...v, bezPrigl: [p1!.id] }).vse.find(s => s.id === p1!.id)?.prigl, 'убранное не ставится')
   assert.ok(!sobrat({ ...v, priglashat: false }).vse.some(s => s.prigl), 'выключено: нет')
   // прошлое приглашение по плану 3 дня назад: следующее не раньше чем через 7 дней
   const bylo = { slot: 'sx1', tema: grani[0], stroka: 'x', kod: 'ekran', postId: 'p1', created: new Date(now - 3 * 86400000).toISOString(), vzyat: true, prigl: true }
@@ -196,14 +195,16 @@ ok('v3: приглашения по правилу: не раньше 6-го т�
 
 ok('основа: хранимое чистится, приглашение встает в конец подписи перед «История собирательная», у поста абзацем', () => {
   const t = sTemami[0]
-  const o = osnovaIz({ bol: 'Для тех — кто всё тянет', grani: [t, 'нет такой', 5], zapis: { kak: 'tg', adres: 'https://t.me/anna' }, priglasheniya: ['Приходите, скидка 20%', 'С этим я работаю'], rubrika: { imya: 'X', kod: 'нет' }, mysor: 1 })
+  const o = osnovaIz({ bol: 'Для тех — кто всё тянет', grani: [t, 'нет такой', 5], zapis: { kak: 'tg', adres: '@anna_psy' }, priglasheniya: ['Приходите, скидка 20%', 'С этим я работаю'], rubrika: { imya: 'X', kod: 'нет' }, mysor: 1 })
   assert.equal(o.bol, 'Для тех, кто все тянет')
   assert.deepEqual(o.grani, [t])
   assert.deepEqual(o.priglasheniya, ['С этим я работаю'], 'реклама вырезана')
   assert.equal(o.rubrika, undefined, 'рубрика с несуществующим форматом не берется')
   assert.equal((o as any).mysor, undefined)
+  assert.equal(osnovaIz({ zapis: { kak: 'tg', adres: 'https://site.ru, скидка 50%' } }).zapis?.adres, undefined, 'адрес не ник не хранится')
+  assert.equal(osnovaIz({ zapis: { kak: 'direct', adres: '@anna_psy' } }).zapis?.adres, undefined, 'у директа адреса нет')
   assert.equal(strokaPriglasheniya({ ...o, zapis: { kak: 'net' } }, 0), null, 'некуда вести: нет приглашения')
-  assert.equal(strokaPriglasheniya(o, 0), 'С этим я работаю. Записаться можно в Telegram: @anna.')
+  assert.equal(strokaPriglasheniya(o, 0), 'С этим я работаю. Записаться можно в Telegram: @anna_psy.')
   const r = vstavitPriglashenie({ tekst: 'Текст ролика\n\nПодпись: Про это.\nИстория собирательная', glavnoe: 'Текст ролика', podpis: 'Про это.\nИстория собирательная' }, 'reels', 'Приходите.')
   assert.equal(r.podpis, 'Про это.\n\nПриходите.\nИстория собирательная')
   assert.ok(r.tekst.endsWith('Приходите.\nИстория собирательная'))

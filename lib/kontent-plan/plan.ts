@@ -151,7 +151,6 @@ export type Vhod = {
   grani?: string[]
   rubrika?: Rubrika | null
   priglashat?: boolean        // включено и есть куда записываться
-  bezPrigl?: string[]         // слоты, где психолог убрала приглашение
   ritm?: 1 | 2 | 4
   // приглашения, которые уже стоят в текстах мимо плана нет: учитываются только тексты по плану (napisany.prigl)
 }
@@ -201,7 +200,6 @@ export function sobrat(v: Vhod): Ochered {
   const vMesyac = new Map<string, number>()
   for (const x of bylPrigl) vMesyac.set(mesyac(Date.parse(x.created)), (vMesyac.get(mesyac(Date.parse(x.created))) || 0) + 1)
   const shag = (7 / (v.ritm || PRAVILA.ritm_po_umolchaniyu)) * 86400000
-  const bez = new Set(v.bezPrigl || [])
 
   for (let j = 0; slots.length < PRAVILA.vpered && j < PRAVILA.vpered * 3; j++) {
     const poz = baza + j
@@ -224,7 +222,7 @@ export function sobrat(v: Vhod): Ochered {
     // приглашение: дата слота примерно по ритму от сегодня
     const data = now + slots.length * shag
     const tyazhelo = tyazhelayaTema(`${tema} ${stroka}`) || estSmertVhod(stroka, tema)
-    const prigl = !!v.priglashat && pk.vid === 'uznat' && !tyazhelo && naBol(tema) && !bez.has(id)
+    const prigl = !!v.priglashat && pk.vid === 'uznat' && !tyazhelo && naBol(tema)
       && nomer + 1 >= PRAVILA.prigl.sTeksta && data - poslPrigl >= PRAVILA.prigl.dneyMezhdu * 86400000
       && posleNaBol >= PRAVILA.prigl.tekstovNaBol && (vMesyac.get(mesyac(data)) || 0) < PRAVILA.prigl.vMesyac
     if (prigl) { poslPrigl = data; posleNaBol = 0; vMesyac.set(mesyac(data), (vMesyac.get(mesyac(data)) || 0) + 1) }
@@ -261,18 +259,17 @@ export function nachaloNedeli(now = Date.now()): number {
   return Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate() - den) - 3 * 3600000
 }
 
-// хранимое: {versiya: 'v2', propuski, ritm, staryy, osnova, bezPrigl}; старый план (массив 30 дней) кладется в staryy, чтобы
+// хранимое: {versiya: 'v2', propuski, ritm, staryy, osnova}; старый план (массив 30 дней) кладется в staryy, чтобы
 // откат флага его вернул (ревью 01.12: без этого старый экран падал на объекте, а план и отметки пропадали)
-export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[]; osnova?: Osnova; bezPrigl?: string[] }
+export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[]; osnova?: Osnova }
 export function hranimoeIz(raw: unknown): Hranimoe {
   const o = raw && !Array.isArray(raw) && typeof raw === 'object' ? (raw as any) : {}
   const ritm = [1, 2, 4].includes(o.ritm) ? o.ritm : PRAVILA.ritm_po_umolchaniyu
   const id = (x: unknown) => typeof x === 'string' && /^s[a-z0-9]{1,14}$/.test(x)
   const propuski = Array.isArray(o.propuski) ? o.propuski.filter(id).slice(-50) : []
-  const bezPrigl = Array.isArray(o.bezPrigl) ? o.bezPrigl.filter(id).slice(-30) : []
   const staryy = Array.isArray(raw) ? raw : Array.isArray(o.staryy) ? o.staryy : undefined
   const osnova = o.osnova && typeof o.osnova === 'object' ? osnovaIz(o.osnova) : null
-  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}), ...(osnova && Object.keys(osnova).length ? { osnova } : {}), ...(bezPrigl.length ? { bezPrigl } : {}) }
+  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}), ...(osnova && Object.keys(osnova).length ? { osnova } : {}) }
 }
 
 export { staryyPlan } from './staryy'

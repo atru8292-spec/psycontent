@@ -50,14 +50,15 @@ export const EVENTS = {
   plan_full_open: [],                                // клиент: «Весь план»
   plan_ritm: ['v'],                                  // клиент: выбрала ритм 1, 2 или 4 в неделю
   // контент-план v3, «Основа блога» (01.12)
-  bol_card_shown: [],                                // сервер: на «Сегодня» карточка «Для кого твой блог»
+  bol_card_shown: [],                                // клиент: на «Сегодня» карточка «Для кого твой блог»
   bol_pick: ['svoya'],                               // сервер: выбрала фразу «для кого» (svoya: своими словами)
   bol_edit: [],                                      // клиент: открыла правку фразы
   bol_later: [],                                     // сервер: «Позже» на карточке
   invite_inserted: ['kod'],                          // сервер: в текст по плану поставлена строка приглашения
   invite_removed: [],                                // сервер: убрала приглашение из этого текста
   invite_toggle: ['on'],                             // сервер: включила или выключила приглашения
-  rubrika_offer: [],                                 // сервер: предложена рубрика
+  rubrika_offer: [],                                 // клиент: предложена рубрика
+  zapis_set: ['kak'],                                // сервер: выбрала, как к ней записываться (direct|tg|link|net)
   rubrika_pick: ['kod'],                             // сервер: взяла рубрику (kod net: отказалась)
   plan_click: ['plan', 'where'],                     // клиент: нажала на тариф (where: tariffs, settings_trial, settings_zero, settings_renew, settings_ended, pay_screen)
   pay_start: ['plan', 'auto', 'via'],                // сервер: человек ушел на страницу ЮKassa (via sbp|any, auto согласие на автопродление)
