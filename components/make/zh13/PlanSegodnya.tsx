@@ -24,7 +24,7 @@ const SHADOW = 'shadow-[0_1px_2px_rgba(59,42,34,.05)]'
 const TIHO = 'h-11 -ml-2 px-2 rounded-xl text-[15px] font-semibold text-brand-text-secondary inline-flex items-center hover:bg-brand-soft-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
 const GRUPPY = [{ vid: 'reels', imya: 'Рилсы' }, { vid: 'carousel', imya: 'Карусели' }, { vid: 'post', imya: 'Посты' }] as const
 
-export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, busy, zanyat, oshibka, spend, onWrite, onOpen, onNext, onTema, onFormat, onSkip }: {
+export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, busy, zanyat, oshibka, netTem, spend, onWrite, onOpen, onNext, onTema, onFormat, onSkip }: {
   plan: PlanDannye
   slot: PlanSlot | null               // текущий слот (после «Другая тема» и «Другой формат» уже замененный)
   nezabranSkryt: boolean              // «Написать следующий»: невзятый текст отложен до следующего захода
@@ -32,6 +32,7 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
   busy: boolean
   zanyat: boolean                     // идет запрос «Другая тема» или «Пропустить»: второй тап не шлем
   oshibka: boolean                    // запрос карточки не прошел
+  netTem?: boolean                    // «Другая тема»: строки кончились
   spend: string
   onWrite: (s: PlanSlot) => void
   onOpen: (postId: string) => void
@@ -116,6 +117,7 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
           </p>
         )}
         {oshibka && <p role="status" className="mt-1 text-[14px] leading-5 text-brand-text">{PLAN_T.neVyshlo}</p>}
+        {netTem && !oshibka && <p role="status" className="mt-1 text-[14px] leading-5 text-brand-muted">{PLAN_T.netTem}</p>}
       </section>
 
       {plan.dalshe.length > 0 && (

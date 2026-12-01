@@ -107,9 +107,15 @@ ok('ревью 01.12: старый план сохраняется, первый
   // темы, где есть строки о мыслях о смерти
   const sm = sTemami.filter(t => strokiTemy(t).some(x => estSmertVhod(x, t)))
   assert.ok(sm.length, 'есть темы со строками о смерти')
+  // у не новичка строки о смерти в плане есть, но с запретом юмора и спора
+  assert.ok(Array.from({ length: 60 }, (_, i) => sobrat(vhod({ userId: `m${i}`, niches: [sm[i % sm.length]], nTekstov: 3 })).vse).flat().some(x => x.zapret), 'строки о смерти вернулись после первого текста')
   for (let i = 0; i < 200; i++) {
     const o = sobrat(vhod({ userId: `n${i}`, niches: [sm[i % sm.length]], nTekstov: 0 }))
     assert.ok(o.segodnya && !estSmertVhod(o.segodnya.stroka, o.segodnya.tema), `первый текст на строке о смерти у n${i}`)
+    // у новичка любой слот может стать первым (пропуск, «Весь план»): строк о смерти нет ни в одном
+    for (const s1 of o.vse) assert.ok(!estSmertVhod(s1.stroka, s1.tema), `новичок n${i}: строка о смерти в очереди`)
+    const d1 = drugayaStroka(vhod({ userId: `n${i}`, niches: [sm[i % sm.length]], nTekstov: 0 }), { ...o.segodnya!, kod: 'p_portret' }, [])
+    if (d1) assert.ok(!estSmertVhod(d1.stroka, d1.tema), `новичок n${i}: другая тема о смерти`)
     for (const s0 of o.vse) {
       if (estSmertVhod(s0.stroka, s0.tema)) assert.ok(s0.zapret?.includes('rol') && s0.zapret.includes('p_razoblachenie'), 'запрет юмора и спора')
       else assert.equal(s0.zapret, undefined)

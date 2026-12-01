@@ -43,7 +43,7 @@ export default function PlanVse({ plan, onReload }: { plan: PlanDannye; onReload
         {/* три в ряд на телефоне, пояснение только у выбранного (дизайнер 01.12: иначе ритм занимал 190 px над списком) */}
         <div role="radiogroup" aria-labelledby="plan-ritm" className="mt-2 grid grid-cols-3 gap-2">
           {PLAN_T.ritm.map(r => (
-            <button key={r.v} type="button" role="radio" aria-checked={ritm === r.v} onClick={() => vybratRitm(r.v)} disabled={busy}
+            <button key={r.v} type="button" role="radio" aria-checked={ritm === r.v} aria-label={r.imya} onClick={() => vybratRitm(r.v)} disabled={busy}
               className={`min-h-[48px] rounded-2xl border-[1.5px] px-2 py-2 text-center text-[15px] leading-5 font-semibold text-brand-text cursor-pointer transition ${ritm === r.v ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border hover:border-brand-accent/40'}`}>
               {r.v === 4 ? '3 или 4' : r.v}
             </button>

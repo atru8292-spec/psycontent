@@ -152,9 +152,10 @@ export function sobrat(v: Vhod): Ochered {
     const pervyy = v.nTekstov === 0 && slots.length === 0 && !nezabran
     let tema = nado, stroka = vzyat(nado)
     for (const t of zapas) { if (stroka) break; tema = t; stroka = vzyat(t) }
-    // первый текст человека не на строке о мыслях о смерти (ревью 01.12: генератор в первом тексте такую строку
-    // выкидывает, и на карточке была бы одна ситуация, а текст про другую)
-    for (let k = 0; pervyy && stroka && estSmertVhod(stroka, tema) && k < 20; k++) stroka = vzyat(tema)
+    // пока у человека нет ни одного текста, строк о мыслях о смерти в плане нет (ревью 01.12: генератор в первом тексте
+    // такую строку выкидывает, и на карточке была бы одна ситуация, а текст про другую; любой слот новичка может стать
+    // первым через «Пропустить» или «Весь план»). После первого текста они вернутся
+    for (let k = 0; v.nTekstov === 0 && stroka && estSmertVhod(stroka, tema) && k < 20; k++) stroka = vzyat(tema)
     if (!stroka) break
     const legkiy = v.semka === 'v_kadre' && poz % PRAVILA.legkiy_kazhdyy === PRAVILA.legkiy_kazhdyy - 1
     const kod = podobratKod(krug, poz, tema, stroka, prev, legkiy, pervyy)
@@ -172,7 +173,7 @@ export function drugayaStroka(v: Vhod, slot: Slot, uzhePokazany: string[]): Slot
   const zanyato = new Set([...v.zanyatye, ...v.napisany.map(x => x.stroka), ...uzhePokazany, slot.stroka])
   // строка должна подходить к формату слота: мысли о смерти не в юмор и спор, спор не на тяжелой теме (ревью 01.12)
   const f = formatPo(slot.kod)
-  const podhodit = (t: string, x: string) => !(f && estSmertVhod(x, t) && (NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor')) && !(f?.cel === 'spor' && tyazhelayaTema(`${t} ${x}`))
+  const podhodit = (t: string, x: string) => !(f && estSmertVhod(x, t) && (v.nTekstov === 0 || NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor')) && !(f?.cel === 'spor' && tyazhelayaTema(`${t} ${x}`))
   for (const t of [slot.tema, ...sosedi, glavnaya, ...drugie].filter((x): x is string => !!x)) {
     const s = peremeshat(strokiTemy(t), seedIz(`${v.userId}|${t}`)).find(x => !zanyato.has(x) && podhodit(t, x))
     if (s) return { id: slotId(t, s), tema: t, stroka: s, kod: slot.kod, metka: slot.metka, ...zapretDlya(t, s) }

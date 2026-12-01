@@ -42,7 +42,7 @@ export const EVENTS = {
   paywall_view: ['where'],                           // клиент: показан LimitNotice или блок тарифов
   account_delete: ['reason', 'days', 'materials'],  // сервер: человек удалил аккаунт сам (без user_id: аккаунт и его строки стерты). reason коды чипов через запятую
   // контент-план v2 (01.12): карточка «Сегодня» на «Написать»
-  plan_today_view: ['state'],                        // клиент: карточка показана (state slot|nezabran|konchilis)
+  plan_today_view: ['state'],                        // клиент: карточка показана (state slot|nezabran|pusto)
   plan_slot_write: ['kod'],                          // сервер: текст написан по слоту плана
   plan_slot_skip: [],                                // сервер: слот ушел в конец
   plan_slot_swap: ['what'],                          // сервер/клиент: «Другая тема» (tema) или «Другой формат» (format)

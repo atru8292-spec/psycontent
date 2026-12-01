@@ -265,6 +265,7 @@ export default function Zh13Flow() {
   const [tost, setTost] = useState<string | null>(null) // id пропущенного слота для «Вернуть»
   const [planZanyat, setPlanZanyat] = useState(false)
   const [planOsh, setPlanOsh] = useState(false)
+  const [planNetTem, setPlanNetTem] = useState(false)
   const myslPlanDraft = useRef('') // мысль, набранная до «Вернуться» к плану
   const goRef = useRef<string | null>(null)
   const zagruzitPlan = useCallback(() => {
@@ -535,8 +536,10 @@ export default function Zh13Flow() {
     const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'drugaya', id: slotCur.id, slot: slotCur, kod: slotCur.kod, pokazany: pokazanyStroki }) }).catch(() => null)
     const d = r && r.ok ? await r.json().catch(() => null) : null
     setPlanZanyat(false)
+    setPlanNetTem(false)
     if (d?.slot) { setPokazanyStroki(p => [...p, slotCur.stroka]); setSlotCur({ ...d.slot, kod: slotCur.kod, metka: slotCur.metka }) }
-    else if (!(d && 'slot' in d)) setPlanOsh(true)
+    else if (d && 'slot' in d) setPlanNetTem(true)
+    else setPlanOsh(true)
   }
   const planFormat = (kod: string) => {
     if (!slotCur || kod === slotCur.kod) return
@@ -577,7 +580,7 @@ export default function Zh13Flow() {
               </button>
             )}
           </div>
-          <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} spend={spend}
+          <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} netTem={planNetTem} spend={spend}
             onWrite={sl => napisat({ kod: sl.kod, first: true, slot: sl })}
             onOpen={id => { window.location.href = `/dashboard/make?post=${encodeURIComponent(id)}` }}
             onNext={() => setNezSkryt(true)} onTema={planTema} onFormat={planFormat} onSkip={planSkip} />

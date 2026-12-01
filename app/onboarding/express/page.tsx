@@ -288,11 +288,16 @@ export default function ExpressOnboarding() {
     // первая тема без модели: ситуация из первой отмеченной темы (та же логика, что «Не знаю, о чем писать»)
     setTopic(firstTopic(topics[0], '', topics, uidRef.current || ''))
     track('onb_done')
-    // контент-план v2: первый текст пишется по первому дню плана, значит и финал показывает его строку (ревью 01.12)
-    fetch('/api/plan').then(r => (r.ok ? r.json() : null)).then(d => {
+    // контент-план v2: первый текст пишется по первому дню плана, значит и финал показывает его строку (ревью 01.12);
+    // ждем ответа до 3 секунд, чтобы тема не сменилась на глазах
+    const ac = new AbortController()
+    const t3 = setTimeout(() => ac.abort(), 3000)
+    try {
+      const d = await fetch('/api/plan', { signal: ac.signal }).then(r => (r.ok ? r.json() : null))
       const s = d?.v2 && !d.nezabran && d.segodnya?.stroka
       if (typeof s === 'string' && s) setTopic(s.charAt(0).toUpperCase() + s.slice(1))
-    }).catch(() => {})
+    } catch {}
+    clearTimeout(t3)
     setSaving(false)
     go(8)
   }
