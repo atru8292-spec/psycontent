@@ -12,6 +12,7 @@ import { formatByCode } from '@/lib/generation/zh6/formaty'
 import { errTag } from '@/lib/safe-error'
 import { nishaProfilya, parseKlienty } from '@/lib/anketa'
 import { planV2 } from '@/lib/kontent-plan/db'
+import { staryyPlan } from '@/lib/kontent-plan/staryy'
 
 // ---------- zh6 (PROMPT_HYP=zh6 и новый мозг): план тем через zh6Plan, пачки по 10 дней ----------
 const ZH6_TOTAL_BATCHES = 3
@@ -113,7 +114,7 @@ export async function POST(request: NextRequest) {
     const profile = profileRes.data
     if (!profile) return NextResponse.json({ error: 'need_onboarding', message: 'Сначала заполни профиль', redirect: '/onboarding' }, { status: 404 })
 
-    const existingPlan = existingPlanRes.data?.plan || []
+    const existingPlan = staryyPlan(existingPlanRes.data?.plan)
 
     // zh6: свой план пачками по 10 дней, остальные пользователи идут старым путем без изменений
     if (activeHyps().has('zh6') && isSimpleMode() && isNewPipeline(profile)) {

@@ -6,7 +6,8 @@ import { getSessionUser } from '@/lib/auth'
 import { errTag } from '@/lib/safe-error'
 import { serverTrack } from '@/lib/track-server'
 import { dannyePlana, planV2, sohranit } from '@/lib/kontent-plan/db'
-import { drugayaStroka, sobrat } from '@/lib/kontent-plan/plan'
+import { drugayaStroka, sobrat, strokiTemy } from '@/lib/kontent-plan/plan'
+import { formatPo } from '@/lib/generation/zh13/formaty'
 
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -58,11 +59,15 @@ export async function POST(req: NextRequest) {
     if (body?.action === 'unskip' && id) return NextResponse.json({ ok: await sohranit(db, user.id, { ...d.hran, propuski: d.hran.propuski.filter(x => x !== id) }) })
     if (body?.action === 'ritm' && [1, 2, 4].includes(body?.v)) return NextResponse.json({ ok: await sohranit(db, user.id, { ...d.hran, ritm: body.v }) })
     if (body?.action === 'drugaya' && id) {
+      // слот собираем только из проверенных полей (ревью 01.12): тема из банка, формат существующий и без требований
       const o = sobrat(d.vhod)
-      const slot = [o.segodnya, ...o.vse].find(s => s?.id === id) || (body?.slot && typeof body.slot.tema === 'string' ? body.slot : null)
-      if (!slot) return NextResponse.json({ error: 'not_found' }, { status: 404 })
+      const izOcheredi = [o.segodnya, ...o.vse].find(s => s?.id === id) || null
+      const tema = izOcheredi?.tema || (typeof body?.slot?.tema === 'string' && strokiTemy(body.slot.tema).length ? body.slot.tema : null)
+      const kodF = formatPo(typeof body?.kod === 'string' ? body.kod : izOcheredi?.kod || '')
+      if (!tema || !kodF || kodF.trebuet) return NextResponse.json({ error: 'not_found' }, { status: 404 })
       const pokazany = Array.isArray(body?.pokazany) ? body.pokazany.filter((x: unknown) => typeof x === 'string').slice(0, 30) : []
-      const nov = drugayaStroka(d.vhod, { ...slot, kod: typeof body?.kod === 'string' ? body.kod : slot.kod }, pokazany)
+      const strokaSejchas = typeof body?.slot?.stroka === 'string' && strokiTemy(tema).includes(body.slot.stroka) ? body.slot.stroka : izOcheredi?.stroka || ''
+      const nov = drugayaStroka(d.vhod, { id, tema, stroka: strokaSejchas, kod: kodF.kod, metka: izOcheredi?.metka ?? null }, pokazany)
       serverTrack(user.id, 'plan_slot_swap', { what: 'tema' })
       return NextResponse.json({ slot: nov })
     }

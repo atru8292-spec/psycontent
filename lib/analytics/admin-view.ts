@@ -129,6 +129,14 @@ export function timelineLine(t: TimelineItem): { text: string; kind: TimelineKin
     case 'limit_hit': return { text: `уперлась в лимит (${p.reason})`, kind: 'trouble' }
     case 'paywall_view': return { text: 'видела тарифы', kind: 'other' }
     case 'plan_click': return { text: `нажала на тариф ${p.plan}`, kind: 'other' }
+    // контент-план v2 (01.12)
+    case 'plan_today_view': return { text: 'увидела карточку «Сегодня»', kind: 'other' }
+    case 'plan_slot_write': return { text: 'написала текст по плану', kind: 'other' }
+    case 'plan_slot_skip': return { text: 'пропустила тему плана', kind: 'other' }
+    case 'plan_slot_swap': return { text: p.what === 'format' ? 'сменила формат в плане' : 'сменила тему в плане', kind: 'other' }
+    case 'plan_kak_snyat': return { text: 'открыла «Как снять» в плане', kind: 'other' }
+    case 'plan_full_open': return { text: 'открыла весь план', kind: 'other' }
+    case 'plan_ritm': return { text: `выбрала ритм ${p.v === 4 ? '3 или 4' : p.v} в неделю`, kind: 'other' }
     case 'auth_link_ok': return { text: `сработала ссылка из письма: ${AUTH_LINK_RU[String(p.kind)] || p.kind}`, kind: 'other' }
     case 'auth_reset_done': return { text: 'сменила пароль по ссылке из письма', kind: 'other' }
     case 'error_shown': return { text: `показали ошибку${p.screen ? ` на экране «${SCREEN_RU[String(p.screen)] || p.screen}»` : ''}`, kind: 'trouble' }

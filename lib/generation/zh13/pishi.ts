@@ -288,7 +288,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const istoriiAvtora = buildAuthorSettings(profile).stories.map(x => x.text).filter(Boolean)
   const fakty = mysl || (istoriiAvtora.length ? istoriiAvtora.slice(0, 3).join('\n') : null)
   const scena = scenaDlya(tema, mysl, rows.slice(0, 5).map(r => r.z.scena).filter(Boolean))
-  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema), mysl: !!mysl,
+  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema, z.stroka || ''), mysl: !!mysl,
     video: buildAuthorSettings(profile).snimaetVideo !== false, povod: !!mysl && POVOD.test(mysl) }
   const lichno = lichnyeFormaty(rows.map(r => ({ kod: r.z.kod, opublikovan: r.opublikovan, izbrannoe: r.izbrannoe, verdict: r.verdict, reasons: r.reasons })))
   // свои слова автора: совпадение с ними копией живой строки не считается (ревью 27.11)
@@ -307,7 +307,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     if (vybran.trebuet === 'scena' && !scena) throw new KodOshibki('net_sceny')
     if (vybran.trebuet === 'mysl' && !mysl) throw new KodOshibki('net_povoda')
     // мысль о смерти в комической роли, вредном совете или споре: пишем мыслью в камеру (ревью 28.11)
-    const f0 = dostupen(vybran, usl) ? vybran : formatPo('mysl')!
+    // тому, кто не снимает, замена постом, а не мыслью в камеру (ревью 01.12)
+    const f0 = dostupen(vybran, usl) ? vybran : formatPo(usl.video === false ? 'p_portret' : 'mysl')!
     vybor = { kod: f0.kod, cel: f0.cel, huk: vybratHuk(f0, istoriyaSmesi[0]?.huk, n) || f0.huki[0], pochemu: f0 === vybran ? 'выбран психологом' : 'мысль о смерти: формат юмора или спора заменен' }
     if (f0 !== vybran) zamenaS = vybran.kod
   } else if (n === 0) {

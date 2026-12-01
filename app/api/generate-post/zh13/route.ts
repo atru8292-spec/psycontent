@@ -41,6 +41,8 @@ export async function POST(req: NextRequest) {
   try { body = await req.json() } catch { return NextResponse.json({ error: 'bad_request' }, { status: 400 }) }
   // день контент-плана v2: слот задает тему, строку и формат (сервер проверяет, что строка из банка темы)
   const slot = planV2(user.email) ? proveritSlot(body?.slot) : null
+  // слот пришел, но не прошел проверку (вкладка открыта до выкатки, строка банка переписана): не пишем на случайную тему
+  if (body?.slot && !slot) return NextResponse.json({ error: 'slot_stale' }, { status: 409 })
   const kod = slot ? slot.kod : typeof body?.format === 'string' && formatPo(body.format) ? body.format : null
   // номер запуска от экрана (26.11): по нему экран найдет текст, если ответ оборвется (GET ?run=)
   const runId = typeof body?.runId === 'string' && UUID_RE.test(body.runId) ? body.runId : null

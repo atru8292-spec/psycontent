@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { topicsFor } from '@/lib/first-topic'
 import { NOT_MATERIAL_FORMAT, toMakeFormat, planFormat, type MakeFormat } from './formats'
 import type { TopicPick } from './Composer'
+import { staryyPlan } from '@/lib/kontent-plan/staryy'
 
 export const RHYTHM_GOAL = 4
 const IN_WORK_DAYS = 14
@@ -39,7 +40,7 @@ export function planDayToPick(d: PlanDay): TopicPick {
 }
 
 export function planView(raw: unknown): PlanView | null {
-  const days: PlanDay[] = (Array.isArray(raw) ? raw : [])
+  const days: PlanDay[] = staryyPlan(raw)
     .filter((x: any) => x && typeof x.topic === 'string' && typeof x.day === 'number')
     .sort((a: any, b: any) => a.day - b.day)
   if (!days.length) return null
@@ -100,7 +101,7 @@ export function useDesk() {
       const pv = planView(planRes.data?.plan)
       setPlan(planRes.error ? null : pv)
       // план это «день 1..30» без дат: ближайшие несделанные дни по порядку, дальше темы ниши (тема дня первой) и фразы клиентов
-      const planDays: PlanDay[] = (Array.isArray(planRes.data?.plan) ? planRes.data!.plan : [])
+      const planDays: PlanDay[] = staryyPlan(planRes.data?.plan)
         .filter((x: any) => x && !x.done && typeof x.topic === 'string' && typeof x.day === 'number')
         .sort((a: any, b: any) => a.day - b.day)
       const picks = planDays.map(planDayToPick)

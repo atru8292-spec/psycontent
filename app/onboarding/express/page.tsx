@@ -95,6 +95,9 @@ export default function ExpressOnboarding() {
   const reduce = useReducedMotion() || (isPreview() && new URLSearchParams(window.location.search).get('still') === '1')
   const [ready, setReady] = useState(false)
   const semkaIdet = useRef(false)
+  const semkaTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sbrosSemki = () => { if (semkaTimer.current) clearTimeout(semkaTimer.current); semkaTimer.current = null; semkaIdet.current = false }
+  useEffect(() => sbrosSemki, [])
   const [step, setStep] = useState<Step>(0)
   const [dir, setDir] = useState(1)
   const [moving, setMoving] = useState(false)
@@ -226,7 +229,7 @@ export default function ExpressOnboarding() {
   }, [step, reduce])
 
   const done = (n: number) => track('onb_step_done', { step: n, ms: Date.now() - stepStart.current })
-  const back = () => { if (step >= 1 && step <= TOTAL && !moving) go((step - 1) as Step) }
+  const back = () => { if (step >= 1 && step <= TOTAL && !moving) { sbrosSemki(); go((step - 1) as Step) } }
 
   // темы: отмеченные по кругу между группами и своя тема в конце; фразы так же
   const topics = [...new Set([...temyPoKrugu(a.klienty.groups, a.topics), ...(a.ownTopic.trim() ? [a.ownTopic.trim()] : [])])]
@@ -285,6 +288,11 @@ export default function ExpressOnboarding() {
     // первая тема без модели: ситуация из первой отмеченной темы (та же логика, что «Не знаю, о чем писать»)
     setTopic(firstTopic(topics[0], '', topics, uidRef.current || ''))
     track('onb_done')
+    // контент-план v2: первый текст пишется по первому дню плана, значит и финал показывает его строку (ревью 01.12)
+    fetch('/api/plan').then(r => (r.ok ? r.json() : null)).then(d => {
+      const s = d?.v2 && !d.nezabran && d.segodnya?.stroka
+      if (typeof s === 'string' && s) setTopic(s.charAt(0).toUpperCase() + s.slice(1))
+    }).catch(() => {})
     setSaving(false)
     go(8)
   }
@@ -509,7 +517,7 @@ export default function ExpressOnboarding() {
       if (moving || semkaIdet.current) return
       semkaIdet.current = true
       setA({ ...a, semka: v })
-      setTimeout(() => { semkaIdet.current = false; done(6); go(7) }, reduce ? 0 : 250)
+      semkaTimer.current = setTimeout(() => { semkaTimer.current = null; semkaIdet.current = false; done(6); go(7) }, reduce ? 0 : 250)
     }
     body = (
       <div>
@@ -533,7 +541,7 @@ export default function ExpressOnboarding() {
         </div>
         <div ref={actionRef} className="sticky bottom-0 z-10 bg-brand-bg pt-2 pb-[max(4px,env(safe-area-inset-bottom))] mt-3">
           <button type="button" disabled={moving} className={outline}
-            onClick={() => { setA({ ...a, semka: null }); track('onb_skip', { step: 6 }); done(6); go(7) }}>
+            onClick={() => { if (semkaIdet.current) return; sbrosSemki(); setA({ ...a, semka: null }); track('onb_skip', { step: 6 }); done(6); go(7) }}>
             {SEMKA_T.potom}
           </button>
           <p className="mt-2 min-h-[18px] text-center text-[13px] text-brand-muted">{SEMKA_T.potomPod}</p>

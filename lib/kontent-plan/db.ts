@@ -5,12 +5,14 @@ import { lichnyeFormaty } from '../generation/zh13/smes'
 import { errTag } from '../safe-error'
 import { hranimoeIz, nachaloNedeli, PRAVILA, semkaIz, slotId, strokiTemy, type Hranimoe, type Napisan, type Vhod } from './plan'
 import { formatPo } from '../generation/zh13/formaty'
+import { zh13Dlya } from '../generation/zh13/flag'
 
 // Флаг: KONTENT_PLAN=v2; пока KONTENT_PLAN_EMAILS не пустой, только эти почты (сначала Арина на своем аккаунте)
 export function planV2(email?: string | null): boolean {
   if (process.env.KONTENT_PLAN !== 'v2') return false
   const spisok = String(process.env.KONTENT_PLAN_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)
-  return !spisok.length || (!!email && spisok.includes(email.toLowerCase()))
+  // план пишет только генератор zh13 (ревью 01.12: при GENERATOR=zh6 «Написать» слот не понимает)
+  return zh13Dlya(email) && (!spisok.length || (!!email && spisok.includes(email.toLowerCase())))
 }
 
 export type Dannye = { vhod: Vhod; hran: Hranimoe; nedelya: number }
@@ -18,12 +20,15 @@ export type Dannye = { vhod: Vhod; hran: Hranimoe; nedelya: number }
 export async function dannyePlana(db: SupabaseClient, userId: string, profile: any): Promise<Dannye> {
   const [cnt, last, plan] = await Promise.all([
     db.from('generated_posts').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('pipeline_version', VERSIYA),
-    db.from('generated_posts').select('id, created_at, published_at, is_favorite, feedback, check_result').eq('user_id', userId).eq('pipeline_version', VERSIYA)
+    // только нужные поля check_result (ревью 01.12: целиком это килобайты на строку на каждый заход)
+    db.from('generated_posts').select('id, created_at, published_at, is_favorite, feedback, slot:check_result->zh13->>slot, tema:check_result->zh13->>tema, slotStroka:check_result->zh13->>slotStroka, kod:check_result->zh13->>kod, primery:check_result->zh13->primery').eq('user_id', userId).eq('pipeline_version', VERSIYA)
       .order('created_at', { ascending: false }).limit(80),
     db.from('content_plans').select('plan').eq('user_id', userId).maybeSingle(),
   ])
   // сбой чтения истории: бросаем, роут ответит мягкой ошибкой (план без истории повторил бы написанное)
   if (last.error) throw new Error(`plan_istoriya ${errTag(last.error)}`)
+  // сбой чтения плана: дальше не идем, иначе запись затерла бы пропуски и ритм (ревью 01.12). Нет строки ошибкой не считается
+  if (plan.error) throw new Error(`plan_hran ${errTag(plan.error)}`)
   const rows = last.data || []
   // «взят» = отмечен «Уже в блоге?» или скопирован (zh13_kachestvo.deystviya.copy)
   const kopii = new Set<string>()
@@ -32,7 +37,7 @@ export async function dannyePlana(db: SupabaseClient, userId: string, profile: a
     for (const x of k.data || []) if (Number((x as any).deystviya?.copy) > 0 || Number((x as any).deystviya?.copy_podpis) > 0) kopii.add((x as any).post_id)
   }
   const vzyat = (r: any) => !!r.published_at || kopii.has(r.id)
-  const z = (r: any) => r.check_result?.zh13 || {}
+  const z = (r: any) => r
   const napisany: Napisan[] = rows.filter((r: any) => typeof z(r).slot === 'string').map((r: any) => ({
     slot: z(r).slot, tema: z(r).tema || '', stroka: z(r).slotStroka || (Array.isArray(z(r).primery) ? z(r).primery[0] : '') || '', kod: z(r).kod || '',
     postId: r.id, created: r.created_at, vzyat: vzyat(r),

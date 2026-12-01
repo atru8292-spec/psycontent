@@ -1,6 +1,6 @@
 // Контент-план v2 без базы и без модели: npx tsx scripts/test-kontent-plan.ts
 import assert from 'node:assert/strict'
-import { sobrat, semkaIz, temyPlana, drugayaStroka, hranimoeIz, nachaloNedeli, krugFormatov, strokiTemy, PRAVILA, BEZ_LICA_PLAN, SEMKA_STROKI, type Vhod } from '../lib/kontent-plan/plan'
+import { sobrat, semkaIz, temyPlana, drugayaStroka, hranimoeIz, staryyPlan, nachaloNedeli, krugFormatov, strokiTemy, PRAVILA, BEZ_LICA_PLAN, SEMKA_STROKI, type Vhod } from '../lib/kontent-plan/plan'
 import { formatPo } from '../lib/generation/zh13/formaty'
 import { GRUPPY, gruppaTemy } from '../lib/anketa'
 import { estNeA } from '../lib/generation/zh13/pometki'
@@ -90,11 +90,40 @@ ok('написанные и занятые строки не повторяют�
 })
 
 ok('хранимое: массив старого плана не v2, мусор отбрасывается', () => {
-  assert.deepEqual(hranimoeIz([{ day: 1 }]), { versiya: 'v2', propuski: [], ritm: 2 })
+  assert.deepEqual(hranimoeIz([{ day: 1 }]), { versiya: 'v2', propuski: [], ritm: 2, staryy: [{ day: 1 }] })
+  assert.deepEqual(hranimoeIz([]), { versiya: 'v2', propuski: [], ritm: 2 })
   assert.deepEqual(hranimoeIz({ versiya: 'v2', propuski: ['sabc', 'DROP TABLE', 5], ritm: 4 }), { versiya: 'v2', propuski: ['sabc'], ritm: 4 })
   assert.equal(hranimoeIz({ ritm: 7 }).ritm, 2)
   // неделя с понедельника по Москве: вторник 01.12 15:00 МСК -> понедельник 30.11 00:00 МСК
   assert.equal(new Date(nachaloNedeli(Date.parse('2026-12-01T12:00:00Z'))).toISOString(), '2026-11-29T21:00:00.000Z')
+})
+
+ok('ревью 01.12: старый план сохраняется, первый текст не на строке о смерти, другая тема подходит к формату', () => {
+  const star = [{ day: 1, topic: 'а', done: true }]
+  const h = hranimoeIz(star)
+  assert.deepEqual(h.staryy, star, 'массив уходит в staryy')
+  assert.deepEqual(staryyPlan({ ...h, propuski: ['sabc'] }), star, 'откат флага вернет старый план')
+  assert.deepEqual(staryyPlan(star), star); assert.deepEqual(staryyPlan(null), [])
+  // темы, где есть строки о мыслях о смерти
+  const sm = sTemami.filter(t => strokiTemy(t).some(x => estSmertVhod(x, t)))
+  assert.ok(sm.length, 'есть темы со строками о смерти')
+  for (let i = 0; i < 200; i++) {
+    const o = sobrat(vhod({ userId: `n${i}`, niches: [sm[i % sm.length]], nTekstov: 0 }))
+    assert.ok(o.segodnya && !estSmertVhod(o.segodnya.stroka, o.segodnya.tema), `первый текст на строке о смерти у n${i}`)
+    for (const s0 of o.vse) {
+      if (estSmertVhod(s0.stroka, s0.tema)) assert.ok(s0.zapret?.includes('rol') && s0.zapret.includes('p_razoblachenie'), 'запрет юмора и спора')
+      else assert.equal(s0.zapret, undefined)
+    }
+  }
+  const t = sm[0]
+  const v = vhod({ niches: [t] })
+  let s0 = { id: 'sx', tema: t, stroka: strokiTemy(t)[0], kod: 'rol', metka: null }
+  for (let i = 0; i < strokiTemy(t).length + 2; i++) {
+    const d = drugayaStroka(v, s0, [])
+    if (!d) break
+    assert.ok(!estSmertVhod(d.stroka, d.tema), 'роль не получает строку о смерти')
+    s0 = { ...s0, stroka: d.stroka }
+  }
 })
 
 ok('строки банка, которые видит психолог: без «не X, а Y», без ё и тире', () => {

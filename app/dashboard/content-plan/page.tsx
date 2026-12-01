@@ -27,6 +27,7 @@ import { useDashboardMe } from '@/lib/dashboard-me'
 import EmptyState from '@/components/EmptyState'
 import { LimitNotice } from '@/components/LimitNotice'
 import { ServerErrorNotice } from '@/components/ServerErrorNotice'
+import { staryyPlan } from '@/lib/kontent-plan/staryy'
 
 type DayItem = {
   day: number
@@ -472,7 +473,8 @@ function ContentPlan() {
           .not('format', 'eq', NOT_MATERIAL_FORMAT),
       ])
 
-      if (planRes.data?.plan) setPlan(planRes.data.plan)
+      // массив старого плана или он же из v2 (staryy): объект на старом экране ронял .filter (ревью 01.12)
+      if (planRes.data?.plan) setPlan(staryyPlan(planRes.data.plan))
       setPostsThisMonth(countRes.count || 0)
       setLoading(false)
     }

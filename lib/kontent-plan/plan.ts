@@ -3,7 +3,7 @@
 // и формат zh13. Очередь не хранится: каждый раз собирается заново из анкеты, написанных по плану текстов (их
 // meta.slot) и пропусков; хранятся только пропуски и ритм (content_plans.plan = {versiya: 'v2', propuski, ritm}).
 // Чистые функции: без базы и без модели (тесты scripts/test-kontent-plan.ts).
-import { FORMATY, formatPo, KRUG_AUTO, type Format13 } from '../generation/zh13/formaty'
+import { FORMATY, formatPo, KRUG_AUTO } from '../generation/zh13/formaty'
 import { NE_DLYA_SMERTI, estSmertVhod } from '../mysli-o-smerti'
 import { tyazhelayaTema } from '../generation/zh13/smes'
 import { estNeA } from '../generation/zh13/pometki'
@@ -11,7 +11,10 @@ import { situaciiTemy, gruppaTemy } from '../anketa'
 import { seedIz, peremeshat } from '../seed'
 
 export type Metka = 'bez_lica' | 'golos' | 'v_kadre' | 'legkiy'
-export type Slot = { id: string; tema: string; stroka: string; kod: string; metka: Metka | null }
+// zapret: форматы, которые к этой строке нельзя (мысли о смерти: юмор и спор), экран прячет их в «Другой формат»
+export type Slot = { id: string; tema: string; stroka: string; kod: string; metka: Metka | null; zapret?: string[] }
+const ZAPRET_SMERT = () => FORMATY.filter(f => NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor').map(f => f.kod)
+const zapretDlya = (tema: string, stroka: string) => (estSmertVhod(stroka, tema) ? { zapret: ZAPRET_SMERT() } : {})
 // написанный по плану текст (из generated_posts: check_result.zh13.slot, published_at, действия «скопировал»)
 export type Napisan = { slot: string; tema: string; stroka: string; kod: string; postId: string; created: string; vzyat: boolean }
 export type Ochered = { segodnya: Slot | null; nezabran: (Napisan & { metka: Metka | null }) | null; dalshe: Slot[]; vse: Slot[] }
@@ -119,8 +122,8 @@ export function sobrat(v: Vhod): Ochered {
     const f = formatPo(kod)
     if (!f || f.vid !== 'reels') return null
     if (legkiy) return 'legkiy'
-    if (BEZ_LICA_PLAN.includes(kod)) return 'bez_lica'
-    return v.semka === 'v_kadre' ? 'v_kadre' : v.semka
+    // у «без лица» и «голосом» план дает только ролики без лица (ревью 01.12: метка «голос» не появлялась)
+    return BEZ_LICA_PLAN.includes(kod) ? 'bez_lica' : 'v_kadre'
   }
   const svezhiy = v.napisany.find(x => !x.vzyat && now - Date.parse(x.created) < PRAVILA.nezabran_dney * 86400000)
   const nezabran = svezhiy ? { ...svezhiy, metka: metkaDlya(svezhiy.kod, false) } : null
@@ -146,13 +149,16 @@ export function sobrat(v: Vhod): Ochered {
     const poz = baza + j
     const u = PRAVILA.uzor[poz % PRAVILA.uzor.length]
     const nado = u === 'G' ? glavnaya : u === 'S' ? (iz(sosedi, krugS) || glavnaya) : (iz(drugie, krugO) || iz(sosedi, krugS) || glavnaya)
+    const pervyy = v.nTekstov === 0 && slots.length === 0 && !nezabran
     let tema = nado, stroka = vzyat(nado)
     for (const t of zapas) { if (stroka) break; tema = t; stroka = vzyat(t) }
+    // первый текст человека не на строке о мыслях о смерти (ревью 01.12: генератор в первом тексте такую строку
+    // выкидывает, и на карточке была бы одна ситуация, а текст про другую)
+    for (let k = 0; pervyy && stroka && estSmertVhod(stroka, tema) && k < 20; k++) stroka = vzyat(tema)
     if (!stroka) break
     const legkiy = v.semka === 'v_kadre' && poz % PRAVILA.legkiy_kazhdyy === PRAVILA.legkiy_kazhdyy - 1
-    const pervyy = v.nTekstov === 0 && slots.length === 0 && !nezabran
     const kod = podobratKod(krug, poz, tema, stroka, prev, legkiy, pervyy)
-    slots.push({ id: slotId(tema, stroka), tema, stroka, kod, metka: metkaDlya(kod, legkiy) })
+    slots.push({ id: slotId(tema, stroka), tema, stroka, kod, metka: metkaDlya(kod, legkiy), ...zapretDlya(tema, stroka) })
     prev = kod
   }
   const prop = new Set(v.propuski)
@@ -164,9 +170,12 @@ export function sobrat(v: Vhod): Ochered {
 export function drugayaStroka(v: Vhod, slot: Slot, uzhePokazany: string[]): Slot | null {
   const { glavnaya, sosedi, drugie } = temyPlana(v.niches)
   const zanyato = new Set([...v.zanyatye, ...v.napisany.map(x => x.stroka), ...uzhePokazany, slot.stroka])
+  // строка должна подходить к формату слота: мысли о смерти не в юмор и спор, спор не на тяжелой теме (ревью 01.12)
+  const f = formatPo(slot.kod)
+  const podhodit = (t: string, x: string) => !(f && estSmertVhod(x, t) && (NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor')) && !(f?.cel === 'spor' && tyazhelayaTema(`${t} ${x}`))
   for (const t of [slot.tema, ...sosedi, glavnaya, ...drugie].filter((x): x is string => !!x)) {
-    const s = peremeshat(strokiTemy(t), seedIz(`${v.userId}|${t}`)).find(x => !zanyato.has(x))
-    if (s) return { ...slot, id: slotId(t, s), tema: t, stroka: s }
+    const s = peremeshat(strokiTemy(t), seedIz(`${v.userId}|${t}`)).find(x => !zanyato.has(x) && podhodit(t, x))
+    if (s) return { id: slotId(t, s), tema: t, stroka: s, kod: slot.kod, metka: slot.metka, ...zapretDlya(t, s) }
   }
   return null
 }
@@ -178,11 +187,14 @@ export function nachaloNedeli(now = Date.now()): number {
   return Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate() - den) - 3 * 3600000
 }
 
-// хранимое: {versiya: 'v2', propuski, ritm}; старый план (массив 30 дней) значит «нет v2»
-export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4 }
+// хранимое: {versiya: 'v2', propuski, ritm, staryy}; старый план (массив 30 дней) кладется в staryy, чтобы откат флага
+// его вернул (ревью 01.12: без этого старый экран падал на объекте, а план и отметки пропадали)
+export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[] }
 export function hranimoeIz(raw: unknown): Hranimoe {
   const o = raw && !Array.isArray(raw) && typeof raw === 'object' ? (raw as any) : {}
   const ritm = [1, 2, 4].includes(o.ritm) ? o.ritm : PRAVILA.ritm_po_umolchaniyu
   const propuski = Array.isArray(o.propuski) ? o.propuski.filter((x: unknown) => typeof x === 'string' && /^s[a-z0-9]{1,14}$/.test(x)).slice(-50) : []
-  return { versiya: 'v2', propuski, ritm }
+  const staryy = Array.isArray(raw) ? raw : Array.isArray(o.staryy) ? o.staryy : undefined
+  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}) }
 }
+export { staryyPlan } from './staryy'

@@ -259,6 +259,7 @@ export default function Zh13Flow() {
   const [planErr, setPlanErr] = useState(false)
   const [planRezhim, setPlanRezhim] = useState<'plan' | 'mysl'>('plan')
   const [slotCur, setSlotCur] = useState<PlanSlot | null>(null)
+  const [slotOrig, setSlotOrig] = useState<string | null>(null) // id слота очереди: «Пропустить» после «Другой темы» уводит его
   const [pokazanyStroki, setPokazanyStroki] = useState<string[]>([])
   const [nezSkryt, setNezSkryt] = useState(false)
   const [tost, setTost] = useState<string | null>(null) // id пропущенного слота для «Вернуть»
@@ -273,10 +274,10 @@ export default function Zh13Flow() {
       // тема, выбранная в «Весь план», встает в карточку вместо первой в очереди
       let vybrana: PlanSlot | null = null
       try { const id = sessionStorage.getItem(PLAN_SLOT_KEY); if (id) { sessionStorage.removeItem(PLAN_SLOT_KEY); vybrana = d.vse.find(x => x.id === id) || null } } catch {}
-      setSlotCur(vybrana || d.segodnya)
+      setSlotCur(vybrana || d.segodnya); setSlotOrig((vybrana || d.segodnya)?.id || null)
       if (vybrana) setNezSkryt(true)
       track('plan_today_view', { state: d.nezabran ? 'nezabran' : d.segodnya ? 'slot' : 'pusto' })
-    }).catch(() => { setPlan(null); setPlanErr(true) })
+    }).catch(e => { setPlan(null); setPlanErr(e === 500) }) // «не загрузился» только у тех, у кого план включен (сервер ответил 500)
   }, [])
   useEffect(() => { zagruzitPlan() }, [zagruzitPlan])
   // вернулись к вводу после текста: план перечитываем (слот написан или взят, счетчик недели), своя мысль снова план
@@ -419,6 +420,13 @@ export default function Zh13Flow() {
         else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: text, limit: true, zanovo: opts.zanovo, fromPostId: opts.fromPostId } : v)))
         return
       }
+      // слот устарел (план поменялся, пока вкладка была открыта): перечитываем план, ничего не списано
+      if (r.status === 409 && d?.error === 'slot_stale') {
+        zagruzitPlan()
+        if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: 'План обновился. Нажми «Написать» еще раз' }) }
+        else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: 'План обновился. Нажми «Написать» еще раз' } : v)))
+        return
+      }
       // формат требует фактов о себе или сцены: понятное объяснение, ничего не списано
       if (r.status === 422 && typeof d?.message === 'string') {
         if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: d.message }) }
@@ -456,7 +464,8 @@ export default function Zh13Flow() {
     const t = goRef.current
     if (!t || plan === undefined) return
     goRef.current = null
-    if (plan?.segodnya && !plan.nezabran) napisat({ kod: plan.segodnya.kod, first: true, slot: plan.segodnya })
+    // по слоту тема из финала больше не нужна: иначе карточка «Сегодня» не вернулась бы до конца сессии (ревью 01.12)
+    if (plan?.segodnya && !plan.nezabran) { setTopic(null); napisat({ kod: plan.segodnya.kod, first: true, slot: plan.segodnya }) }
     else napisat({ kod: null, first: true, topic: t })
   }
   useEffect(() => { zapustitGo() }, [plan]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -536,7 +545,7 @@ export default function Zh13Flow() {
   }
   const planSkip = async () => {
     if (!slotCur || planZanyat) return
-    const id = slotCur.id
+    const id = slotOrig || slotCur.id
     setPlanZanyat(true); setPlanOsh(false)
     const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'skip', id }) }).catch(() => null)
     setPlanZanyat(false)

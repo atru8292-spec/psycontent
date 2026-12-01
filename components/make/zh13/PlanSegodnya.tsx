@@ -12,7 +12,7 @@ import { dozvoleny, type Semka } from '@/lib/kontent-plan/semka'
 import { PLAN_T } from '@/lib/kontent-plan/teksty'
 import { track } from '@/lib/track'
 
-export type PlanSlot = { id: string; tema: string; stroka: string; kod: string; metka: string | null }
+export type PlanSlot = { id: string; tema: string; stroka: string; kod: string; metka: string | null; zapret?: string[] }
 export type PlanNezabran = { slot: string; tema: string; stroka: string; kod: string; postId: string; metka: string | null }
 export type PlanDannye = {
   v2: boolean; segodnya: PlanSlot | null; nezabran: PlanNezabran | null; dalshe: PlanSlot[]; vse: PlanSlot[]
@@ -53,7 +53,8 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
   const f = FORMATY.find(x => x.kod === s.kod)
   const sut = f?.vid === 'reels' ? SUT[s.kod] : ''
   const metka = s.metka ? PLAN_T.metki[s.metka] : ''
-  const mozhno = new Set(dozvoleny(plan.semka))
+  // к строке о мыслях о смерти юмор и спор не предлагаем (zapret собирает сервер)
+  const mozhno = new Set(dozvoleny(plan.semka).filter(k => !(s.zapret || []).includes(k)))
 
   // тексты кончились: карточка сжимается до темы, главное ниже (EndCard)
   if (noMaterials) {
