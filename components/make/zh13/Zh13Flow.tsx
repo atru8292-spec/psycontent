@@ -262,6 +262,9 @@ export default function Zh13Flow() {
   const [pokazanyStroki, setPokazanyStroki] = useState<string[]>([])
   const [nezSkryt, setNezSkryt] = useState(false)
   const [tost, setTost] = useState<string | null>(null) // id пропущенного слота для «Вернуть»
+  const [planZanyat, setPlanZanyat] = useState(false)
+  const [planOsh, setPlanOsh] = useState(false)
+  const myslPlanDraft = useRef('') // мысль, набранная до «Вернуться» к плану
   const goRef = useRef<string | null>(null)
   const zagruzitPlan = useCallback(() => {
     fetch('/api/plan').then(r => (r.ok ? r.json() : Promise.reject(r.status))).then((d: PlanDannye) => {
@@ -518,10 +521,13 @@ export default function Zh13Flow() {
     return BEZ_LICA_PLAN.includes(kod) ? 'bez_lica' : plan.semka
   }
   const planTema = async () => {
-    if (!slotCur) return
+    if (!slotCur || planZanyat) return
+    setPlanZanyat(true); setPlanOsh(false)
     const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'drugaya', id: slotCur.id, slot: slotCur, kod: slotCur.kod, pokazany: pokazanyStroki }) }).catch(() => null)
     const d = r && r.ok ? await r.json().catch(() => null) : null
+    setPlanZanyat(false)
     if (d?.slot) { setPokazanyStroki(p => [...p, slotCur.stroka]); setSlotCur({ ...d.slot, kod: slotCur.kod, metka: slotCur.metka }) }
+    else if (!(d && 'slot' in d)) setPlanOsh(true)
   }
   const planFormat = (kod: string) => {
     if (!slotCur || kod === slotCur.kod) return
@@ -529,10 +535,13 @@ export default function Zh13Flow() {
     track('plan_slot_swap', { what: 'format' })
   }
   const planSkip = async () => {
-    if (!slotCur) return
+    if (!slotCur || planZanyat) return
     const id = slotCur.id
+    setPlanZanyat(true); setPlanOsh(false)
     const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'skip', id }) }).catch(() => null)
-    if (r && r.ok) { setTost(id); zagruzitPlan(); setTimeout(() => setTost(t => (t === id ? null : t)), 5000) }
+    setPlanZanyat(false)
+    if (r && r.ok) { setTost(id); zagruzitPlan(); setTimeout(() => setTost(t => (t === id ? null : t)), 8000) }
+    else setPlanOsh(true)
   }
   const planVernut = async () => {
     const id = tost
@@ -553,20 +562,21 @@ export default function Zh13Flow() {
               <Squiggle variant={0} width="150px" />
             </div>
             {!noMaterials && (
-              <button type="button" onClick={() => { setPlanRezhim('mysl'); setTimeout(() => area.current?.focus(), 50) }}
-                className="shrink-0 mt-1 h-11 px-4 inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-card text-[15px] font-semibold text-brand-text cursor-pointer hover:bg-brand-soft-2">
-                <Mic className="w-4 h-4" />{PLAN_T.svoyaMysl}
+              <button type="button" onClick={() => { setPlanRezhim('mysl'); setMysl(myslPlanDraft.current); setTimeout(() => area.current?.focus(), 50) }}
+                className="shrink-0 mt-1 h-11 px-3.5 inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-card text-[15px] font-semibold text-brand-text cursor-pointer hover:bg-brand-soft-2">
+                <PenLine className="w-4 h-4" />{PLAN_T.svoyaMysl}
               </button>
             )}
           </div>
-          <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} spend={spend}
+          <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} spend={spend}
             onWrite={sl => napisat({ kod: sl.kod, first: true, slot: sl })}
             onOpen={id => { window.location.href = `/dashboard/make?post=${encodeURIComponent(id)}` }}
             onNext={() => setNezSkryt(true)} onTema={planTema} onFormat={planFormat} onSkip={planSkip} />
+          {/* тост над нижним меню (дизайнер 01.12: в потоке на 375 он уходил ниже первого экрана) */}
           {tost && (
-            <div role="status" className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-brand-border bg-brand-card px-4 py-2.5 text-[14px] text-brand-text">
+            <div role="status" className="fixed z-40 inset-x-4 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-8 lg:bottom-8 lg:w-[380px] flex items-center justify-between gap-3 rounded-xl border border-brand-border bg-brand-card px-4 py-1 text-[14px] text-brand-text shadow-[0_4px_16px_rgba(59,42,34,.12)]">
               <span className="min-w-0">{PLAN_T.tostPropusk}</span>
-              <button type="button" onClick={planVernut} className="shrink-0 h-9 font-semibold text-brand-accent cursor-pointer">{PLAN_T.vernut}</button>
+              <button type="button" onClick={planVernut} className="shrink-0 h-11 px-2 font-semibold text-brand-accent cursor-pointer">{PLAN_T.vernut}</button>
             </div>
           )}
           {composeError && !(composeError.limit && noMaterials) && (
@@ -594,26 +604,26 @@ export default function Zh13Flow() {
           <Squiggle variant={0} width="150px" />
 
           {planEst && slotCur && (
-            <p className="mt-3 text-[14px] leading-5 text-brand-muted truncate">
-              {PLAN_T.poPlanu(sZaglavnoy(slotCur.stroka))}{' · '}
-              <button type="button" onClick={() => { setMysl(''); setPlanRezhim('plan') }} className="font-semibold text-brand-accent cursor-pointer">{PLAN_T.vernutsya}</button>
-            </p>
+            <div className="mt-3 flex items-center gap-2 text-[14px] leading-5 text-brand-muted">
+              <span className="min-w-0 flex-1 truncate">{PLAN_T.poPlanu(sZaglavnoy(slotCur.stroka))}</span>
+              <button type="button" onClick={() => { myslPlanDraft.current = mysl; setMysl(''); setPlanRezhim('plan') }} className="shrink-0 min-h-11 px-1 font-semibold text-brand-accent cursor-pointer">{PLAN_T.vernutsya}</button>
+            </div>
           )}
           {planErr && (
-            <p className="mt-3 text-[14px] leading-5 text-brand-muted">
-              {PLAN_T.oshibka}{' · '}
-              <button type="button" onClick={zagruzitPlan} className="font-semibold text-brand-accent cursor-pointer">{PLAN_T.eshche}</button>
-            </p>
+            <div className="mt-3 flex items-center gap-2 text-[14px] leading-5 text-brand-muted">
+              <span className="min-w-0 flex-1">{PLAN_T.oshibka}</span>
+              <button type="button" onClick={zagruzitPlan} className="shrink-0 min-h-11 px-1 font-semibold text-brand-accent cursor-pointer">{PLAN_T.eshche}</button>
+            </div>
           )}
           <div className={`mt-4 lg:mt-5 rounded-[20px] bg-brand-card ${SHADOW} ring-brand-accent/40 focus-within:ring-2 transition`}>
             <label htmlFor="zh13-mysl" className="block px-4 lg:px-5 pt-3.5 lg:pt-4 text-[14px] font-semibold text-brand-text">Своя мысль</label>
-            <textarea id="zh13-mysl" ref={area} value={mysl} onChange={e => setMysl(e.target.value)} readOnly={transcribing} rows={3}
+            <textarea id="zh13-mysl" ref={area} value={mysl} onChange={e => setMysl(e.target.value)} onFocus={() => setPlanRezhim('mysl')} readOnly={transcribing} rows={3}
               placeholder={transcribing ? 'Расшифровка...' : 'Что хочется сказать? Можно пару слов или голосом'}
               className={`block w-full resize-none bg-transparent px-4 lg:px-5 pt-1.5 text-[16px] lg:text-[17px] leading-[26px] text-brand-text placeholder:text-[#A39A8C] focus:outline-none ${transcribing ? 'animate-pulse' : ''}`} />
             <div className="h-[68px] flex items-center gap-2 pl-4 lg:pl-5 pr-3">
               <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-brand-muted" aria-live="polite">
                 {transcribing ? <span className="inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" />Расшифровка...</span>
-                  : mysl.trim() ? 'Текст будет из этой мысли, смысл не поменяется' : topic ? `Если пусто, напишу на тему «${topic}»` : temaKruga ? `Если пусто, напишу на тему «${temaKruga}»` : 'Если пусто, напишу на тему из того, с чем ты работаешь'}
+                  : mysl.trim() ? 'Текст будет из этой мысли, смысл не поменяется' : planEst && slotCur && !formatKod ? PLAN_T.poPlanuPusto : topic ? `Если пусто, напишу на тему «${topic}»` : temaKruga ? `Если пусто, напишу на тему «${temaKruga}»` : 'Если пусто, напишу на тему из того, с чем ты работаешь'}
               </p>
               <button type="button" onClick={() => { rec.reset(); setVoiceOpen(true) }} disabled={transcribing} aria-label="Записать голосом"
                 className="w-14 h-14 rounded-full bg-brand-accent text-white flex items-center justify-center hover:bg-brand-accent-hover active:scale-95 transition cursor-pointer disabled:opacity-50 shrink-0">
@@ -647,7 +657,8 @@ export default function Zh13Flow() {
           ) : (
             <div className={`${stick ? 'max-lg:fixed max-lg:inset-x-0 max-lg:z-30 max-lg:bottom-[calc(56px+env(safe-area-inset-bottom))] max-lg:px-4 max-lg:pt-3 max-lg:pb-2 max-lg:bg-brand-bg max-lg:border-t max-lg:border-brand-border' : 'max-lg:mt-4'} lg:mt-6 lg:flex lg:items-center lg:gap-4`}>
               {nuzhnyFakty && <p className="mb-2 text-[14px] text-brand-text">{trebuet === 'mysl' ? POVOD : FAKTY}</p>}
-              <button type="button" onClick={() => napisat({ kod: formatKod, first: true })} disabled={transcribing || nuzhnyFakty}
+              {/* пустая мысль при плане: пишем по плану (дизайнер 01.12: иначе две темы по умолчанию на одном экране) */}
+              <button type="button" onClick={() => (planEst && slotCur && !mysl.trim() && !formatKod ? napisat({ kod: slotCur.kod, first: true, slot: slotCur }) : napisat({ kod: formatKod, first: true }))} disabled={transcribing || nuzhnyFakty}
                 className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>
                 Написать · 1 текст
               </button>

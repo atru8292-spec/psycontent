@@ -14,6 +14,8 @@ import { QUIET_BTN_SM_MUTED } from '@/lib/ui-classes'
 import { syncEmailName } from '@/lib/auth-name'
 import { KtoPrihodit, PickChips, SChemRabotaesh, chipCls } from '@/components/anketa/AnketaBlocks'
 import { EMPTY_KLIENTY, frazyDlya, gruppaTemy, parseKlienty, temyPoKrugu, type Klienty } from '@/lib/anketa'
+import { SEMKA_STROKI, semkaIz } from '@/lib/kontent-plan/semka'
+import { SEMKA_T } from '@/lib/kontent-plan/teksty'
 
 // Профиль практики (этап 5.5 шаг 2): только ФАКТЫ о работе. Стиль и личность теперь
 // целиком держит тест-архетип, поэтому стилевые вопросы (тон, ценности, суперсилы,
@@ -153,6 +155,7 @@ const VIDEO_YES = 'Снимаю видео'
 const VIDEO_NO = 'Пока без видео'
 // 01.12 контент-план v2: третье значение из знакомства, генератор и план читают его как «без лица»
 const VIDEO_GOLOS = 'Голосом за кадром'
+void VIDEO_YES; void VIDEO_NO; void VIDEO_GOLOS
 
 export default function EditProfile() {
   const [step, setStep] = useState(0)
@@ -559,19 +562,19 @@ export default function EditProfile() {
               {/* 5. Тумблер видео (подэлемент экрана площадок, необязателен) */}
               {(q as any).videoToggle && (
                 <div className="pt-6 mt-6 border-t border-gray-100">
-                  <p className="font-bold text-brand-text mb-1 text-lg">Как тебе удобнее снимать рилсы?</p>
-                  <p className="text-brand-text-secondary mb-4">Под это будем подбирать ролики</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl">
-                    {[{ v: VIDEO_NO, label: 'Без лица' }, { v: VIDEO_GOLOS, label: 'Голосом за кадром' }, { v: VIDEO_YES, label: 'Могу в кадре' }].map((opt) => {
-                      const isSelected = answers.video_attitude === opt.v
+                  <p id="semka-vopros" className="font-bold text-brand-text mb-1 text-lg">{SEMKA_T.vopros}</p>
+                  <p className="text-brand-text-secondary mb-4">{SEMKA_T.podskazka}</p>
+                  {/* радиогруппа на тех же вариантах, что в знакомстве; выбор не снимается (пусто молча значило бы «без лица») */}
+                  <div role="radiogroup" aria-labelledby="semka-vopros" className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl">
+                    {SEMKA_T.varianty.map((opt) => {
+                      const v = SEMKA_STROKI[opt.v]
+                      const isSelected = semkaIz(answers.video_attitude) === opt.v && !!answers.video_attitude
                       return (
-                        <button
-                          key={opt.v}
-                          type="button"
-                          onClick={() => setAnswers({ ...answers, video_attitude: isSelected ? '' : opt.v })}
-                          className={`p-4 rounded-xl border-2 font-medium transition cursor-pointer text-center ${isSelected ? 'border-brand-accent bg-brand-soft text-brand-text' : 'border-gray-200 bg-white hover:border-brand-border'}`}
-                        >
-                          {opt.label}
+                        <button key={opt.v} type="button" role="radio" aria-checked={isSelected}
+                          onClick={() => setAnswers({ ...answers, video_attitude: v })}
+                          className={`p-3 rounded-xl border-[1.5px] transition cursor-pointer text-left ${isSelected ? 'border-brand-accent bg-brand-soft' : 'border-brand-border bg-brand-card hover:border-brand-accent/40'}`}>
+                          <span className="block font-semibold text-brand-text">{opt.imya}</span>
+                          <span className="block mt-0.5 text-[14px] leading-[19px] text-brand-text-secondary">{opt.pod}</span>
                         </button>
                       )
                     })}

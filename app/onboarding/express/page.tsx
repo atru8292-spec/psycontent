@@ -94,6 +94,7 @@ export default function ExpressOnboarding() {
   // still=1 только в dev-просмотре (снимки экранов в фоновой вкладке): ведет себя как «уменьшить движение»
   const reduce = useReducedMotion() || (isPreview() && new URLSearchParams(window.location.search).get('still') === '1')
   const [ready, setReady] = useState(false)
+  const semkaIdet = useRef(false)
   const [step, setStep] = useState<Step>(0)
   const [dir, setDir] = useState(1)
   const [moving, setMoving] = useState(false)
@@ -504,22 +505,28 @@ export default function ExpressOnboarding() {
   } else if (step === 6) {
     // Способ съемки (01.12, контент-план v2; designer-psycont, copywriter-psycont): один тап сразу ведет дальше
     const vybrat = (v: Semka) => {
-      if (moving) return
+      // двойной тап за 250 мс не уводит два раза (дизайнер 01.12)
+      if (moving || semkaIdet.current) return
+      semkaIdet.current = true
       setA({ ...a, semka: v })
-      setTimeout(() => { done(6); go(7) }, reduce ? 0 : 250)
+      setTimeout(() => { semkaIdet.current = false; done(6); go(7) }, reduce ? 0 : 250)
     }
     body = (
       <div>
-        {title(SEMKA_T.vopros)}
-        <p id="onb-semka-hint" className="mt-1.5 text-[14px] leading-5 text-brand-muted">{SEMKA_T.podskazka}</p>
-        <div role="radiogroup" aria-label={SEMKA_T.vopros} aria-describedby="onb-semka-hint" className="mt-3 flex flex-col gap-1.5">
+        {title(SEMKA_T.vopros, SEMKA_T.podskazka)}
+        <div role="radiogroup" aria-label={SEMKA_T.vopros} className="mt-3 flex flex-col gap-1.5">
           {SEMKA_T.varianty.map(v => {
             const on = a.semka === v.v
             return (
               <button key={v.v} type="button" role="radio" aria-checked={on} onClick={() => vybrat(v.v)}
-                className={`w-full min-h-[56px] rounded-2xl border-[1.5px] px-3 py-2 text-left cursor-pointer transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand-bg ${on ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border hover:border-brand-accent/40'}`}>
-                <span className="block text-[16px] leading-5 font-semibold text-brand-text">{v.imya}</span>
-                <span className={`mt-0.5 block text-[14px] leading-[19px] ${on ? 'text-brand-text' : 'text-brand-muted'}`}>{v.pod}</span>
+                className={`w-full min-h-[56px] rounded-2xl border-[1.5px] px-3 py-2 flex items-start gap-2.5 text-left cursor-pointer transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand-bg ${on ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border hover:border-brand-accent/40'}`}>
+                <span aria-hidden="true" className={`mt-px w-5 h-5 shrink-0 rounded-full flex items-center justify-center ${on ? 'bg-brand-accent' : 'border-[1.5px] border-brand-border bg-brand-card'}`}>
+                  {on && <Check className="w-3.5 h-3.5 text-white" />}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[16px] leading-5 font-semibold text-brand-text">{v.imya}</span>
+                  <span className={`mt-0.5 block text-[14px] leading-[19px] ${on ? 'text-brand-text' : 'text-brand-muted'}`}>{v.pod}</span>
+                </span>
               </button>
             )
           })}

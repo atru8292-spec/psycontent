@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import Squiggle from '@/components/Squiggle'
 import PlanVse from '@/components/make/zh13/PlanVse'
+import { PLAN_T } from '@/lib/kontent-plan/teksty'
 import type { PlanDannye } from '@/components/make/zh13/PlanSegodnya'
 import { QUIET_BTN } from '@/lib/ui-classes'
 import { NOT_MATERIAL_FORMAT } from '@/components/make/formats'
@@ -395,8 +396,18 @@ const TOTAL_BATCHES = Math.ceil(TOTAL_DAYS / BATCH_SIZE)
 // контент-план v2 (01.12, решение Арины «заменить очередью»): при KONTENT_PLAN=v2 вместо плана на 30 дней очередь тем
 export default function ContentPlanPage() {
   const [plan, setPlan] = useState<PlanDannye | null | undefined>(undefined)
-  const zagruzit = () => { fetch('/api/plan').then(r => (r.ok ? r.json() : null)).then(d => setPlan(d?.v2 ? d : null)).catch(() => setPlan(null)) }
+  const [osh, setOsh] = useState(false)
+  // сбой /api/plan не открывает старый план на 30 дней (дизайнер 01.12): только «выключено» (v2: false) ведет туда
+  const zagruzit = () => {
+    setOsh(false)
+    fetch('/api/plan').then(r => (r.ok ? r.json() : Promise.reject(r.status))).then(d => setPlan(d?.v2 ? d : null)).catch(() => { setOsh(true); setPlan(undefined) })
+  }
   useEffect(() => { zagruzit() }, [])
+  if (osh) return (
+    <div className="px-4 pt-6 lg:px-12 lg:pt-11 text-[15px] text-brand-text">
+      {PLAN_T.oshibka}{' '}<button type="button" onClick={zagruzit} className="min-h-11 font-semibold text-brand-accent cursor-pointer">{PLAN_T.eshche}</button>
+    </div>
+  )
   if (plan === undefined) return <div className="px-4 pt-6 lg:px-12 lg:pt-11"><Loader2 className="w-5 h-5 animate-spin text-brand-muted" /></div>
   if (plan) return <PlanVse plan={plan} onReload={zagruzit} />
   return <ContentPlan />

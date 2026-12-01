@@ -17,15 +17,16 @@ export default function PlanVse({ plan, onReload }: { plan: PlanDannye; onReload
   const router = useRouter()
   const [ritm, setRitm] = useState(plan.ritm)
   const [busy, setBusy] = useState(false)
+  const [osh, setOsh] = useState(false)
   useEffect(() => setRitm(plan.ritm), [plan.ritm])
 
   const vybratRitm = async (v: 1 | 2 | 4) => {
     if (busy || v === ritm) return
-    setBusy(true); setRitm(v)
+    setBusy(true); setRitm(v); setOsh(false)
     track('plan_ritm', { v })
     const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ritm', v }) }).catch(() => null)
     setBusy(false)
-    if (!r || !r.ok) setRitm(plan.ritm); else onReload()
+    if (!r || !r.ok) { setRitm(plan.ritm); setOsh(true) } else onReload()
   }
   const napisat = (s: PlanSlot) => {
     try { sessionStorage.setItem(PLAN_SLOT_KEY, s.id) } catch {}
@@ -39,16 +40,18 @@ export default function PlanVse({ plan, onReload }: { plan: PlanDannye; onReload
 
       <section className="mt-5" aria-labelledby="plan-ritm">
         <h2 id="plan-ritm" className="text-[17px] font-semibold text-brand-text">{PLAN_T.ritmZag}</h2>
-        <div role="radiogroup" aria-labelledby="plan-ritm" className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {/* три в ряд на телефоне, пояснение только у выбранного (дизайнер 01.12: иначе ритм занимал 190 px над списком) */}
+        <div role="radiogroup" aria-labelledby="plan-ritm" className="mt-2 grid grid-cols-3 gap-2">
           {PLAN_T.ritm.map(r => (
             <button key={r.v} type="button" role="radio" aria-checked={ritm === r.v} onClick={() => vybratRitm(r.v)} disabled={busy}
-              className={`min-h-[56px] rounded-2xl border-[1.5px] px-3 py-2 text-left cursor-pointer transition ${ritm === r.v ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border hover:border-brand-accent/40'}`}>
-              <span className="block text-[16px] leading-5 font-semibold text-brand-text">{r.imya}</span>
-              <span className="mt-0.5 block text-[14px] leading-[19px] text-brand-muted">{r.pod}</span>
+              className={`min-h-[48px] rounded-2xl border-[1.5px] px-2 py-2 text-center text-[15px] leading-5 font-semibold text-brand-text cursor-pointer transition ${ritm === r.v ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border hover:border-brand-accent/40'}`}>
+              {r.v === 4 ? '3 или 4' : r.v}
             </button>
           ))}
         </div>
-        <p className="mt-1.5 text-[13px] text-brand-muted">{busy ? <Loader2 className="inline w-3.5 h-3.5 animate-spin" /> : PLAN_T.ritmPod}</p>
+        <p className="mt-1.5 text-[13px] text-brand-muted" role="status">
+          {busy ? <Loader2 className="inline w-3.5 h-3.5 animate-spin" /> : osh ? PLAN_T.neVyshlo : `${PLAN_T.ritm.find(r => r.v === ritm)?.imya}. ${PLAN_T.ritm.find(r => r.v === ritm)?.pod}. ${PLAN_T.ritmPod}`}
+        </p>
       </section>
 
       {plan.nezabran && (
@@ -59,6 +62,7 @@ export default function PlanVse({ plan, onReload }: { plan: PlanDannye; onReload
         </div>
       )}
 
+      {!plan.vse.length && <p className="mt-6 text-[15px] text-brand-text">{PLAN_T.pusto}</p>}
       <ol className="mt-6 divide-y divide-brand-border">
         {plan.vse.map((s, i) => (
           <li key={s.id} className="py-3 flex items-start gap-3 min-w-0">
@@ -67,7 +71,7 @@ export default function PlanVse({ plan, onReload }: { plan: PlanDannye; onReload
               <p className="text-[16px] leading-[22px] text-brand-text break-words">{sZaglavnoy(s.stroka)}</p>
               <p className="mt-0.5 text-[13px] text-brand-muted">{imyaNaEkrane(s.kod)}{s.metka ? ` · ${PLAN_T.metki[s.metka]}` : ''}</p>
             </div>
-            <button type="button" onClick={() => napisat(s)} className="shrink-0 h-11 px-3 font-semibold text-brand-accent cursor-pointer">Написать</button>
+            <button type="button" onClick={() => napisat(s)} aria-label={`${PLAN_T.vybrat}: ${s.stroka}`} className="shrink-0 h-11 px-3 font-semibold text-brand-accent cursor-pointer">{PLAN_T.vybrat}</button>
           </li>
         ))}
       </ol>
