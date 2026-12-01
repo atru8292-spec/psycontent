@@ -15,7 +15,9 @@ import { errTag } from '@/lib/safe-error'
 import { zh13Dlya } from '@/lib/generation/zh13/flag'
 import { napisat, VERSIYA, KodOshibki, sleduyushchayaTema } from '@/lib/generation/zh13/pishi'
 import { formatPo } from '@/lib/generation/zh13/formaty'
-import { planV2, proveritSlot } from '@/lib/kontent-plan/db'
+import { dannyePlana, planV2, proveritSlot } from '@/lib/kontent-plan/db'
+import { sobrat } from '@/lib/kontent-plan/plan'
+import { strokaPriglasheniya, vstavitPriglashenie } from '@/lib/kontent-plan/osnova'
 import { vstavitKachestvo, doschitatKachestvo, zapisatDeystvie } from '@/lib/generation/zh13/kachestvo-db'
 import { savePost } from '../new-pipeline'
 
@@ -64,6 +66,25 @@ export async function POST(req: NextRequest) {
   }
   const profile = prof.data
 
+  // v3: выпуск рубрики и приглашение берем из плана на сервере, экрану не верим (iz: слот очереди до «Другой темы»)
+  let rubrika: string | null = null, prigl: string | null = null
+  if (slot) {
+    try {
+      const d = await dannyePlana(db, userId, profile)
+      const o = sobrat(d.vhod)
+      const iz = typeof body?.slot?.iz === 'string' && /^s[a-z0-9]{1,14}$/.test(body.slot.iz) ? body.slot.iz : slot.id
+      const orig = o.vse.find(s => s.id === iz) || o.vse.find(s => s.id === slot.id)
+      if (orig?.rubrika && orig.kod === slot.kod) rubrika = orig.rubrika
+      if (orig?.prigl) {
+        if (body?.bezPrigl === true) serverTrack(userId, 'invite_removed', {})
+        else prigl = strokaPriglasheniya(d.hran.osnova || {}, d.vhod.napisany.filter(x => x.prigl).length)
+      }
+    } catch (e) {
+      // план не прочитался: пишем текст без рубрики и приглашения, а не падаем
+      console.error('zh13 plan v3:', errTag(e))
+    }
+  }
+
   const decision = await canConsume(userId, OP, 1)
   if (!decision.ok) {
     await recordRefusal(userId, OP)
@@ -81,9 +102,15 @@ export async function POST(req: NextRequest) {
   // бронь материала (canConsume) отпускается в finally на любом исходе; после списания ее уже нет
   try {
     const knownNames = profile.full_name ? [String(profile.full_name)] : []
-    const it = await napisat(db, userId, profile, { formatKod: kod, mysl: slot ? null : mysl, tema: topic, fromPostId: slot ? null : fromPostId, slot: slot?.id || null, stroka: slot?.stroka || null }, knownNames, { t0 })
+    const it = await napisat(db, userId, profile, { formatKod: kod, mysl: slot ? null : mysl, tema: topic, fromPostId: slot ? null : fromPostId, slot: slot?.id || null, stroka: slot?.stroka || null, rubrika }, knownNames, { t0 })
     // пустой текст (модель прислала только «Как снять» или «Речь: нет»): не сохраняем и не списываем
     if (!it.rez.glavnoe.trim()) throw new Error('zh13_empty')
+    // строка приглашения кодом в конец подписи (у поста абзацем), после всех проверок: ее не переписывают и не режут
+    if (prigl) {
+      Object.assign(it.rez, vstavitPriglashenie(it.rez, it.f.vid, prigl))
+      it.meta.priglashenie = prigl
+      it.meta.podpis = it.rez.podpis; it.meta.glavnoe = it.rez.glavnoe
+    }
     const groupId = it.groupId || randomUUID()
     const postId = await savePost(db, {
       user_id: userId, topic: (it.meta.tema || it.meta.mysl || '').slice(0, 300), format: it.f.bazaFormat, category: 'Своя тема',
@@ -103,6 +130,7 @@ export async function POST(req: NextRequest) {
     if (vstavleno) after(() => doschitatKachestvo(db, q))
     serverTrack(userId, 'make_done', { formats: it.f.vid, ms: Date.now() - t0, n_ok: 1 })
     if (slot) serverTrack(userId, 'plan_slot_write', { kod: it.f.kod })
+    if (prigl) serverTrack(userId, 'invite_inserted', { kod: it.f.kod })
     return NextResponse.json({
       postId, groupId, kod: it.f.kod, vid: it.f.vid, imya: it.f.imya,
       glavnoe: it.rez.glavnoe, podpis: it.rez.podpis, nadpis: it.rez.nadpis, kakSnyat: it.rez.kakSnyat,

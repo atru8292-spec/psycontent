@@ -36,6 +36,7 @@ import { dateRu } from '@/lib/billing/pay-texts'
 import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { readMakeParam, takeMakeOnce } from '@/lib/make-handoff'
 import PlanSegodnya, { type PlanDannye, type PlanSlot } from './PlanSegodnya'
+import { BolKartochka, RubrikaPredlozhenie } from './PlanOsnova'
 import { PLAN_SLOT_KEY } from './PlanVse'
 import { BEZ_LICA_PLAN } from '@/lib/kontent-plan/semka'
 import { PLAN_T } from '@/lib/kontent-plan/teksty'
@@ -267,6 +268,8 @@ export default function Zh13Flow() {
   const [planOsh, setPlanOsh] = useState(false)
   const [planNetTem, setPlanNetTem] = useState(false)
   const myslPlanDraft = useRef('') // мысль, набранная до «Вернуться» к плану
+  const [bolSkryt, setBolSkryt] = useState(false) // «Позже» на карточке «Для кого твой блог?» (до перезагрузки плана)
+  const [rubSkryt, setRubSkryt] = useState(false)
   const goRef = useRef<string | null>(null)
   const zagruzitPlan = useCallback(() => {
     fetch('/api/plan').then(r => (r.ok ? r.json() : Promise.reject(r.status))).then((d: PlanDannye) => {
@@ -361,7 +364,7 @@ export default function Zh13Flow() {
   const patchPost = (postId: string, patch: Partial<Ready>) =>
     setVarianty(prev => prev.map(v => (v.status === 'ready' && v.postId === postId ? { ...v, ...patch } : v)))
 
-  const napisat = async (opts: { kod: string | null; fromPostId?: string; zanovo?: boolean; first?: boolean; topic?: string; slot?: PlanSlot }) => {
+  const napisat = async (opts: { kod: string | null; fromPostId?: string; zanovo?: boolean; first?: boolean; topic?: string; slot?: PlanSlot; bezPrigl?: boolean }) => {
     if (busy) return
     setComposeError(null)
     const pos = opts.first ? 0 : varianty.length
@@ -394,7 +397,8 @@ export default function Zh13Flow() {
         body: JSON.stringify({
           runId: run.id,
           format: opts.kod || 'auto', ...(opts.fromPostId ? { fromPostId: opts.fromPostId, zanovo: !!opts.zanovo } : {}),
-          ...(opts.slot ? { slot: opts.slot } : {}),
+          // iz: слот очереди до «Другой темы» (по нему сервер берет рубрику и приглашение), bezPrigl: «Убрать в этот раз»
+          ...(opts.slot ? { slot: { ...opts.slot, iz: slotOrig || opts.slot.id }, ...(opts.bezPrigl ? { bezPrigl: true } : {}) } : {}),
           ...(!opts.slot && opts.first && mysl.trim() ? { mysl: mysl.trim() } : {}), ...(!opts.slot && opts.first && tema && !mysl.trim() ? { topic: tema } : {}),
           voice: rec.state !== 'idle',
         }),
@@ -580,10 +584,11 @@ export default function Zh13Flow() {
               </button>
             )}
           </div>
-          <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} netTem={planNetTem} spend={spend}
-            onWrite={sl => napisat({ kod: sl.kod, first: true, slot: sl })}
+          {plan.bolKartochka && !plan.nezabran && !bolSkryt ? <BolKartochka onPozzhe={() => setBolSkryt(true)} /> : <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} netTem={planNetTem} spend={spend}
+            onWrite={(sl, bezPrigl) => napisat({ kod: sl.kod, first: true, slot: sl, bezPrigl })}
             onOpen={id => { window.location.href = `/dashboard/make?post=${encodeURIComponent(id)}` }}
-            onNext={() => setNezSkryt(true)} onTema={planTema} onFormat={planFormat} onSkip={planSkip} />
+            onNext={() => setNezSkryt(true)} onTema={planTema} onFormat={planFormat} onSkip={planSkip} />}
+          {plan.rubrikaPredlozhenie && !rubSkryt && !noMaterials && <RubrikaPredlozhenie rubrika={plan.rubrikaPredlozhenie} onGotovo={() => { setRubSkryt(true); zagruzitPlan() }} />}
           {/* тост над нижним меню (дизайнер 01.12: в потоке на 375 он уходил ниже первого экрана) */}
           {tost && (
             <div role="status" className="fixed z-40 inset-x-4 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-8 lg:bottom-8 lg:w-[380px] flex items-center justify-between gap-3 rounded-xl border border-brand-border bg-brand-card px-4 py-1 text-[14px] text-brand-text shadow-[0_4px_16px_rgba(59,42,34,.12)]">

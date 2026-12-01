@@ -47,7 +47,8 @@ const D = dannye as unknown as {
 }
 
 // slot и stroka: текст по дню контент-плана v2 (lib/kontent-plan): живая строка темы идет примером жизни, id слота в meta
-export type Zapros13 = { formatKod: string | null; mysl: string | null; tema: string | null; fromPostId: string | null; slot?: string | null; stroka?: string | null }
+// rubrika: выпуск рубрики (контент-план v3), название в начале надписи; только для формата рубрики
+export type Zapros13 = { formatKod: string | null; mysl: string | null; tema: string | null; fromPostId: string | null; slot?: string | null; stroka?: string | null; rubrika?: string | null }
 export type Meta13 = {
   kod: string; vid: string; rezhim: 'tema' | 'mysl'; tema: string | null; mysl: string | null
   // situaciya: одна готовая ситуация (до 27.11, старые записи); primery: живые строки темы образцом уровня
@@ -66,6 +67,7 @@ export type Meta13 = {
   // мысли о смерти (28.11): писателю дано правило безопасности; фразы со способом, вырезанные кодом после переписи
   smert?: boolean; sposobVyrezano?: string[]
   slot?: string; slotStroka?: string | null // текст по дню контент-плана v2
+  rubrika?: string; priglashenie?: string // v3: выпуск рубрики, строка приглашения в подписи (ставит роут)
   // выбранный психологом формат, замененный «Мыслью в камеру» из-за мыслей о смерти (экран объясняет замену, 01.12)
   zamenaS?: string
 }
@@ -472,7 +474,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     return { f, rez, meta, proverka, syroe, groupId: origin?.group_id || null, avtor }
   }
 
-  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka })
+  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka, rubrika: z.rubrika && z.formatKod === f.kod ? z.rubrika : null })
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
       const ms = Math.min(max, deadline - Date.now())
@@ -566,7 +568,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   if (perepisCelikom) proverka.detali.perepisCelikom = perepisCelikom
   for (const x of [...pometit(rez.glavnoe, f.kod, rez.nadpis), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy), ...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`)]) if (!proverka.problemy.includes(`pometka_${x.kod}`)) proverka.problemy.push(`pometka_${x.kod}`)
   const meta: Meta13 = {
-    ...(z.slot ? { slot: z.slot, slotStroka: z.stroka || null } : {}), kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery, opora, huk: huk || null, predstavlenie: pred, podpisVariant: podpisZ.variant, podpisTip: podpisZ.tip, obrazcy: obrazcy.map(x => x.id), kusok: kusok.id,
+    ...(z.slot ? { slot: z.slot, slotStroka: z.stroka || null } : {}), ...(z.rubrika && z.formatKod === f.kod ? { rubrika: z.rubrika } : {}), kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery, opora, huk: huk || null, predstavlenie: pred, podpisVariant: podpisZ.variant, podpisTip: podpisZ.tip, obrazcy: obrazcy.map(x => x.id), kusok: kusok.id,
     kakSnyat: rez.kakSnyat, podoydet: rez.podoydet, nadpis: rez.nadpis, podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki,
     pometki, perepis: pr.perepis, ...(perepisCelikom ? { perepisCelikom } : {}), pary: p.pary, hod: hod?.kod || null, ramka,
     ...(ozv ? { ozvuchka: { vzyato: ozv.vzyato, ...(ozv.pochemu ? { pochemu: ozv.pochemu } : {}) } } : {}),

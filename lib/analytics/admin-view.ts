@@ -137,6 +137,15 @@ export function timelineLine(t: TimelineItem): { text: string; kind: TimelineKin
     case 'plan_kak_snyat': return { text: 'открыла «Как снять» в плане', kind: 'other' }
     case 'plan_full_open': return { text: 'открыла весь план', kind: 'other' }
     case 'plan_ritm': return { text: `выбрала ритм ${p.v === 4 ? '3 или 4' : p.v} в неделю`, kind: 'other' }
+    case 'bol_card_shown': return { text: 'увидела карточку «Для кого твой блог»', kind: 'other' }
+    case 'bol_pick': return { text: p.svoya ? 'написала своими словами, для кого блог' : 'выбрала, для кого блог', kind: 'other' }
+    case 'bol_edit': return { text: 'поправила фразу «для кого»', kind: 'other' }
+    case 'bol_later': return { text: 'отложила «Для кого твой блог»', kind: 'other' }
+    case 'invite_inserted': return { text: 'в текст встало приглашение', kind: 'other' }
+    case 'invite_removed': return { text: 'убрала приглашение из текста', kind: 'other' }
+    case 'invite_toggle': return { text: p.on ? 'включила приглашения' : 'выключила приглашения', kind: 'other' }
+    case 'rubrika_offer': return { text: 'увидела предложение рубрики', kind: 'other' }
+    case 'rubrika_pick': return { text: p.kod === 'net' ? 'отказалась от рубрики' : 'взяла рубрику', kind: 'other' }
     case 'auth_link_ok': return { text: `сработала ссылка из письма: ${AUTH_LINK_RU[String(p.kind)] || p.kind}`, kind: 'other' }
     case 'auth_reset_done': return { text: 'сменила пароль по ссылке из письма', kind: 'other' }
     case 'error_shown': return { text: `показали ошибку${p.screen ? ` на экране «${SCREEN_RU[String(p.screen)] || p.screen}»` : ''}`, kind: 'trouble' }

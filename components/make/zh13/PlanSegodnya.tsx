@@ -2,21 +2,25 @@
 // Карточка «Сегодня» на «Написать» (контент-план v2, 01.12; спецификация designer-psycont, тексты copywriter-psycont).
 // Одна зеленая кнопка: «Написать» по слоту (или «Открыть текст», если текст по плану готов и еще не взят).
 // «Другая тема», «Другой формат», «Пропустить» ничего не тратят. Счетчик недели только после первого взятого текста.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import BottomSheet from '../BottomSheet'
 import { BTN_P } from './knopki'
 import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { dozvoleny, type Semka } from '@/lib/kontent-plan/semka'
-import { PLAN_T } from '@/lib/kontent-plan/teksty'
+import { OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 import { track } from '@/lib/track'
 
-export type PlanSlot = { id: string; tema: string; stroka: string; kod: string; metka: string | null; zapret?: string[] }
+export type PlanSlot = { id: string; tema: string; stroka: string; kod: string; metka: string | null; zapret?: string[]; vid?: string; rubrika?: string; prigl?: boolean }
 export type PlanNezabran = { slot: string; tema: string; stroka: string; kod: string; postId: string; metka: string | null }
 export type PlanDannye = {
   v2: boolean; segodnya: PlanSlot | null; nezabran: PlanNezabran | null; dalshe: PlanSlot[]; vse: PlanSlot[]
   nedelya: number; ritm: 1 | 2 | 4; semka: Semka
+  // v3 «Основа блога» (01.12)
+  osnova?: { bol: string | null; zapis: { kak: string; adres?: string } | null; priglashat: boolean; rubrika: { imya: string; kak: string; kod: string } | null; priglasheniya: string[] }
+  bolKartochka?: boolean
+  rubrikaPredlozhenie?: { imya: string; kak: string; kod: string } | null
 }
 
 const SHADOW = 'shadow-[0_1px_2px_rgba(59,42,34,.05)]'
@@ -34,7 +38,7 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
   oshibka: boolean                    // запрос карточки не прошел
   netTem?: boolean                    // «Другая тема»: строки кончились
   spend: string
-  onWrite: (s: PlanSlot) => void
+  onWrite: (s: PlanSlot, bezPrigl: boolean) => void
   onOpen: (postId: string) => void
   onNext: () => void
   onTema: () => void
@@ -43,13 +47,19 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
 }) {
   const [kakOpen, setKakOpen] = useState(false)
   const [formatOpen, setFormatOpen] = useState(false)
+  // «Убрать в этот раз»: приглашение не встанет в этот текст (сервер проверит, что оно там вообще было)
+  const [bezPrigl, setBezPrigl] = useState(false)
   const nez = !nezabranSkryt ? plan.nezabran : null
   const s = nez ? { id: nez.slot, tema: nez.tema, stroka: nez.stroka, kod: nez.kod, metka: nez.metka } : slot
+  // новый слот: приглашение снова на месте
+  useEffect(() => { setBezPrigl(false) }, [s?.id])
   if (!s) return null
   // «3 или 4» набрана с трех (дизайнер 01.12: «3 из 4» давит)
   const iz = plan.ritm === 4 ? 3 : plan.ritm
   const nabrana = plan.nedelya >= iz
-  const verh = nez ? PLAN_T.nezabranMetka : nabrana ? PLAN_T.nedelyaNabrana : PLAN_T.metka
+  const rubrika = !nez && slot?.rubrika && slot.kod === s.kod ? slot.rubrika : ''
+  const prigl = !nez && !!slot?.prigl
+  const verh = nez ? PLAN_T.nezabranMetka : rubrika ? OSNOVA_T.metkaRubrika(rubrika) : nabrana ? PLAN_T.nedelyaNabrana : PLAN_T.metka
   const schet = !nez && !nabrana && plan.nedelya > 0 ? PLAN_T.nedelya(plan.nedelya, iz) : ''
   const f = FORMATY.find(x => x.kod === s.kod)
   const sut = f?.vid === 'reels' ? SUT[s.kod] : ''
@@ -91,12 +101,20 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
         </p>
         {s.metka === 'legkiy' && <p className="mt-1 text-[14px] leading-5 text-brand-muted">{PLAN_T.legkiyPodskazka}</p>}
         {kakOpen && sut && <p className="mt-2 text-[15px] leading-[22px] text-brand-text-secondary">{sut}</p>}
+        {prigl && (
+          <p className="mt-1 text-[14px] leading-5 text-brand-muted" aria-live="polite">
+            {bezPrigl ? OSNOVA_T.priglUbrano : OSNOVA_T.prigl}{' · '}
+            <button type="button" onClick={() => setBezPrigl(v => !v)} className="relative font-semibold text-brand-text-secondary cursor-pointer hover:underline underline-offset-2 before:absolute before:-inset-y-3 before:-inset-x-1 before:content-['']">
+              {bezPrigl ? OSNOVA_T.priglVernut : OSNOVA_T.priglUbrat}
+            </button>
+          </p>
+        )}
 
         <div className="mt-4 lg:flex lg:items-center lg:gap-4">
           {nez ? (
             <button type="button" onClick={() => onOpen(nez.postId)} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{PLAN_T.otkryt}</button>
           ) : (
-            <button type="button" onClick={() => onWrite(s)} disabled={busy} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{PLAN_T.napisat}</button>
+            <button type="button" onClick={() => onWrite(s, bezPrigl)} disabled={busy} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{PLAN_T.napisat}</button>
           )}
           {!nez && <p className="max-lg:mt-1.5 empty:hidden max-lg:text-center text-[14px] leading-5 text-brand-muted" aria-live="polite">{spend}</p>}
         </div>

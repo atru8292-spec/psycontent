@@ -1,4 +1,6 @@
 // Контент-план v2 (01.12, решения Арины; документ _знания/zadaniya/KONTENT-PLAN-V2-PLAN.md, раздел 3а главнее).
+// v3 (01.12, ленты 14 психологов за 8 недель и критик): у каждого слота задача (смесь PRAVILA.vidy), темы по кругу граней
+// одной боли (osnova.ts, 8 из 10), приглашение строкой в подписи по правилу (PRAVILA.prigl), выпуск рубрики.
 // План собирает код, без модели: очередь слотов без дат. Слот это живая строка темы из знакомства (банк lib/anketa)
 // и формат zh13. Очередь не хранится: каждый раз собирается заново из анкеты, написанных по плану текстов (их
 // meta.slot) и пропусков; хранятся только пропуски и ритм (content_plans.plan = {versiya: 'v2', propuski, ritm}).
@@ -11,21 +13,27 @@ import { situaciiTemy, gruppaTemy } from '../anketa'
 import { seedIz, peremeshat } from '../seed'
 
 export type Metka = 'bez_lica' | 'golos' | 'v_kadre' | 'legkiy'
+// задача слота: узнать себя, польза, спор (жесткий тезис), как это бывает в терапии, выпуск рубрики
+export type Vid = 'uznat' | 'polza' | 'spor' | 'terapiya' | 'rubrika'
 // zapret: форматы, которые к этой строке нельзя (мысли о смерти: юмор и спор), экран прячет их в «Другой формат»
-export type Slot = { id: string; tema: string; stroka: string; kod: string; metka: Metka | null; zapret?: string[] }
+// prigl: в подписи этого текста будет строка приглашения; rubrika: название рубрики (выпуск)
+export type Slot = { id: string; tema: string; stroka: string; kod: string; metka: Metka | null; zapret?: string[]; vid?: Vid; rubrika?: string; prigl?: boolean }
 const ZAPRET_SMERT = () => FORMATY.filter(f => NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor').map(f => f.kod)
 const zapretDlya = (tema: string, stroka: string) => (estSmertVhod(stroka, tema) ? { zapret: ZAPRET_SMERT() } : {})
 // написанный по плану текст (из generated_posts: check_result.zh13.slot, published_at, действия «скопировал»)
-export type Napisan = { slot: string; tema: string; stroka: string; kod: string; postId: string; created: string; vzyat: boolean }
+export type Napisan = { slot: string; tema: string; stroka: string; kod: string; postId: string; created: string; vzyat: boolean; prigl?: boolean; rubrika?: boolean }
 export type Ochered = { segodnya: Slot | null; nezabran: (Napisan & { metka: Metka | null }) | null; dalshe: Slot[]; vse: Slot[] }
 
-// цифры плана в одном месте (раздел А документа)
+// цифры плана в одном месте (раздел А документа; v3 по лентам 01.12)
 export const PRAVILA = {
-  // главная тема 6 из 10, соседние 3, вне группы 1 (G, S, O по позиции слота)
-  uzor: ['G', 'G', 'S', 'G', 'O', 'G', 'S', 'G', 'G', 'S'] as const,
+  // задачи на 10 слотов (критик 01.12 по лентам: у залетевших 61% узнать себя, 26% польза): узнать 5 (одна из них
+  // рубрика), польза 3, спор 1, как в терапии 1. Без выбранной рубрики ее слот обычное «узнать себя»
+  vidy: ['uznat', 'polza', 'uznat', 'rubrika', 'polza', 'uznat', 'spor', 'uznat', 'terapiya', 'polza'] as Vid[],
+  // темы: грани одной боли 8 из 10 (G), другие темы психолога 2 (O)
+  temy: ['G', 'G', 'G', 'G', 'O', 'G', 'G', 'G', 'O', 'G'] as const,
   // строка темы не повторяется 8 недель
   stroka_nedel: 8,
-  // новичку 3-4 формата по кругу, пока не написано столько текстов
+  // новичку 3-4 формата по кругу, пока не написано столько текстов; спора у новичка нет
   novichok_do: 6,
   // легкий день без лица у тех, кто снимает в кадре: каждый четвертый слот
   legkiy_kazhdyy: 4,
@@ -34,10 +42,19 @@ export const PRAVILA = {
   // слотов вперед
   vpered: 10,
   ritm_po_umolchaniyu: 2 as 1 | 2 | 4,
+  // приглашение (критик 01.12): не раньше 6-го текста, 7+ дней с прошлого, с тех пор 2+ текста на боль, не больше
+  // 3 в календарный месяц (лендинг обещает «до трех»), только на «узнать себя», не на тяжелой теме и не о смерти
+  prigl: { sTeksta: 6, dneyMezhdu: 7, tekstovNaBol: 2, vMesyac: 3 },
+  // рубрику предлагаем после стольких текстов на боль
+  rubrika_posle: 3,
 }
+// «как это бывает в терапии»: форматы без личных фактов о психологе
+export const TERAPIYA = ['sessiya', 'kabinet', 'do_posle', 'slyshit', 'p_otvet']
+const CEL: Record<Vid, string> = { uznat: 'uznavanie', polza: 'polza', spor: 'spor', terapiya: '', rubrika: 'uznavanie' }
 
 export { semkaIz, SEMKA_STROKI, BEZ_LICA_PLAN, dozvoleny, type Semka } from './semka'
 import { BEZ_LICA_PLAN, POSTY, dozvoleny, type Semka } from './semka'
+import { osnovaIz, type Osnova, type Rubrika } from './osnova'
 
 // id слота: короткий код темы и строки (в события и в meta.slot; только [a-z0-9])
 export function slotId(tema: string, stroka: string): string {
@@ -56,6 +73,15 @@ export function temyPlana(niches: string[]): { glavnaya: string | null; sosedi: 
   const sosedi = temy.slice(1).filter(t => g && gruppaTemy(t) === g)
   const drugie = temy.slice(1).filter(t => !sosedi.includes(t))
   return { glavnaya, sosedi, drugie }
+}
+
+// грани одной боли и остальные темы: из «Основы блога», если выбрана, иначе главная тема и ее группа (как v2)
+export function graniPlana(niches: string[], grani?: string[]): { grani: string[]; drugie: string[] } {
+  const temy = [...new Set(niches.map(String).filter(t => strokiTemy(t).length))]
+  const g = (grani || []).filter(t => strokiTemy(t).length)
+  if (g.length) return { grani: [...new Set(g)], drugie: temy.filter(t => !g.includes(t)) }
+  const { glavnaya, sosedi, drugie } = temyPlana(niches)
+  return { grani: glavnaya ? [glavnaya, ...sosedi] : [], drugie }
 }
 
 // круг форматов: новичку 4 формата по кругу (сначала то, что заходит), потом «часто» с «иногда» через два на третий
@@ -83,23 +109,32 @@ export function krugFormatov(semka: Semka, lichno: Record<string, number>, nTeks
   return out
 }
 
-function podobratKod(krug: string[], k: number, tema: string, stroka: string, prev: string | null, legkiy: boolean, pervyy: boolean): string {
-  const smert = estSmertVhod(stroka, tema)
+// формат под задачу слота: из круга (там вкус психолога и новичок), по задаче; нет такого в круге: из разрешенных
+// по съемке; нет и там: любой из круга. Не подряд, мысли о смерти без юмора и спора, спор не на тяжелой теме
+function podobratKod(o: { krug: string[]; mozhno: string[]; vid: Vid; k: number; tema: string; stroka: string; prev: string | null; legkiy: boolean; pervyy: boolean; rubrika?: Rubrika | null }): { kod: string; vid: Vid } {
+  const smert = estSmertVhod(o.stroka, o.tema)
   const ok = (kod: string) => {
     const f = formatPo(kod)
-    if (!f || kod === prev) return false
+    if (!f || kod === o.prev) return false
     if (smert && (NE_DLYA_SMERTI.has(kod) || f.cel === 'spor')) return false
-    if (f.cel === 'spor' && tyazhelayaTema(`${tema} ${stroka}`)) return false
+    if (f.cel === 'spor' && tyazhelayaTema(`${o.tema} ${o.stroka}`)) return false
     return true
   }
   // самый первый текст человека постом (как в zh13: сценарий рилса надо снимать, пост можно взять сразу)
-  if (pervyy) return POSTY.find(ok) || 'p_portret'
-  if (legkiy) {
+  if (o.pervyy) return { kod: POSTY.find(ok) || 'p_portret', vid: 'uznat' }
+  if (o.vid === 'rubrika' && o.rubrika && o.mozhno.includes(o.rubrika.kod) && ok(o.rubrika.kod)) return { kod: o.rubrika.kod, vid: 'rubrika' }
+  const vid: Vid = o.vid === 'rubrika' ? 'uznat' : o.vid
+  if (o.legkiy && vid !== 'terapiya') {
     const l = BEZ_LICA_PLAN.filter(ok)
-    if (l.length) return l[k % l.length]
+    if (l.length) return { kod: l[o.k % l.length], vid }
   }
-  for (let i = 0; i < krug.length; i++) { const kod = krug[(k + i) % krug.length]; if (ok(kod)) return kod }
-  return 'p_portret'
+  const podhodit = (kod: string) => (vid === 'terapiya' ? TERAPIYA.includes(kod) : formatPo(kod)?.cel === CEL[vid])
+  for (const spisok of [o.krug.filter(podhodit), o.mozhno.filter(podhodit)]) {
+    for (let i = 0; i < spisok.length; i++) { const kod = spisok[(o.k + i) % spisok.length]; if (ok(kod)) return { kod, vid } }
+  }
+  // спора не нашлось (тяжелая тема, смерть): слот становится «узнать себя»
+  for (let i = 0; i < o.krug.length; i++) { const kod = o.krug[(o.k + i) % o.krug.length]; if (ok(kod)) return { kod, vid: formatPo(kod)?.cel === 'polza' ? 'polza' : 'uznat' } }
+  return { kod: 'p_portret', vid: 'uznat' }
 }
 
 export type Vhod = {
@@ -112,11 +147,20 @@ export type Vhod = {
   zanyatye: string[]          // строки, которые уже были в текстах за 8 недель (по плану и мимо)
   propuski: string[]          // id пропущенных слотов, в порядке пропуска
   now?: number
+  // v3: «Основа блога» (грани одной боли, рубрика, приглашения), ритм для расчета дат приглашений
+  grani?: string[]
+  rubrika?: Rubrika | null
+  priglashat?: boolean        // включено и есть куда записываться
+  bezPrigl?: string[]         // слоты, где психолог убрала приглашение
+  ritm?: 1 | 2 | 4
+  // приглашения, которые уже стоят в текстах мимо плана нет: учитываются только тексты по плану (napisany.prigl)
 }
+
+const mesyac = (ms: number) => { const d = new Date(ms + 3 * 3600000); return `${d.getUTCFullYear()}-${d.getUTCMonth()}` }
 
 // Очередь: невзятый текст по плану (до 7 дней) первым, дальше ждущие слоты; пропущенные в конце
 export function sobrat(v: Vhod): Ochered {
-  const { glavnaya, sosedi, drugie } = temyPlana(v.niches)
+  const { grani, drugie } = graniPlana(v.niches, v.grani)
   const now = v.now ?? Date.now()
   const metkaDlya = (kod: string, legkiy: boolean): Metka | null => {
     const f = formatPo(kod)
@@ -127,7 +171,7 @@ export function sobrat(v: Vhod): Ochered {
   }
   const svezhiy = v.napisany.find(x => !x.vzyat && now - Date.parse(x.created) < PRAVILA.nezabran_dney * 86400000)
   const nezabran = svezhiy ? { ...svezhiy, metka: metkaDlya(svezhiy.kod, false) } : null
-  if (!glavnaya) return { segodnya: null, nezabran, dalshe: [], vse: [] }
+  if (!grani.length) return { segodnya: null, nezabran, dalshe: [], vse: [] }
 
   const zanyato = new Set([...v.zanyatye, ...v.napisany.map(x => x.stroka)])
   const ochered = (t: string) => peremeshat(strokiTemy(t), seedIz(`${v.userId}|${t}`)).filter(s => !zanyato.has(s))
@@ -136,31 +180,60 @@ export function sobrat(v: Vhod): Ochered {
     if (!ostatok.has(t)) ostatok.set(t, ochered(t))
     return ostatok.get(t)!.shift() || null
   }
-  // кончились строки темы: соседняя тема той же группы, потом остальные, потом главная
-  const zapas = [glavnaya, ...sosedi, ...drugie]
-  const krugS = { i: 0 }, krugO = { i: 0 }
+  // кончились строки грани: следующая грань, потом остальные темы
+  const zapas = [...grani, ...drugie]
+  const krugG = { i: 0 }, krugO = { i: 0 }
   const iz = (spisok: string[], krugX: { i: number }) => (spisok.length ? spisok[krugX.i++ % spisok.length] : null)
+  // грань начинается с той, что дольше не писали (не две подряд одну)
+  krugG.i = v.napisany.length
 
   const krug = krugFormatov(v.semka, v.lichno, v.nTekstov)
+  const mozhno = dozvoleny(v.semka).filter(k => (v.lichno[k] || 0) > -4)
   const baza = v.napisany.length
   const slots: Slot[] = []
   let prev: string | null = v.napisany[0]?.kod || null
+
+  // приглашения: прошлое по плану (дата, сколько текстов на боль после него, сколько в месяце)
+  const naBol = (t: string) => grani.includes(t)
+  const bylPrigl = v.napisany.filter(x => x.prigl)
+  let poslPrigl = bylPrigl.length ? Math.max(...bylPrigl.map(x => Date.parse(x.created))) : -Infinity
+  let posleNaBol = v.napisany.filter(x => Date.parse(x.created) > poslPrigl && naBol(x.tema)).length
+  const vMesyac = new Map<string, number>()
+  for (const x of bylPrigl) vMesyac.set(mesyac(Date.parse(x.created)), (vMesyac.get(mesyac(Date.parse(x.created))) || 0) + 1)
+  const shag = (7 / (v.ritm || PRAVILA.ritm_po_umolchaniyu)) * 86400000
+  const bez = new Set(v.bezPrigl || [])
+
   for (let j = 0; slots.length < PRAVILA.vpered && j < PRAVILA.vpered * 3; j++) {
     const poz = baza + j
-    const u = PRAVILA.uzor[poz % PRAVILA.uzor.length]
-    const nado = u === 'G' ? glavnaya : u === 'S' ? (iz(sosedi, krugS) || glavnaya) : (iz(drugie, krugO) || iz(sosedi, krugS) || glavnaya)
+    const t = PRAVILA.temy[poz % PRAVILA.temy.length]
+    const nado = t === 'G' ? iz(grani, krugG)! : (iz(drugie, krugO) || iz(grani, krugG)!)
     const pervyy = v.nTekstov === 0 && slots.length === 0 && !nezabran
     let tema = nado, stroka = vzyat(nado)
-    for (const t of zapas) { if (stroka) break; tema = t; stroka = vzyat(t) }
+    for (const z of zapas) { if (stroka) break; tema = z; stroka = vzyat(z) }
     // пока у человека нет ни одного текста, строк о мыслях о смерти в плане нет (ревью 01.12: генератор в первом тексте
     // такую строку выкидывает, и на карточке была бы одна ситуация, а текст про другую; любой слот новичка может стать
     // первым через «Пропустить» или «Весь план»). После первого текста они вернутся
     for (let k = 0; v.nTekstov === 0 && stroka && estSmertVhod(stroka, tema) && k < 20; k++) stroka = vzyat(tema)
     if (!stroka) break
-    const legkiy = v.semka === 'v_kadre' && poz % PRAVILA.legkiy_kazhdyy === PRAVILA.legkiy_kazhdyy - 1
-    const kod = podobratKod(krug, poz, tema, stroka, prev, legkiy, pervyy)
-    slots.push({ id: slotId(tema, stroka), tema, stroka, kod, metka: metkaDlya(kod, legkiy), ...zapretDlya(tema, stroka) })
-    prev = kod
+    const nomer = v.nTekstov + slots.length // номер этого текста у человека с нуля
+    let vid = PRAVILA.vidy[poz % PRAVILA.vidy.length]
+    if (vid === 'spor' && nomer < PRAVILA.novichok_do) vid = 'uznat'
+    const legkiy = v.semka === 'v_kadre' && vid !== 'rubrika' && poz % PRAVILA.legkiy_kazhdyy === PRAVILA.legkiy_kazhdyy - 1
+    const pk = podobratKod({ krug, mozhno, vid, k: poz, tema, stroka, prev, legkiy, pervyy, rubrika: v.rubrika })
+    const id = slotId(tema, stroka)
+    // приглашение: дата слота примерно по ритму от сегодня
+    const data = now + slots.length * shag
+    const tyazhelo = tyazhelayaTema(`${tema} ${stroka}`) || estSmertVhod(stroka, tema)
+    const prigl = !!v.priglashat && pk.vid === 'uznat' && !tyazhelo && naBol(tema) && !bez.has(id)
+      && nomer + 1 >= PRAVILA.prigl.sTeksta && data - poslPrigl >= PRAVILA.prigl.dneyMezhdu * 86400000
+      && posleNaBol >= PRAVILA.prigl.tekstovNaBol && (vMesyac.get(mesyac(data)) || 0) < PRAVILA.prigl.vMesyac
+    if (prigl) { poslPrigl = data; posleNaBol = 0; vMesyac.set(mesyac(data), (vMesyac.get(mesyac(data)) || 0) + 1) }
+    else if (naBol(tema)) posleNaBol++
+    slots.push({
+      id, tema, stroka, kod: pk.kod, metka: metkaDlya(pk.kod, legkiy), ...zapretDlya(tema, stroka), vid: pk.vid,
+      ...(pk.vid === 'rubrika' && v.rubrika ? { rubrika: v.rubrika.imya } : {}), ...(prigl ? { prigl: true } : {}),
+    })
+    prev = pk.kod
   }
   const prop = new Set(v.propuski)
   const vse = [...slots.filter(s => !prop.has(s.id)), ...v.propuski.map(id => slots.find(s => s.id === id)).filter((s): s is Slot => !!s)]
@@ -169,14 +242,14 @@ export function sobrat(v: Vhod): Ochered {
 
 // «Другая тема»: следующая строка той же темы, потом соседней (без записи, до генерации)
 export function drugayaStroka(v: Vhod, slot: Slot, uzhePokazany: string[]): Slot | null {
-  const { glavnaya, sosedi, drugie } = temyPlana(v.niches)
+  const { grani, drugie } = graniPlana(v.niches, v.grani)
   const zanyato = new Set([...v.zanyatye, ...v.napisany.map(x => x.stroka), ...uzhePokazany, slot.stroka])
   // строка должна подходить к формату слота: мысли о смерти не в юмор и спор, спор не на тяжелой теме (ревью 01.12)
   const f = formatPo(slot.kod)
   const podhodit = (t: string, x: string) => !(f && estSmertVhod(x, t) && (v.nTekstov === 0 || NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor')) && !(f?.cel === 'spor' && tyazhelayaTema(`${t} ${x}`))
-  for (const t of [slot.tema, ...sosedi, glavnaya, ...drugie].filter((x): x is string => !!x)) {
+  for (const t of [slot.tema, ...grani, ...drugie].filter((x): x is string => !!x)) {
     const s = peremeshat(strokiTemy(t), seedIz(`${v.userId}|${t}`)).find(x => !zanyato.has(x) && podhodit(t, x))
-    if (s) return { id: slotId(t, s), tema: t, stroka: s, kod: slot.kod, metka: slot.metka, ...zapretDlya(t, s) }
+    if (s) return { id: slotId(t, s), tema: t, stroka: s, kod: slot.kod, metka: slot.metka, ...zapretDlya(t, s), ...(slot.vid ? { vid: slot.vid } : {}), ...(slot.rubrika ? { rubrika: slot.rubrika } : {}) }
   }
   return null
 }
@@ -188,14 +261,18 @@ export function nachaloNedeli(now = Date.now()): number {
   return Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate() - den) - 3 * 3600000
 }
 
-// хранимое: {versiya: 'v2', propuski, ritm, staryy}; старый план (массив 30 дней) кладется в staryy, чтобы откат флага
-// его вернул (ревью 01.12: без этого старый экран падал на объекте, а план и отметки пропадали)
-export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[] }
+// хранимое: {versiya: 'v2', propuski, ritm, staryy, osnova, bezPrigl}; старый план (массив 30 дней) кладется в staryy, чтобы
+// откат флага его вернул (ревью 01.12: без этого старый экран падал на объекте, а план и отметки пропадали)
+export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[]; osnova?: Osnova; bezPrigl?: string[] }
 export function hranimoeIz(raw: unknown): Hranimoe {
   const o = raw && !Array.isArray(raw) && typeof raw === 'object' ? (raw as any) : {}
   const ritm = [1, 2, 4].includes(o.ritm) ? o.ritm : PRAVILA.ritm_po_umolchaniyu
-  const propuski = Array.isArray(o.propuski) ? o.propuski.filter((x: unknown) => typeof x === 'string' && /^s[a-z0-9]{1,14}$/.test(x)).slice(-50) : []
+  const id = (x: unknown) => typeof x === 'string' && /^s[a-z0-9]{1,14}$/.test(x)
+  const propuski = Array.isArray(o.propuski) ? o.propuski.filter(id).slice(-50) : []
+  const bezPrigl = Array.isArray(o.bezPrigl) ? o.bezPrigl.filter(id).slice(-30) : []
   const staryy = Array.isArray(raw) ? raw : Array.isArray(o.staryy) ? o.staryy : undefined
-  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}) }
+  const osnova = o.osnova && typeof o.osnova === 'object' ? osnovaIz(o.osnova) : null
+  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}), ...(osnova && Object.keys(osnova).length ? { osnova } : {}), ...(bezPrigl.length ? { bezPrigl } : {}) }
 }
+
 export { staryyPlan } from './staryy'

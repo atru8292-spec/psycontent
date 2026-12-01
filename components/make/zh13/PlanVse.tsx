@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import Squiggle from '@/components/Squiggle'
 import { imyaNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
-import { PLAN_T } from '@/lib/kontent-plan/teksty'
+import { OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 import { track } from '@/lib/track'
 import type { PlanDannye, PlanSlot } from './PlanSegodnya'
 
@@ -37,6 +37,16 @@ export default function PlanVse({ plan, onReload }: { plan: PlanDannye; onReload
     <div className="px-4 pt-3 lg:px-12 lg:pt-11 pb-8 xl:max-w-[752px]">
       <h1 className="text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">План</h1>
       <Squiggle variant={0} width="90px" />
+
+      {/* одна боль (v3): строка «Для кого пишем» ведет на «Основу блога» */}
+      <Link href="/dashboard/osnova" className="mt-4 flex items-start gap-3 rounded-2xl bg-brand-card border border-brand-border p-3.5 min-w-0 hover:bg-brand-soft-2">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] text-brand-muted">{OSNOVA_T.dlyaKogo}</span>
+          <span className="block text-[16px] leading-[22px] text-brand-text break-words">{plan.osnova?.bol || OSNOVA_T.dlyaKogoVybrat}</span>
+          {plan.osnova?.rubrika && <span className="block mt-0.5 text-[13px] text-brand-muted">{OSNOVA_T.metkaRubrika(plan.osnova.rubrika.imya)}</span>}
+        </span>
+        <span className="shrink-0 text-[14px] font-semibold text-brand-accent">{plan.osnova?.bol ? OSNOVA_T.pomenyat : OSNOVA_T.kartVybrat}</span>
+      </Link>
 
       <section className="mt-5" aria-labelledby="plan-ritm">
         <h2 id="plan-ritm" className="text-[17px] font-semibold text-brand-text">{PLAN_T.ritmZag}</h2>
@@ -69,7 +79,7 @@ export default function PlanVse({ plan, onReload }: { plan: PlanDannye; onReload
             <span className="w-6 shrink-0 text-[14px] leading-[22px] text-brand-muted tabular-nums">{i + 1}</span>
             <div className="min-w-0 flex-1">
               <p className="text-[16px] leading-[22px] text-brand-text break-words">{sZaglavnoy(s.stroka)}</p>
-              <p className="mt-0.5 text-[13px] text-brand-muted">{imyaNaEkrane(s.kod)}{s.metka ? ` · ${PLAN_T.metki[s.metka]}` : ''}</p>
+              <p className="mt-0.5 text-[13px] text-brand-muted">{s.rubrika ? `${OSNOVA_T.metkaRubrika(s.rubrika)} · ` : ''}{imyaNaEkrane(s.kod)}{s.metka ? ` · ${PLAN_T.metki[s.metka]}` : ''}{s.prigl ? ` · ${OSNOVA_T.sPrigl}` : ''}</p>
             </div>
             <button type="button" onClick={() => napisat(s)} aria-label={`${PLAN_T.vybrat}: ${s.stroka}`} className="shrink-0 h-11 px-3 font-semibold text-brand-accent cursor-pointer">{PLAN_T.vybrat}</button>
           </li>

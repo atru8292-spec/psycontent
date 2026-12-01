@@ -1,23 +1,59 @@
 // Контент-план v2 (01.12): карточка «Сегодня» на «Написать» и «Весь план». План собирает код (lib/kontent-plan),
 // без модели и без траты лимита. Хранятся только пропуски и ритм. Выключен, пока KONTENT_PLAN не v2.
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getSessionUser } from '@/lib/auth'
 import { errTag } from '@/lib/safe-error'
 import { serverTrack } from '@/lib/track-server'
 import { dannyePlana, planV2, sohranit } from '@/lib/kontent-plan/db'
-import { drugayaStroka, sobrat, strokiTemy } from '@/lib/kontent-plan/plan'
+import { drugayaStroka, sobrat, strokiTemy, dozvoleny, type Hranimoe } from '@/lib/kontent-plan/plan'
 import { formatPo } from '@/lib/generation/zh13/formaty'
+import { OSNOVA, PRAVILA_OSNOVY, chistit, estKudaZapis, predlozhitRubriku, osnovaIz, strokaPriglasheniya, type Osnova } from '@/lib/kontent-plan/osnova'
+import { napisatPriglasheniya, podobratGrani, predlozhitBol } from '@/lib/kontent-plan/osnova-ai'
 
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY
   return url && key ? createClient(url, key) : null
 }
 async function profil(db: ReturnType<typeof admin>, userId: string) {
-  const r = await db!.from('onboarding_profiles').select('niches, video_attitude').eq('user_id', userId).maybeSingle()
+  const r = await db!.from('onboarding_profiles').select('niches, video_attitude, klienty, approaches, client_pain_phrases, full_name, author_gender, reader_address').eq('user_id', userId).maybeSingle()
   if (r.error) throw new Error(`plan_profile ${errTag(r.error)}`)
   return r.data
 }
+
+// «Основа блога» для экранов: фраза, куда записываться, приглашения, рубрика; когда показать карточку «Для кого твой
+// блог» (после первого взятого текста, «Позже» повторяет через 2 текста, не больше 2 показов, критик 01.12) и когда
+// предложить рубрику (после 3 текстов по плану на боль). Грани на экран не идут
+function osnovaDlyaEkrana(d: Awaited<ReturnType<typeof dannyePlana>>) {
+  const os: Osnova = d.hran.osnova || {}
+  const n = d.vhod.nTekstov
+  const pz = os.pozzhe
+  const bolKartochka = !os.bol && d.vzyato >= 1 && (!pz || (pz.raz < OSNOVA.pokazovMax && n - pz.tekstov >= OSNOVA.pozzhePauza))
+  const naBol = d.vhod.napisany.filter(x => (os.grani || []).includes(x.tema)).length
+  const rubrikaPredlozhenie = os.bol && os.rubrika === undefined && naBol >= PRAVILA_OSNOVY.rubrikaPosle
+    ? predlozhitRubriku({ mozhno: dozvoleny(d.vhod.semka), lichno: d.vhod.lichno, bol: os.bol, krome: os.rubrikaKrome }) : null
+  return {
+    osnova: {
+      bol: os.bol || null, zapis: os.zapis || null, priglashat: os.priglashat !== false, rubrika: os.rubrika || null,
+      // строки приглашения, как они встанут в текст (с каналом); без канала пусто
+      priglasheniya: estKudaZapis(os.zapis) ? (os.priglasheniya?.length ? os.priglasheniya : [0, 1, 2]).map((_, i) => strokaPriglasheniya(os, i)).filter(Boolean) : [],
+    },
+    bolKartochka, rubrikaPredlozhenie,
+  }
+}
+// перечитать план и записать изменение «Основы» поверх свежего (фоновая запись строк приглашения не затрет выбор)
+async function obnovitOsnovu(db: NonNullable<ReturnType<typeof admin>>, userId: string, p: any, f: (os: Osnova, h: Hranimoe) => Osnova): Promise<boolean> {
+  const d = await dannyePlana(db, userId, p)
+  return sohranit(db, userId, { ...d.hran, osnova: osnovaIz(f({ ...(d.hran.osnova || {}) }, d.hran)) })
+}
+// подбор фраз моделью не чаще 6 раз в час на человека (память процесса; план и темы лимит текстов не тратят)
+const podbory = new Map<string, number[]>()
+function mozhnoPodbirat(userId: string): boolean {
+  const t = Date.now(), x = (podbory.get(userId) || []).filter(v => t - v < 3600000)
+  if (x.length >= 6) return false
+  podbory.set(userId, [...x, t]); return true
+}
+const temyIz = (p: any) => (Array.isArray(p?.niches) ? p.niches.map(String) : []).filter((t: string) => strokiTemy(t).length)
 
 export async function GET() {
   const user = await getSessionUser()
@@ -30,7 +66,7 @@ export async function GET() {
     if (!p) return NextResponse.json({ v2: true, segodnya: null, nezabran: null, dalshe: [], vse: [], nedelya: 0, ritm: 2, semka: 'bez_lica' })
     const d = await dannyePlana(db, user.id, p)
     const o = sobrat(d.vhod)
-    return NextResponse.json({ v2: true, segodnya: o.segodnya, nezabran: o.nezabran, dalshe: o.dalshe, vse: o.vse, nedelya: d.nedelya, ritm: d.hran.ritm, semka: d.vhod.semka })
+    return NextResponse.json({ v2: true, segodnya: o.segodnya, nezabran: o.nezabran, dalshe: o.dalshe, vse: o.vse, nedelya: d.nedelya, ritm: d.hran.ritm, semka: d.vhod.semka, ...osnovaDlyaEkrana(d) })
   } catch (e) {
     console.error('plan v2 get:', errTag(e))
     return NextResponse.json({ error: 'server_error' }, { status: 500 })
@@ -71,6 +107,73 @@ export async function POST(req: NextRequest) {
       serverTrack(user.id, 'plan_slot_swap', { what: 'tema' })
       return NextResponse.json({ slot: nov })
     }
+    // «Основа блога» (v3)
+    const knownNames = p.full_name ? [String(p.full_name)] : []
+    if (body?.action === 'bol_varianty') {
+      const os = d.hran.osnova || {}
+      if (os.varianty?.length && body?.zanovo !== true) return NextResponse.json({ varianty: os.varianty.map(v => v.fraza) })
+      if (!mozhnoPodbirat(user.id)) return NextResponse.json({ error: 'slishkom_chasto' }, { status: 429 })
+      const varianty = await predlozhitBol({ profile: p, temy: temyIz(p), userId: user.id, knownNames })
+      if (!varianty.length) return NextResponse.json({ error: 'ne_vyshlo' }, { status: 502 })
+      await obnovitOsnovu(db, user.id, p, o => ({ ...o, varianty }))
+      return NextResponse.json({ varianty: varianty.map(v => v.fraza) })
+    }
+    if (body?.action === 'bol_save') {
+      const fraza = chistit(typeof body?.fraza === 'string' ? body.fraza : '').slice(0, OSNOVA.frazaMax)
+      if (fraza.length < 8) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
+      const variant = (d.hran.osnova?.varianty || []).find(v => v.fraza === fraza)
+      if (!variant && !mozhnoPodbirat(user.id)) return NextResponse.json({ error: 'slishkom_chasto' }, { status: 429 })
+      const grani = variant?.grani?.length ? variant.grani : await podobratGrani({ fraza, temy: temyIz(p), userId: user.id, knownNames })
+      if (!grani.length) return NextResponse.json({ error: 'need_onboarding' }, { status: 409 })
+      const ok = await obnovitOsnovu(db, user.id, p, o => ({ ...o, bol: fraza, grani }))
+      if (!ok) return NextResponse.json({ error: 'server_error' }, { status: 500 })
+      serverTrack(user.id, 'bol_pick', { svoya: !variant })
+      // строки приглашения ее голосом в фоне: до готовности план берет спокойные запасные
+      after(async () => {
+        try {
+          const stroki = await napisatPriglasheniya({ bol: fraza, vy: /на вы/i.test(String(p.reader_address || '')), muzhskoy: p.author_gender === 'male', userId: user.id, knownNames })
+          if (stroki.length) await obnovitOsnovu(db, user.id, p, o => (o.bol === fraza ? { ...o, priglasheniya: stroki } : o))
+        } catch (e) { console.error('osnova prigl:', errTag(e)) }
+      })
+      const d2 = await dannyePlana(db, user.id, p)
+      const o2 = sobrat(d2.vhod)
+      return NextResponse.json({ ok: true, segodnya: o2.segodnya, dalshe: o2.dalshe })
+    }
+    if (body?.action === 'zapis') {
+      const kak = ['direct', 'tg', 'link', 'net'].includes(body?.kak) ? body.kak : null
+      if (!kak) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
+      const adres = typeof body?.adres === 'string' ? chistit(body.adres).slice(0, 200) : ''
+      return NextResponse.json({ ok: await obnovitOsnovu(db, user.id, p, o => ({ ...o, zapis: { kak, ...(adres ? { adres } : {}) } })) })
+    }
+    if (body?.action === 'prigl' && typeof body?.on === 'boolean') {
+      const ok = await obnovitOsnovu(db, user.id, p, o => ({ ...o, priglashat: body.on }))
+      if (ok) serverTrack(user.id, 'invite_toggle', { on: body.on })
+      return NextResponse.json({ ok })
+    }
+    if (body?.action === 'bol_later') {
+      const ok = await obnovitOsnovu(db, user.id, p, o => ({ ...o, pozzhe: { raz: (o.pozzhe?.raz || 0) + 1, tekstov: d.vhod.nTekstov } }))
+      if (ok) serverTrack(user.id, 'bol_later', {})
+      return NextResponse.json({ ok })
+    }
+    if (body?.action === 'rubrika' && ['take', 'other', 'net'].includes(body?.v)) {
+      const os = d.hran.osnova || {}
+      const predl = predlozhitRubriku({ mozhno: dozvoleny(d.vhod.semka), lichno: d.vhod.lichno, bol: os.bol, krome: os.rubrikaKrome })
+      if (body.v === 'net') {
+        const ok = await obnovitOsnovu(db, user.id, p, o => ({ ...o, rubrika: null }))
+        if (ok) serverTrack(user.id, 'rubrika_pick', { kod: 'net' })
+        return NextResponse.json({ ok })
+      }
+      if (!predl) return NextResponse.json({ error: 'not_found' }, { status: 404 })
+      if (body.v === 'other') {
+        const krome = [...(os.rubrikaKrome || []), predl.kod]
+        await obnovitOsnovu(db, user.id, p, o => ({ ...o, rubrikaKrome: krome }))
+        return NextResponse.json({ rubrika: predlozhitRubriku({ mozhno: dozvoleny(d.vhod.semka), lichno: d.vhod.lichno, bol: os.bol, krome }) })
+      }
+      const ok = await obnovitOsnovu(db, user.id, p, o => ({ ...o, rubrika: predl }))
+      if (ok) serverTrack(user.id, 'rubrika_pick', { kod: predl.kod })
+      return NextResponse.json({ ok, rubrika: predl })
+    }
+    if (body?.action === 'rubrika_ubrat') return NextResponse.json({ ok: await obnovitOsnovu(db, user.id, p, o => ({ ...o, rubrika: null })) })
     return NextResponse.json({ error: 'bad_request' }, { status: 400 })
   } catch (e) {
     console.error('plan v2 post:', errTag(e))

@@ -6,6 +6,7 @@ import { errTag } from '../safe-error'
 import { hranimoeIz, nachaloNedeli, PRAVILA, semkaIz, slotId, strokiTemy, type Hranimoe, type Napisan, type Vhod } from './plan'
 import { formatPo } from '../generation/zh13/formaty'
 import { zh13Dlya } from '../generation/zh13/flag'
+import { estKudaZapis } from './osnova'
 
 // Флаг: KONTENT_PLAN=v2; пока KONTENT_PLAN_EMAILS не пустой, только эти почты (сначала Арина на своем аккаунте)
 export function planV2(email?: string | null): boolean {
@@ -15,13 +16,14 @@ export function planV2(email?: string | null): boolean {
   return zh13Dlya(email) && (!spisok.length || (!!email && spisok.includes(email.toLowerCase())))
 }
 
-export type Dannye = { vhod: Vhod; hran: Hranimoe; nedelya: number }
+// vzyato: сколько текстов zh13 человек взял всего (карточка «Для кого твой блог» после первого взятого, критик 01.12)
+export type Dannye = { vhod: Vhod; hran: Hranimoe; nedelya: number; vzyato: number }
 
 export async function dannyePlana(db: SupabaseClient, userId: string, profile: any): Promise<Dannye> {
   const [cnt, last, plan] = await Promise.all([
     db.from('generated_posts').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('pipeline_version', VERSIYA),
     // только нужные поля check_result (ревью 01.12: целиком это килобайты на строку на каждый заход)
-    db.from('generated_posts').select('id, created_at, published_at, is_favorite, feedback, slot:check_result->zh13->>slot, tema:check_result->zh13->>tema, slotStroka:check_result->zh13->>slotStroka, kod:check_result->zh13->>kod, primery:check_result->zh13->primery').eq('user_id', userId).eq('pipeline_version', VERSIYA)
+    db.from('generated_posts').select('id, created_at, published_at, is_favorite, feedback, slot:check_result->zh13->>slot, tema:check_result->zh13->>tema, slotStroka:check_result->zh13->>slotStroka, kod:check_result->zh13->>kod, primery:check_result->zh13->primery, prigl:check_result->zh13->>priglashenie, rubrika:check_result->zh13->>rubrika').eq('user_id', userId).eq('pipeline_version', VERSIYA)
       .order('created_at', { ascending: false }).limit(80),
     db.from('content_plans').select('plan').eq('user_id', userId).maybeSingle(),
   ])
@@ -40,7 +42,7 @@ export async function dannyePlana(db: SupabaseClient, userId: string, profile: a
   const z = (r: any) => r
   const napisany: Napisan[] = rows.filter((r: any) => typeof z(r).slot === 'string').map((r: any) => ({
     slot: z(r).slot, tema: z(r).tema || '', stroka: z(r).slotStroka || (Array.isArray(z(r).primery) ? z(r).primery[0] : '') || '', kod: z(r).kod || '',
-    postId: r.id, created: r.created_at, vzyat: vzyat(r),
+    postId: r.id, created: r.created_at, vzyat: vzyat(r), ...(r.prigl ? { prigl: true } : {}), ...(r.rubrika ? { rubrika: true } : {}),
   }))
   // строки за 8 недель, по плану и мимо: не повторяем
   const ot = Date.now() - PRAVILA.stroka_nedel * 7 * 86400000
@@ -51,9 +53,15 @@ export async function dannyePlana(db: SupabaseClient, userId: string, profile: a
   const nedelya = rows.filter((r: any) => (r.published_at && Date.parse(r.published_at) >= nn) || (kopii.has(r.id) && Date.parse(r.created_at) >= nn)).length
   const hran = hranimoeIz(plan.data?.plan)
   const niches = Array.isArray(profile?.niches) ? profile.niches.map(String) : []
+  const os = hran.osnova || {}
   return {
-    vhod: { userId, niches, semka: semkaIz(profile?.video_attitude), lichno, nTekstov: cnt.count ?? rows.length, napisany, zanyatye, propuski: hran.propuski },
-    hran, nedelya,
+    vhod: {
+      userId, niches, semka: semkaIz(profile?.video_attitude), lichno, nTekstov: cnt.count ?? rows.length, napisany, zanyatye, propuski: hran.propuski,
+      // v3: «Основа блога». Приглашения включены по умолчанию, но только когда есть куда записываться (критик 01.12)
+      ...(os.bol && os.grani?.length ? { grani: os.grani } : {}), rubrika: os.rubrika || null,
+      priglashat: os.priglashat !== false && estKudaZapis(os.zapis), bezPrigl: hran.bezPrigl || [], ritm: hran.ritm,
+    },
+    hran, nedelya, vzyato: rows.filter(vzyat).length,
   }
 }
 

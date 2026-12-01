@@ -1,7 +1,10 @@
 // Контент-план v2 без базы и без модели: npx tsx scripts/test-kontent-plan.ts
 import assert from 'node:assert/strict'
-import { sobrat, semkaIz, temyPlana, drugayaStroka, hranimoeIz, staryyPlan, nachaloNedeli, krugFormatov, strokiTemy, PRAVILA, BEZ_LICA_PLAN, SEMKA_STROKI, type Vhod } from '../lib/kontent-plan/plan'
+import { sobrat, semkaIz, temyPlana, graniPlana, TERAPIYA, drugayaStroka, hranimoeIz, staryyPlan, nachaloNedeli, krugFormatov, strokiTemy, PRAVILA, BEZ_LICA_PLAN, SEMKA_STROKI, type Vhod } from '../lib/kontent-plan/plan'
 import { formatPo } from '../lib/generation/zh13/formaty'
+import { osnovaIz, vstavitPriglashenie, strokaPriglasheniya, kogoIz, predlozhitRubriku, zhestkayaReklama } from '../lib/kontent-plan/osnova'
+import { proverenyeVarianty } from '../lib/kontent-plan/osnova-ai'
+import { dozvoleny } from '../lib/kontent-plan/semka'
 import { GRUPPY, gruppaTemy } from '../lib/anketa'
 import { estNeA } from '../lib/generation/zh13/pometki'
 import { NE_DLYA_SMERTI, estSmertVhod } from '../lib/mysli-o-smerti'
@@ -55,11 +58,11 @@ ok('100 психологов: без лица и голосом ни одног�
   }
 })
 
-ok('главная тема чаще всех, первый текст новичка постом, круг новичка из 4 форматов', () => {
-  const t = temyPlana(sTemami.slice(0, 6))
+ok('грани главной темы в 8 из 10, первый текст новичка постом, круг новичка из 4 форматов', () => {
+  const g = graniPlana(sTemami.slice(0, 6))
   const o = sobrat(vhod({ niches: sTemami.slice(0, 6) }))
-  const gl = o.vse.filter(s => s.tema === t.glavnaya).length
-  assert.ok(gl >= 5, `главная ${gl} из ${o.vse.length}`)
+  const gl = o.vse.filter(s => g.grani.includes(s.tema)).length
+  assert.ok(gl >= 8 || !g.drugie.length, `грани ${gl} из ${o.vse.length}`)
   assert.equal(formatPo(sobrat(vhod({ nTekstov: 0 })).segodnya!.kod)!.vid, 'post', 'первый постом')
   assert.ok(krugFormatov('v_kadre', {}, 0).length <= 4)
   const k = krugFormatov('v_kadre', {}, 0)
@@ -135,6 +138,105 @@ ok('ревью 01.12: старый план сохраняется, первый
 ok('строки банка, которые видит психолог: без «не X, а Y», без ё и тире', () => {
   const plohie = sTemami.flatMap(t => strokiTemy(t)).filter(s => /[ёЁ—–]/.test(s))
   assert.equal(plohie.length, 0, plohie.slice(0, 3).join(' | '))
+})
+
+ok('v3: смесь задач, грани из «Основы», рубрика, спора у новичка нет', () => {
+  const grani = sTemami.slice(3, 9)
+  const v = vhod({ niches: sTemami.slice(0, 12), grani, nTekstov: 12, rubrika: { imya: 'Что слышит психолог', kak: '', kod: 'slyshit' }, semka: 'bez_lica' })
+  const o = sobrat(v)
+  assert.ok(o.vse.filter(s => grani.includes(s.tema)).length >= 8, 'грани 8 из 10')
+  const vidy = o.vse.map(s => s.vid)
+  assert.ok(vidy.filter(x => x === 'uznat' || x === 'rubrika').length >= 4, `узнать: ${vidy}`)
+  assert.ok(vidy.filter(x => x === 'polza').length >= 2, `польза: ${vidy}`)
+  const r = o.vse.find(s => s.vid === 'rubrika')
+  assert.ok(r && r.kod === 'slyshit' && r.rubrika === 'Что слышит психолог', 'выпуск рубрики своим форматом')
+  for (const s0 of o.vse) {
+    const f = formatPo(s0.kod)!
+    if (s0.vid === 'polza') assert.equal(f.cel, 'polza', s0.kod)
+    if (s0.vid === 'spor') assert.equal(f.cel, 'spor', s0.kod)
+    if (s0.vid === 'terapiya') assert.ok(TERAPIYA.includes(s0.kod), s0.kod)
+  }
+  // у новичка спора нет
+  for (let i = 0; i < 30; i++) assert.ok(!sobrat(vhod({ userId: `sp${i}`, niches: peremeshat(sTemami, i).slice(0, 8), nTekstov: 0 })).vse.slice(0, PRAVILA.novichok_do).some(s => s.vid === 'spor'), 'спор у новичка')
+})
+
+ok('v3: приглашения по правилу: не раньше 6-го текста, 7 дней между, не больше 3 в месяц, убранное не ставится', () => {
+  const now = Date.parse('2026-12-01T09:00:00Z')
+  const grani = sTemami.slice(0, 5)
+  for (const ritm of [1, 2, 4] as const) {
+    for (let i = 0; i < 40; i++) {
+      const v = vhod({ userId: `pr${i}`, niches: sTemami.slice(0, 10), grani, nTekstov: i % 9, priglashat: true, ritm, now })
+      const o = sobrat(v)
+      const shag = 7 / ritm
+      const pr = o.vse.map((s, j) => ({ s, j })).filter(x => x.s.prigl)
+      for (const x of pr) {
+        assert.ok(v.nTekstov + x.j + 1 >= PRAVILA.prigl.sTeksta, `рано: текст ${v.nTekstov + x.j + 1}`)
+        assert.equal(x.s.vid, 'uznat', 'только на узнать себя')
+        assert.ok(grani.includes(x.s.tema), 'только на боль')
+      }
+      for (let k = 1; k < pr.length; k++) assert.ok((pr[k].j - pr[k - 1].j) * shag >= 7 - 1e-9, `чаще недели при ритме ${ritm}`)
+      // не больше трех в любом календарном месяце по датам слотов
+      const mes = new Map<string, number>()
+      for (const x of pr) { const d = new Date(now + x.j * shag * 86400000 + 3 * 3600000); const m = `${d.getUTCFullYear()}-${d.getUTCMonth()}`; mes.set(m, (mes.get(m) || 0) + 1) }
+      for (const [m, c] of mes) assert.ok(c <= 3, `${c} в месяце ${m}`)
+    }
+  }
+  const v = vhod({ niches: sTemami.slice(0, 10), grani, nTekstov: 10, priglashat: true, ritm: 2, now })
+  const o = sobrat(v)
+  const p1 = o.vse.find(s => s.prigl)
+  assert.ok(p1, 'приглашение есть у опытного')
+  assert.ok(!sobrat({ ...v, bezPrigl: [p1!.id] }).vse.find(s => s.id === p1!.id)?.prigl, 'убранное не ставится')
+  assert.ok(!sobrat({ ...v, priglashat: false }).vse.some(s => s.prigl), 'выключено: нет')
+  // прошлое приглашение по плану 3 дня назад: следующее не раньше чем через 7 дней
+  const bylo = { slot: 'sx1', tema: grani[0], stroka: 'x', kod: 'ekran', postId: 'p1', created: new Date(now - 3 * 86400000).toISOString(), vzyat: true, prigl: true }
+  const o2 = sobrat({ ...v, napisany: [bylo] })
+  const j2 = o2.vse.findIndex(s => s.prigl)
+  assert.ok(j2 < 0 || 3 + j2 * 3.5 >= 7, `после прошлого приглашения рано: слот ${j2}`)
+})
+
+ok('основа: хранимое чистится, приглашение встает в конец подписи перед «История собирательная», у поста абзацем', () => {
+  const t = sTemami[0]
+  const o = osnovaIz({ bol: 'Для тех — кто всё тянет', grani: [t, 'нет такой', 5], zapis: { kak: 'tg', adres: 'https://t.me/anna' }, priglasheniya: ['Приходите, скидка 20%', 'С этим я работаю'], rubrika: { imya: 'X', kod: 'нет' }, mysor: 1 })
+  assert.equal(o.bol, 'Для тех, кто все тянет')
+  assert.deepEqual(o.grani, [t])
+  assert.deepEqual(o.priglasheniya, ['С этим я работаю'], 'реклама вырезана')
+  assert.equal(o.rubrika, undefined, 'рубрика с несуществующим форматом не берется')
+  assert.equal((o as any).mysor, undefined)
+  assert.equal(strokaPriglasheniya({ ...o, zapis: { kak: 'net' } }, 0), null, 'некуда вести: нет приглашения')
+  assert.equal(strokaPriglasheniya(o, 0), 'С этим я работаю. Записаться можно в Telegram: @anna.')
+  const r = vstavitPriglashenie({ tekst: 'Текст ролика\n\nПодпись: Про это.\nИстория собирательная', glavnoe: 'Текст ролика', podpis: 'Про это.\nИстория собирательная' }, 'reels', 'Приходите.')
+  assert.equal(r.podpis, 'Про это.\n\nПриходите.\nИстория собирательная')
+  assert.ok(r.tekst.endsWith('Приходите.\nИстория собирательная'))
+  const p = vstavitPriglashenie({ tekst: 'Заголовок\n\nТело поста', glavnoe: 'Заголовок\n\nТело поста', podpis: '' }, 'post', 'Приходите.')
+  assert.equal(p.tekst, 'Заголовок\n\nТело поста\n\nПриходите.')
+  const pusto = vstavitPriglashenie({ tekst: 'Ролик\n\nПодпись:', glavnoe: 'Ролик', podpis: '' }, 'reels', 'Приходите.')
+  assert.ok(pusto.tekst.endsWith('Подпись: Приходите.'), pusto.tekst)
+  for (const x of ['Последние места в декабре', 'Гарантирую результат', 'Лучший психолог города', 'Цена 3000 руб']) assert.ok(zhestkayaReklama(x), x)
+  assert.ok(!zhestkayaReklama('С таким ко мне часто приходят'))
+})
+
+ok('основа: фразы модели через код, рубрика по съемке и вкусу', () => {
+  const temy = sTemami.slice(0, 8)
+  const v = proverenyeVarianty([
+    { fraza: 'для женщин, которые все тянут на себе', grani: [...temy.slice(0, 4), 'чужая тема'] },
+    { fraza: 'для взрослых из деструктивных семей', grani: temy },
+    { fraza: 'для тех, у кого тревожное расстройство', grani: temy },
+    { fraza: 'для тех, кому важен не результат, а процесс', grani: temy },
+    { fraza: 'людям, которые устали', grani: temy },
+    { fraza: 'Для женщин, которые все тянут на себе.', grani: temy },
+    { fraza: 'для мам, которые уже злятся на любое «мам', grani: temy },
+  ], temy)
+  assert.equal(v.length, 1, JSON.stringify(v))
+  assert.equal(v[0].fraza, 'Для женщин, которые все тянут на себе')
+  assert.deepEqual(v[0].grani, temy.slice(0, 4))
+  assert.equal(kogoIz('Для взрослых из деструктивных семей'), 'для взрослых из деструктивных семей')
+  assert.equal(kogoIz('Для тех, кто все тянет'), '')
+  const r1 = predlozhitRubriku({ mozhno: dozvoleny('bez_lica'), lichno: {} })!
+  assert.ok(dozvoleny('bez_lica').includes(r1.kod), r1.kod)
+  const r2 = predlozhitRubriku({ mozhno: dozvoleny('v_kadre'), lichno: { vrednye: 6 }, bol: 'Для мам подростков, которые боятся' })!
+  assert.equal(r2.kod, 'vrednye'); assert.equal(r2.imya, 'Вредные советы для мам подростков')
+  assert.notEqual(predlozhitRubriku({ mozhno: dozvoleny('v_kadre'), lichno: {}, krome: [r2.kod] })?.kod, undefined)
+  assert.equal(predlozhitRubriku({ mozhno: [], lichno: {} }), null)
 })
 
 void seedIz
