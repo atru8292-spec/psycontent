@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
       postId, groupId, kod: it.f.kod, vid: it.f.vid, imya: it.f.imya,
       glavnoe: it.rez.glavnoe, podpis: it.rez.podpis, nadpis: it.rez.nadpis, kakSnyat: it.rez.kakSnyat,
       podoydet: it.rez.podoydet.map(p => ({ ...p, imya: formatPo(p.kod)?.imya || p.kod })),
-      tema: it.meta.tema, mysl: it.meta.mysl, text: it.rez.tekst,
+      tema: it.meta.tema, mysl: it.meta.mysl, text: it.rez.tekst, zamenaS: it.meta.zamenaS || null,
     })
   } catch (e: any) {
     // формат требует фактов о себе или сцены из фильма: не сбой, человеку понятное объяснение, ничего не списано
@@ -160,6 +160,6 @@ function otvet(row: any) {
     postId: row.id, groupId: row.group_id, kod: m.kod, vid: m.vid, imya: f?.imya || m.kod,
     glavnoe: m.glavnoe, podpis: m.podpis || '', nadpis: m.nadpis || '', kakSnyat: m.kakSnyat || [],
     podoydet: (m.podoydet || []).map((p: any) => ({ ...p, imya: formatPo(p.kod)?.imya || p.kod })),
-    tema: m.tema || null, mysl: m.mysl || null, text: row.content,
+    tema: m.tema || null, mysl: m.mysl || null, text: row.content, zamenaS: m.zamenaS || null,
   }
 }

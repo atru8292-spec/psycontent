@@ -40,6 +40,8 @@ type Ready = {
   status: 'ready'; postId: string; groupId: string; kod: string; vid: 'reels' | 'carousel' | 'post'; imya: string
   glavnoe: string; podpis: string; nadpis: string; kakSnyat: string[]; podoydet: { kod: string; imya: string; pochemu: string }[]
   tema: string | null; mysl: string | null; edited?: string; text?: string
+  // выбранный формат, замененный из-за мыслей о смерти (01.12, решение Арины: показывать почему)
+  zamenaS?: string | null
   // после копирования или сохранения слайдов: строка «Уже в блоге? Отметь»
   vzyat?: boolean; otmetka?: 'busy' | 'done' | 'fail'
 }
@@ -388,7 +390,7 @@ export default function Zh13Flow() {
         return
       }
       if (!r.ok || typeof d?.glavnoe !== 'string') throw new Error(String(r.status))
-      const v: Ready = { status: 'ready', postId: d.postId, groupId: d.groupId, kod: d.kod, vid: d.vid, imya: d.imya, glavnoe: d.glavnoe, podpis: d.podpis || '', nadpis: d.nadpis || '', kakSnyat: d.kakSnyat || [], podoydet: d.podoydet || [], tema: d.tema, mysl: d.mysl, text: d.text }
+      const v: Ready = { status: 'ready', postId: d.postId, groupId: d.groupId, kod: d.kod, vid: d.vid, imya: d.imya, glavnoe: d.glavnoe, podpis: d.podpis || '', nadpis: d.nadpis || '', kakSnyat: d.kakSnyat || [], podoydet: d.podoydet || [], tema: d.tema, mysl: d.mysl, text: d.text, zamenaS: d.zamenaS || null }
       setVarianty(prev => prev.map((x, i) => (i === pos ? v : x)))
       void goalFirst('material') // цель Метрики: первый готовый текст
       refreshMe?.()
@@ -622,6 +624,11 @@ export default function Zh13Flow() {
           <div className="min-w-0 xl:flex-1 xl:max-w-[704px]">
             <p className="text-[13px] leading-5 text-brand-muted truncate">{rubrika(ready)}</p>
             <h1 className="mt-0.5 text-[24px] leading-8 lg:text-[28px] lg:leading-9 font-semibold tracking-[-0.2px] text-brand-text break-words">{zagolovok(ready)}</h1>
+            {ready.zamenaS && (
+              <p className="mt-2 rounded-[12px] border border-brand-border-soft bg-brand-soft-2 px-3 py-2 text-[14px] leading-5 text-brand-text">
+                {`В теме есть мысли о смерти, шутка тут может больно задеть, поэтому вместо «${imyaNaEkrane(ready.zamenaS)}» здесь «${imyaNaEkrane(ready.kod)}».`}
+              </p>
+            )}
 
             {/* карусель: слайды в предложенном стиле на первом экране, главная «Сохранить слайды» (В18) */}
             {karusel && (

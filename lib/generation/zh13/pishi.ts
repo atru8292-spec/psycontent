@@ -64,6 +64,8 @@ export type Meta13 = {
   ozvuchka?: Omit<Ozvuchka, 'do' | 'posle'> // перевод сценария в живую речь (ozvuchka.ts, опыт)
   // мысли о смерти (28.11): писателю дано правило безопасности; фразы со способом, вырезанные кодом после переписи
   smert?: boolean; sposobVyrezano?: string[]
+  // выбранный психологом формат, замененный «Мыслью в камеру» из-за мыслей о смерти (экран объясняет замену, 01.12)
+  zamenaS?: string
 }
 export type Itog13 = { f: Format13; rez: Rezultat13; meta: Meta13; proverka: Proverka; syroe: string; groupId: string | null; avtor: Avtor13 }
 
@@ -296,6 +298,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // формат: выбран психологом (смесь не мешает) или «Подбери сам»: ранжирование моделью + смесь целей (smes.ts)
   let rang: Rang[] = []
   let vybor: Vybor
+  let zamenaS: string | null = null
   const vybran = formatPo(z.formatKod || '')
   if (vybran) {
     if (vybran.trebuet === 'fakty' && !fakty) throw new KodOshibki('net_faktov')
@@ -304,6 +307,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     // мысль о смерти в комической роли, вредном совете или споре: пишем мыслью в камеру (ревью 28.11)
     const f0 = dostupen(vybran, usl) ? vybran : formatPo('mysl')!
     vybor = { kod: f0.kod, cel: f0.cel, huk: vybratHuk(f0, istoriyaSmesi[0]?.huk, n) || f0.huki[0], pochemu: f0 === vybran ? 'выбран психологом' : 'мысль о смерти: формат юмора или спора заменен' }
+    if (f0 !== vybran) zamenaS = vybran.kod
   } else if (n === 0) {
     // самый первый текст человека всегда пост (26.11, разбор пути нового психолога): лендинг обещает «первый пост»,
     // а из 26 форматов 19 это рилсы; сценарий рилса нельзя просто взять, его надо снимать. Рилсы и карусель
@@ -563,7 +567,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     ...(ozv ? { ozvuchka: { vzyato: ozv.vzyato, ...(ozv.pochemu ? { pochemu: ozv.pochemu } : {}) } } : {}),
     ...(smert ? { smert } : {}), ...(sposobVyrezano.length ? { sposobVyrezano } : {}),
     cel: vybor.cel, hukVid: vybor.huk, rang, vyborPochemu: vybor.pochemu, scena: f.trebuet === 'scena' ? scena?.id || null : null,
-    ...(scenaIspravleno.length ? { scenaIspravleno } : {}),
+    ...(scenaIspravleno.length ? { scenaIspravleno } : {}), ...(zamenaS ? { zamenaS } : {}),
   }
   return { f, rez, meta, proverka, syroe, groupId: origin?.group_id || null, avtor }
 }
