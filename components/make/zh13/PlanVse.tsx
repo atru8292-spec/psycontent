@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Check, ChevronRight, Loader2 } from 'lucide-react'
 import Nedeli from './PlanNedeli'
+import PlanKalendar from './PlanKalendar'
 import Squiggle from '@/components/Squiggle'
 import BottomSheet from '../BottomSheet'
 import { BTN_P } from './knopki'
@@ -32,6 +33,20 @@ function Stroka({ href, onClick, zag, sost, deystvie }: { href?: string; onClick
   )
   const cls = 'w-full text-left flex items-center gap-3 rounded-2xl bg-brand-card border border-brand-border p-3.5 min-w-0 hover:bg-brand-soft-2 cursor-pointer'
   return href ? <Link href={href} className={cls}>{vnutri}</Link> : <button type="button" onClick={onClick} className={cls}>{vnutri}</button>
+}
+
+// компьютер (от 1280 px): календарь вместо списка по неделям; на 1024 колонка дня 85 px, слова рвались посреди
+// (снимок 02.12), поэтому там список; до первого замера список (телефон чаще)
+function useShirokiy() {
+  // PlanVse только на клиенте (страница 'use client', показ после загрузки плана): ширину знаем сразу, список не мелькает
+  const [v, setV] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1280px)')
+    const f = () => setV(mq.matches)
+    f(); mq.addEventListener('change', f)
+    return () => mq.removeEventListener('change', f)
+  }, [])
+  return v
 }
 
 export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; onReload: () => void; sboy?: boolean }) {
@@ -72,15 +87,17 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
   const os = plan.osnova
   const estZapis = !!os?.zapis && os.zapis.kak !== 'net'
   const ritmImya = PLAN_T.ritmStroka(ritm)
+  const shirokiy = useShirokiy()
   const priglSost = !prigl ? OSNOVA_T.priglVykl : !estZapis ? OSNOVA_T.priglNetZapisiKor : OSNOVA_T.priglVkl
   const rubSost = os?.rubrika ? `«${os.rubrika.imya}»` : OSNOVA_T.rubNet
 
   return (
-    <div className="px-4 pt-3 lg:px-12 lg:pt-11 pb-8 xl:max-w-[752px]">
+    // на компьютере календарь шире (дизайнер 02.12): колонка до 1076 px, остальные блоки держат прежние 656 px
+    <div className="px-4 pt-3 lg:px-12 lg:pt-11 pb-8 xl:max-w-[1076px]">
       <h1 className="text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">{OSNOVA_T.blog}</h1>
       <Squiggle variant={0} width="90px" />
 
-      <div className="mt-4 space-y-2">
+      <div className="mt-4 space-y-2 max-w-[656px]">
         <Stroka href="/dashboard/osnova" zag={OSNOVA_T.dlyaKogo} sost={os?.bol || OSNOVA_T.dlyaKogoVybrat} deystvie={os?.bol ? OSNOVA_T.pomenyat : OSNOVA_T.polosaBolK} />
         <Stroka href="/dashboard/osnova/profil" zag={OSNOVA_T.nastrProfil}
           sost={plan.profil?.sobrano ? OSNOVA_T.profilGotovo(plan.profil.gotovo) : OSNOVA_T.profilNe}
@@ -89,13 +106,15 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
 
       <section className="mt-7" aria-labelledby="plan-zag">
         <h2 id="plan-zag" className="text-[20px] font-semibold text-brand-text">{OSNOVA_T.plan}</h2>
-        <button type="button" onClick={() => setList('ritm')} className="mt-1 min-h-11 inline-flex items-center gap-1 text-[15px] text-brand-text-secondary cursor-pointer">
-          {ritmImya}<span className="font-semibold text-brand-accent">{' · '}{OSNOVA_T.pomenyat}</span>
-        </button>
+        {!shirokiy && (
+          <button type="button" onClick={() => setList('ritm')} className="mt-1 min-h-11 inline-flex items-center gap-1 text-[15px] text-brand-text-secondary cursor-pointer">
+            {ritmImya}<span className="font-semibold text-brand-accent">{' · '}{OSNOVA_T.pomenyat}</span>
+          </button>
+        )}
 
         {/* готовый текст недели и так стоит в карточке «Эта неделя» с «Текст готов, открыть»: второй раз не показываем */}
         {plan.nezabran && !(plan.napisanoNedeli || []).some(x => x.postId === plan.nezabran!.postId) && (
-          <div className="mt-3 rounded-2xl bg-brand-card border border-brand-border p-4">
+          <div className="mt-3 max-w-[656px] rounded-2xl bg-brand-card border border-brand-border p-4">
             <p className="text-[13px] text-brand-muted">{PLAN_T.nezabranMetka}</p>
             <p className="mt-1 text-[16px] leading-[22px] font-semibold text-brand-text">{sZaglavnoy(plan.nezabran.stroka)}</p>
             <Link href={`/dashboard/make?post=${encodeURIComponent(plan.nezabran.postId)}`} className="mt-2 inline-flex h-11 items-center font-semibold text-brand-accent">{PLAN_T.otkryt}</Link>
@@ -108,11 +127,14 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
             <Link href="/dashboard/edit-profile" className="mt-2 inline-flex h-11 items-center font-semibold text-brand-accent">{PLAN_T.pustoKnopka}</Link>
           </div>
         )}
-        <Nedeli plan={plan} ritm={ritm} napisat={napisat} onReload={onReload} />
+        {/* один из двух по ширине экрана (не скрытием стилями): у обоих опрос плана, пока пишется неделя */}
+        {shirokiy
+          ? <PlanKalendar plan={plan} ritm={ritm} napisat={napisat} onReload={onReload} onRitm={() => setList('ritm')} ritmImya={ritmImya} />
+          : <Nedeli plan={plan} ritm={ritm} napisat={napisat} onReload={onReload} />}
         <p className="mt-3 text-[13px] text-brand-muted">{PLAN_T.podozhdet}</p>
       </section>
 
-      <section className="mt-7" aria-labelledby="plan-v-tekstah">
+      <section className="mt-7 max-w-[656px]" aria-labelledby="plan-v-tekstah">
         <h2 id="plan-v-tekstah" className="text-[20px] font-semibold text-brand-text">{OSNOVA_T.vTekstah}</h2>
         <div className="mt-2 space-y-2">
           <Stroka onClick={() => setList('prigl')} zag={OSNOVA_T.priglZag} sost={priglSost} deystvie={OSNOVA_T.pomenyat} />

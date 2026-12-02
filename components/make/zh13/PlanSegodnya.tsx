@@ -19,9 +19,9 @@ export type PlanDannye = {
   v2: boolean; segodnya: PlanSlot | null; nezabran: PlanNezabran | null; dalshe: PlanSlot[]; vse: PlanSlot[]
   nedelya: number; ritm: 1 | 2 | 4; semka: Semka
   // план по неделям (02.12): что взято на этой неделе и начало недели по Москве (мс)
-  nedelyaSpisok?: { stroka: string; postId: string; kod: string }[]; nedelyaNachalo?: number
+  nedelyaSpisok?: { stroka: string; postId: string; kod: string; kogda?: number }[]; nedelyaNachalo?: number
   // «Написать всю неделю»: готовые и не взятые тексты этой недели, какие слоты пишутся, сколько не вышло в прошлый раз
-  napisanoNedeli?: { stroka: string; postId: string; kod: string; slot: string }[]; pishu?: string[]; pishuOshibki?: number
+  napisanoNedeli?: { stroka: string; postId: string; kod: string; slot: string; kogda?: number }[]; pishu?: string[]; pishuOshibki?: number
   // v3 «Основа блога» (01.12)
   osnova?: { bol: string | null; zapis: { kak: string; adres?: string } | null; priglashat: boolean; rubrika: { imya: string; kak: string; kod: string } | null; priglasheniya: string[] }
   bolKartochka?: boolean

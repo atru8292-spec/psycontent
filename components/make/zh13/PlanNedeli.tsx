@@ -72,9 +72,10 @@ function TemaVPishu({ s, seychas }: { s: PlanSlot; seychas: boolean }) {
   )
 }
 
-export default function Nedeli({ plan, ritm, napisat, onReload }: { plan: PlanDannye; ritm: 1 | 2 | 4; napisat: (s: PlanSlot) => void; onReload?: () => void }) {
+// Общее для списка (телефон) и календаря (компьютер, PlanKalendar.tsx): раскладка недели, запуск «Написать всю
+// неделю», опрос плана, пока пишется. Рендерится только один из двух (по ширине экрана), иначе опрос шел бы дважды
+export function useNedelya(plan: PlanDannye, ritm: 1 | 2 | 4, onReload?: () => void) {
   const { me, refresh } = useDashboardMe()
-  const [vse, setVse] = useState(false)
   const [busy, setBusy] = useState(false)
   const [osh, setOsh] = useState('')
   const iz = izRitma(ritm)
@@ -84,18 +85,21 @@ export default function Nedeli({ plan, ritm, napisat, onReload }: { plan: PlanDa
   const pishu = plan.pishu || []
   const nabrana = n >= iz
   // темы в фоновой записи берем из всего плана, а не из недели: после первого текста план пересобирается, и они могут
-  // уехать ниже (ревью 02.12). Они стоят в карточке недели первыми, остальное раскладывается без них
+  // уехать ниже (ревью 02.12). Они стоят в неделе первыми, остальное раскладывается без них
   const vPishu = plan.vse.filter(s => pishu.includes(s.id))
-  const { eta, dalee } = razlozhit(plan.vse.filter(s => !pishu.includes(s.id)), ritm, n, napisano.length + vPishu.length)
-  const vidno = vse ? dalee : dalee.slice(0, NEDEL_VIDNO)
-  const skryto = dalee.slice(vidno.length).reduce((a, x) => a + x.length, 0)
-  const nachalo = plan.nedelyaNachalo ?? (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() - ((d.getDay() + 6) % 7) * DEN })()
+  const ochered = plan.vse.filter(s => !pishu.includes(s.id))
+  const { eta, dalee } = razlozhit(ochered, ritm, n, napisano.length + vPishu.length)
+  // запасной понедельник по Москве (как nachaloNedeli на сервере; сервер всегда отдает свой)
+  const nachalo = plan.nedelyaNachalo ?? (() => { const msk = new Date(Date.now() + 3 * 3600000); return Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate() - (msk.getUTCDay() + 6) % 7) - 3 * 3600000 })()
   // «Сегодня» только пока неделя не набрана: иначе спорит с «На эту неделю хватит» (дизайнер 02.12)
   // и пока пишется неделя: зеленое «Написать» рядом с записью сбивает
-  const segodnyaId = !nabrana && !pishu.length ? plan.segodnya?.id : undefined
+  // и только если она первая тема этой недели: тексты недели написаны, но не взяты (eta пуст), тогда «Сегодня» встало бы
+  // на будущий день (ревью 02.12)
+  const segodnyaId = !nabrana && !pishu.length && eta[0] && eta[0].id === plan.segodnya?.id ? eta[0].id : undefined
   const materials = isMaterials(me?.materials) ? me.materials : null
   // первый слот из пишущихся, который еще в плане, пишется сейчас; остальные ждут
-  const seychasId = plan.vse.find(s => pishu.includes(s.id))?.id
+  const seychasId = vPishu[0]?.id
+  const pishetsya = pishu.length > 0
 
   // пока пишется: перечитываем план раз в 8 с; когда кончилось, обновляем остаток текстов в меню
   const bylo = useRef(pishu.length > 0)
@@ -115,9 +119,17 @@ export default function Nedeli({ plan, ritm, napisat, onReload }: { plan: PlanDa
     } catch { setOsh(NEDELYA.sboy) }
     setBusy(false)
   }
+  return { iz, n, nabrana, vzyato, napisano, pishu, vPishu, ochered, eta, dalee, nachalo, segodnyaId, materials, seychasId, pishetsya, busy, osh, zapustit }
+}
+
+export default function Nedeli({ plan, ritm, napisat, onReload }: { plan: PlanDannye; ritm: 1 | 2 | 4; napisat: (s: PlanSlot) => void; onReload?: () => void }) {
+  const [vse, setVse] = useState(false)
+  const { iz, n, nabrana, vzyato, napisano, vPishu, eta, dalee, nachalo, segodnyaId, materials, seychasId, pishetsya, busy, osh, zapustit } = useNedelya(plan, ritm, onReload)
+  const pishu = plan.pishu || []
+  const vidno = vse ? dalee : dalee.slice(0, NEDEL_VIDNO)
+  const skryto = dalee.slice(vidno.length).reduce((a, x) => a + x.length, 0)
 
   if (!plan.vse.length && !vzyato.length && !napisano.length) return null
-  const pishetsya = pishu.length > 0
   return (
     <div className="mt-2">
       <div className="rounded-2xl bg-brand-card border border-brand-border px-3.5 py-2">

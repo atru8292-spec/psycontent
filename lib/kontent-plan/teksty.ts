@@ -28,6 +28,7 @@ export const PLAN_T = {
   nedelyaSled: (data: string) => `Следующая неделя · с ${data}`,
   nedelyaS: (data: string) => `Неделя с ${data}`,
   sdelano: 'Сделано',
+  dalshePlan: (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'ждет дальше в плане' : 'ждут дальше в плане'),
   izMysli: 'Текст из своей мысли',
   eshcheTem: (n: number) => `Еще ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'тема' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'темы' : 'тем'}`,
   oshibka: 'План не загрузился. Написать можно и без него',
