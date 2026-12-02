@@ -9,9 +9,10 @@ import { izmenitPlan, planV2 } from '@/lib/kontent-plan/db'
 import { hranimoeIz, type Hranimoe } from '@/lib/kontent-plan/plan'
 import { loadBranding } from '@/lib/carousel/server'
 import { isTemplateStyle } from '@/lib/carousel/styles'
-import { sobratObomne, sobratShapku, sobratTerapiyu, upakovkaIz, type Krug, type Upakovka } from '@/lib/upakovka/sborka'
+import { sobratObomne, sobratShapku, sobratTerapiyu, storisKakBylo, upakovkaIz, type Krug, type Upakovka } from '@/lib/upakovka/sborka'
+import { neVlezaet } from '@/lib/stories/render'
 import { napisatUpakovku } from '@/lib/upakovka/upakovka-ai'
-import { stilDlya } from '@/lib/upakovka/server'
+import { stilDlya, versiyaOformleniya } from '@/lib/upakovka/server'
 
 const KRUGI: Krug[] = ['terapiya', 'obomne']
 const vyzovy = new Map<string, number[]>()
@@ -33,8 +34,10 @@ async function sostoyanie(userId: string) {
     h, u, b,
     view: {
       v2: true, bol: h.osnova?.bol || null, zapis: h.osnova?.zapis || null, imyaProfilya: b.fullName,
-      fakty: u.fakty || null, shapka: u.shapka || null, krugi: u.krugi || {}, versiya: u.versiya || 0,
+      fakty: u.fakty || null, shapka: u.shapka || null, krugi: u.krugi || {}, versiya: versiyaOformleniya(b, u), pravki: !!u.pravki,
       stil: stil.style, foto: !!b.avatarPath, sobrano: !!u.krugi?.terapiya?.length,
+      // какие сторис не влезают в безопасную зону даже на минимальном кегле
+      dlinno: Object.fromEntries((['terapiya', 'obomne'] as Krug[]).map(k => [k, (u.krugi?.[k] || []).map(s => neVlezaet(s, stil.style, stil.fontPair))])),
     },
   }
 }
@@ -61,7 +64,8 @@ export async function POST(req: NextRequest) {
   try {
     if (body?.action === 'fakty' && body?.fakty && typeof body.fakty === 'object') {
       // факты проходят upakovkaIz (длины, допустимые значения); пропущенное просто не попадает в сторис
-      const ok = await izmenit(uid, u => ({ ...u, fakty: upakovkaIz({ fakty: body.fakty }).fakty || {} }))
+      // versiya растет: от имени зависит буква на обложке «Обо мне» (ревью 02.12)
+      const ok = await izmenit(uid, u => ({ ...u, fakty: upakovkaIz({ fakty: body.fakty }).fakty || {}, versiya: (u.versiya || 0) + 1 }))
       if (ok) serverTrack(uid, 'pack_facts_done', { skipped: Object.keys(upakovkaIz({ fakty: body.fakty }).fakty || {}).length < 6 })
       return NextResponse.json({ ok })
     }
@@ -76,11 +80,14 @@ export async function POST(req: NextRequest) {
       const f = s.u.fakty || {}
       const t = await napisatUpakovku({ bol, grani, metod: f.metod, profile: prof.data, userId: uid, knownNames: [f.imya, prof.data?.full_name].filter(Boolean).map(String) })
       if (!t) return NextResponse.json({ error: 'ne_vyshlo' }, { status: 502 })
-      const zapis = s.h.osnova?.zapis
-      const ok = await izmenit(uid, u => ({
-        ...u, teksty: t, krugi: { terapiya: sobratTerapiyu(u.fakty || {}, t, bol, zapis), obomne: sobratObomne(u.fakty || {}, t) },
-        shapka: sobratShapku(u.fakty || {}, t, zapis), versiya: (u.versiya || 0) + 1,
-      }))
+      // фраза и запись свежие, из плана в момент записи (ревью 02.12: модель думает до 30 с); шапку, поправленную руками, не трогаем
+      const ok = await izmenit(uid, (u, h) => {
+        const b2 = h.osnova?.bol || bol, z2 = h.osnova?.zapis
+        return {
+          ...u, teksty: t, krugi: { terapiya: sobratTerapiyu(u.fakty || {}, t, b2, z2), obomne: sobratObomne(u.fakty || {}, t, z2) },
+          shapka: u.shapkaRuchnaya && u.shapka ? u.shapka : sobratShapku(u.fakty || {}, t, z2), versiya: (u.versiya || 0) + 1, pravki: false,
+        }
+      })
       if (!ok) return NextResponse.json({ error: 'server_error' }, { status: 500 })
       return NextResponse.json((await sostoyanie(uid)).view)
     }
@@ -89,34 +96,38 @@ export async function POST(req: NextRequest) {
       // правка одной сторис: поля проходят ту же проверку, что хранимое; роль менять нельзя
       let okN = false
       const ok = await izmenit(uid, u => {
+        okN = false // повтор izmenitPlan после гонки: считаем заново
         const st = [...(u.krugi?.[krug] || [])]
         const i = body.n - 1, byla = st[i]
         const nov = upakovkaIz({ krugi: { [krug]: [{ ...body.story, rol: byla?.rol }] } }).krugi?.[krug]?.[0]
         if (!byla || !nov) return u
         okN = true; st[i] = nov
-        return { ...u, krugi: { ...u.krugi, [krug]: st }, versiya: (u.versiya || 0) + 1 }
+        return { ...u, krugi: { ...u.krugi, [krug]: st }, versiya: (u.versiya || 0) + 1, pravki: true }
       })
       if (ok && okN) serverTrack(uid, 'pack_story_edit', { krug })
       return NextResponse.json({ ok: ok && okN })
     }
-    if (body?.action === 'ubrat' && krug && Number.isInteger(body?.n)) {
+    // обложку (первую) убрать нельзя и на сервере (ревью 02.12)
+    if (body?.action === 'ubrat' && krug && Number.isInteger(body?.n) && body.n >= 2) {
       const ok = await izmenit(uid, u => {
         const st = (u.krugi?.[krug] || []).filter((_, i) => i !== body.n - 1)
-        return st.length >= 2 ? { ...u, krugi: { ...u.krugi, [krug]: st }, versiya: (u.versiya || 0) + 1 } : u
+        return st.length >= 2 ? { ...u, krugi: { ...u.krugi, [krug]: st }, versiya: (u.versiya || 0) + 1, pravki: true } : u
       })
       return NextResponse.json({ ok })
     }
-    if (body?.action === 'zanovo' && krug) {
-      // вернуть круг как было: собрать заново из фактов и прошлых текстов модели (без вызова модели)
+    if (body?.action === 'zanovo' && krug && Number.isInteger(body?.n)) {
+      // «Вернуть как было» под одной сторис: только она, той же роли, из фактов и прошлых текстов модели (ревью 02.12)
       const ok = await izmenit(uid, (u, h) => {
-        const s = u.teksty
-        if (!s) return u
-        return { ...u, krugi: { ...u.krugi, [krug]: krug === 'terapiya' ? sobratTerapiyu(u.fakty || {}, s, h.osnova?.bol || '', h.osnova?.zapis) : sobratObomne(u.fakty || {}, s) }, versiya: (u.versiya || 0) + 1 }
+        const st = [...(u.krugi?.[krug] || [])], byla = st[body.n - 1]
+        const nov = byla ? storisKakBylo(u, krug, byla.rol, h.osnova?.bol || '', h.osnova?.zapis) : null
+        if (!nov) return u
+        st[body.n - 1] = nov
+        return { ...u, krugi: { ...u.krugi, [krug]: st }, versiya: (u.versiya || 0) + 1 }
       })
       return NextResponse.json({ ok })
     }
     if (body?.action === 'shapka' && typeof body?.imya === 'string' && typeof body?.bio === 'string') {
-      return NextResponse.json({ ok: await izmenit(uid, u => ({ ...u, shapka: upakovkaIz({ shapka: { imya: body.imya, bio: body.bio } }).shapka })) })
+      return NextResponse.json({ ok: await izmenit(uid, u => ({ ...u, shapka: upakovkaIz({ shapka: { imya: body.imya, bio: body.bio } }).shapka, shapkaRuchnaya: true })) })
     }
     if (body?.action === 'stil' && isTemplateStyle(body?.style)) {
       const ok = await izmenit(uid, u => ({ ...u, stil: { style: body.style }, versiya: (u.versiya || 0) + 1 }))

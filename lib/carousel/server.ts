@@ -92,7 +92,7 @@ export async function loadBranding(db: SupabaseClient, userId: string): Promise<
 // Файл из приватного бакета как data URL (Satori принимает картинки так).
 // Путь у каждой загрузки свой (с меткой времени), поэтому кеш в памяти безопасен: слайдов много, фото одни.
 const photoCache = new Map<string, string>()
-async function photoDataUrl(db: SupabaseClient, path: string): Promise<string | null> {
+export async function photoDataUrl(db: SupabaseClient, path: string): Promise<string | null> {
   const hit = photoCache.get(path)
   if (hit) return hit
   try {

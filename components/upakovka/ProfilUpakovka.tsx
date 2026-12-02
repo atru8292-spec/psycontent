@@ -17,12 +17,12 @@ import { track } from '@/lib/track'
 type Fakty = { imya?: string; metod?: string; stazh?: string; obrazovanie?: string; gde?: string; gorod?: string; dlit?: number; cena?: number | null; otmena?: string; znakomstvo?: boolean; skolko?: string }
 export type UpakView = {
   v2: boolean; bol: string | null; imyaProfilya: string; fakty: Fakty | null; shapka: { imya: string; bio: string } | null
-  krugi: Record<string, { rol: string }[]>; versiya: number; stil: string; foto: boolean; sobrano: boolean
+  krugi: Record<string, { rol: string }[]>; versiya: string; stil: string; foto: boolean; sobrano: boolean; pravki: boolean; dlinno: Record<string, boolean[]>
 }
 const TIHO = 'h-11 -ml-2 px-2 rounded-xl text-[15px] font-semibold text-brand-text-secondary inline-flex items-center gap-1.5 hover:bg-brand-soft-2 cursor-pointer disabled:opacity-40'
 const POLE = 'w-full rounded-xl bg-brand-card border border-brand-border px-3 text-[16px] text-brand-text placeholder:text-brand-muted focus:outline-none focus:border-brand-accent'
 const post = (body: Record<string, unknown>) => fetch('/api/upakovka', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
-export const pngUrl = (krug: string, n: number, v: number) => `/api/upakovka/png?krug=${krug}&n=${n}&v=${v}`
+export const pngUrl = (krug: string, n: number, v: string) => `/api/upakovka/png?krug=${krug}&n=${n}&v=${v}`
 
 function Chips<T extends string>({ id, label, var: vs, value, onChange }: { id: string; label: string; var: { v: T; imya: string }[]; value: T | undefined; onChange: (v: T) => void }) {
   return (
@@ -49,19 +49,25 @@ export default function ProfilUpakovka() {
   const [sbor, setSbor] = useState<'' | 'idet' | 'osh' | 'chasto' | 'netBoli'>('')
   const [shapka, setShapka] = useState({ imya: '', bio: '' })
   const [kop, setKop] = useState<'' | 'imya' | 'bio'>('')
+  const [shSave, setShSave] = useState<'' | 'ok' | 'osh'>('')
+  const [tochno, setTochno] = useState(false) // подтверждение пересборки, если сторис правили руками
   const rec = useVoiceRecorder(t => setF(x => ({ ...x, metod: appendVoiceText(x.metod || '', t) })), { purpose: 'osnova' })
 
-  const zagruzit = () => fetch('/api/upakovka').then(r => (r.ok ? r.json() : Promise.reject())).then((j: UpakView) => {
+  // keep: после смены стиля шапку на экране не трогаем (ревью 02.12: правка затиралась раньше, чем доходило сохранение)
+  const zagruzit = (keep = false) => fetch('/api/upakovka').then(r => (r.ok ? r.json() : Promise.reject())).then((j: UpakView) => {
     if (!j.v2) { router.replace('/dashboard/make'); return }
     setD(j); setErr(false)
-    setF(j.fakty || { imya: j.imyaProfilya || '' })
-    if (j.shapka) setShapka(j.shapka)
-    setShag(j.sobrano ? null : 0)
+    if (!keep) {
+      setF(j.fakty || { imya: j.imyaProfilya || '' })
+      if (j.shapka) setShapka(j.shapka)
+      setShag(j.sobrano ? null : 0)
+    }
   }).catch(() => setErr(true))
   useEffect(() => { zagruzit() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (p: Partial<Fakty>) => setF(x => ({ ...x, ...p }))
   const sobrat = async () => {
+    setTochno(false)
     setSbor('idet')
     const r1 = await post({ action: 'fakty', fakty: f })
     if (!r1 || !r1.ok) { setSbor('osh'); return }
@@ -76,18 +82,23 @@ export default function ProfilUpakovka() {
     const t = shapka[pole]
     try { await navigator.clipboard.writeText(t); setKop(pole); track('pack_copy', { field: pole }); setTimeout(() => setKop(''), 2000) } catch {}
   }
-  const sohranitShapku = () => { post({ action: 'shapka', imya: shapka.imya, bio: shapka.bio }) }
+  const sohranitShapku = async () => {
+    if (d?.shapka && d.shapka.imya === shapka.imya && d.shapka.bio === shapka.bio) return
+    const r = await post({ action: 'shapka', imya: shapka.imya, bio: shapka.bio })
+    const j = r && r.ok ? await r.json().catch(() => null) : null
+    if (j?.ok) { setShSave('ok'); setD(x => (x ? { ...x, shapka: { ...shapka } } : x)); setTimeout(() => setShSave(''), 2000) } else setShSave('osh')
+  }
   const stil = async (style: string) => {
     if (!d || style === d.stil) return
     setD({ ...d, stil: style })
     const r = await post({ action: 'stil', style })
-    if (r && r.ok) zagruzit()
+    if (r && r.ok) zagruzit(true)
   }
 
   const PAD = 'px-4 pt-3 lg:px-12 lg:pt-11 pb-10 xl:max-w-[752px]'
-  if (err) return <div className={PAD}><p className="text-[15px] text-brand-text">{UPAK_T.neVyshlo}</p><button type="button" onClick={zagruzit} className={`mt-3 ${BTN_S}`}>Еще раз</button></div>
+  if (err) return <div className={PAD}><p className="text-[15px] text-brand-text">{UPAK_T.neVyshlo}</p><button type="button" onClick={() => zagruzit()} className={`mt-3 ${BTN_S}`}>{UPAK_T.eshche}</button></div>
   if (!d) return <div className={PAD}><Loader2 className="w-5 h-5 animate-spin text-brand-muted" /></div>
-  if (!d.bol) return <div className={PAD}><p className="text-[15px] text-brand-text">{UPAK_T.netBoli}</p><Link href="/dashboard/osnova" className={`mt-3 ${BTN_P}`}>Выбрать</Link></div>
+  if (!d.bol) return <div className={PAD}><p className="text-[15px] text-brand-text">{UPAK_T.netBoli}</p><Link href="/dashboard/osnova" className={`mt-3 ${BTN_P}`}>{UPAK_T.vybrat}</Link></div>
 
   // ---------- анкета ----------
   if (shag !== null) {
@@ -165,13 +176,14 @@ export default function ProfilUpakovka() {
                   <span className={`text-[13px] tabular-nums ${shapka[pole].length > max ? 'text-brand-text' : 'text-brand-muted'}`}>{shapka[pole].length}/{max}</span>
                 </div>
                 {pole === 'imya' && <p className="text-[13px] text-brand-muted">{UPAK_T.shapkaImyaPod}</p>}
-                <textarea id={`u-sh-${pole}`} value={shapka[pole]} rows={pole === 'imya' ? 1 : 3} onChange={e => setShapka(s => ({ ...s, [pole]: e.target.value.slice(0, max + 20) }))} onBlur={sohranitShapku}
+                <textarea id={`u-sh-${pole}`} value={shapka[pole]} rows={pole === 'imya' ? 1 : 3} maxLength={max} onChange={e => setShapka(s => ({ ...s, [pole]: e.target.value.slice(0, max) }))} onBlur={sohranitShapku}
                   className={`mt-1.5 py-2.5 resize-none leading-6 ${POLE}`} />
                 <button type="button" onClick={() => kopirovat(pole)} className={TIHO}>{kop === pole ? <><Check className="w-4 h-4" />{UPAK_T.skopirovano}</> : <><Copy className="w-4 h-4" />{UPAK_T.skopirovat}</>}</button>
               </div>
             )
           })}
         </div>
+        <p role="status" className="mt-1 min-h-5 text-[13px] text-brand-muted">{shSave === 'ok' ? UPAK_T.sohraneno : shSave === 'osh' ? UPAK_T.neVyshlo : ''}</p>
       </section>
 
       <section className="mt-7" aria-labelledby="u-akt">
@@ -212,8 +224,17 @@ export default function ProfilUpakovka() {
 
       <div className="mt-6 flex flex-wrap gap-x-4">
         <button type="button" onClick={() => setShag(0)} className={TIHO}>{UPAK_T.fakty}</button>
-        <button type="button" disabled={sbor === 'idet'} onClick={sobrat} className={TIHO}>{sbor === 'idet' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}{UPAK_T.zanovo}</button>
+        <button type="button" disabled={sbor === 'idet'} onClick={() => (d.pravki ? setTochno(true) : sobrat())} className={TIHO}>{sbor === 'idet' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}{UPAK_T.zanovo}</button>
       </div>
+      {tochno && (
+        <div role="alertdialog" aria-label={UPAK_T.zanovoTochno} className="mt-2 rounded-2xl border border-brand-border bg-brand-card p-4">
+          <p className="text-[15px] text-brand-text">{UPAK_T.zanovoTochno}</p>
+          <div className="mt-2 flex flex-wrap gap-x-4">
+            <button type="button" onClick={sobrat} className="h-11 font-semibold text-brand-accent cursor-pointer">{UPAK_T.zanovoDa}</button>
+            <button type="button" onClick={() => setTochno(false)} className={TIHO}>{UPAK_T.otmena2}</button>
+          </div>
+        </div>
+      )}
       {sbor && sbor !== 'idet' && <p role="status" className="mt-2 text-[14px] text-brand-text">{UPAK_T[sbor === 'osh' ? 'oshibka' : sbor]}</p>}
     </div>
   )

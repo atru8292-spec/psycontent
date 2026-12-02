@@ -15,7 +15,12 @@ type Story = { rol: string; zag?: string; punkty?: string[]; tekst?: string; pla
 const TIHO = 'h-11 -ml-2 px-2 rounded-xl text-[15px] font-semibold text-brand-text-secondary inline-flex items-center gap-1.5 hover:bg-brand-soft-2 cursor-pointer disabled:opacity-40'
 const POLE = 'w-full rounded-xl bg-brand-card border border-brand-border px-3 py-2.5 text-[16px] leading-6 text-brand-text placeholder:text-brand-muted focus:outline-none focus:border-brand-accent resize-none'
 const post = (body: Record<string, unknown>) => fetch('/api/upakovka', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
-const POLYA: (keyof Story)[] = ['zag', 'punkty', 'tekst', 'plashka', 'cifra', 'podpis']
+// поля по роли и пределы длины: копия POLYA_ROLI и DLINA из lib/upakovka/sborka.ts (там сервер, тут экран без тяжелых модулей)
+const POLYA_ROLI: Record<string, (keyof Story)[]> = {
+  oblozhka: ['zag', 'podpis'], spisok: ['zag', 'punkty'], shagi: ['zag', 'punkty', 'plashka'], fakt: ['zag', 'cifra', 'podpis'],
+  pravila: ['zag', 'punkty'], cena: ['zag', 'cifra', 'podpis'], deystvie: ['zag', 'tekst'], foto: ['zag', 'podpis'], tekst: ['zag', 'tekst'],
+}
+const DLINA: Record<string, number> = { zag: 60, punkty: 400, tekst: 240, plashka: 100, cifra: 12, podpis: 140 }
 
 function mozhnoShare(): boolean {
   try {
@@ -26,7 +31,8 @@ function mozhnoShare(): boolean {
 
 export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
   const [st, setSt] = useState<Story[] | null>(null)
-  const [v, setV] = useState(0)
+  const [v, setV] = useState('')
+  const [dlinno, setDlinno] = useState<boolean[]>([])
   const [err, setErr] = useState(false)
   const [i, setI] = useState(0)
   const [pravka, setPravka] = useState<Story | null>(null)
@@ -39,7 +45,7 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
   const zagruzit = useCallback(() => fetch('/api/upakovka').then(r => (r.ok ? r.json() : Promise.reject())).then(j => {
     const s = j?.krugi?.[krug] as Story[] | undefined
     if (!s?.length) { setErr(true); return }
-    setSt(s); setV(j.versiya || 0); setErr(false); setI(x => Math.min(x, s.length - 1))
+    setSt(s); setV(String(j.versiya || '')); setDlinno(j?.dlinno?.[krug] || []); setErr(false); setI(x => Math.min(x, s.length - 1))
   }).catch(() => setErr(true)), [krug])
   useEffect(() => { zagruzit(); setShare(mozhnoShare()) }, [zagruzit])
 
@@ -105,9 +111,10 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
           <img key={`${i}-${v}`} src={pngUrl(krug, i + 1, v)} alt={`Сторис ${i + 1}: ${s.zag || ''}`} width={1080} height={1920} className="w-full max-w-[320px] h-auto rounded-2xl border border-brand-border bg-brand-card" />
           <div className="mt-2 flex flex-wrap justify-center gap-x-3">
             <button type="button" onClick={() => { setPravka({ ...s }); setOsh(false) }} className={TIHO}>{UPAK_T.pravit}</button>
-            {st.length > 2 && s.rol !== 'oblozhka' && <button type="button" disabled={busy} onClick={() => deystvie('ubrat')} className={TIHO}>{UPAK_T.ubrat}</button>}
+            {st.length > 2 && i > 0 && <button type="button" disabled={busy} onClick={() => deystvie('ubrat')} className={TIHO}>{UPAK_T.ubrat}</button>}
             <button type="button" disabled={busy} onClick={() => deystvie('zanovo')} className={TIHO}>{UPAK_T.vernut}</button>
           </div>
+          {dlinno[i] && <p role="status" className="mt-1 max-w-[320px] text-center text-[14px] leading-5 text-brand-text">{UPAK_T.dlinno}</p>}
           {osh && <p role="status" className="text-[14px] text-brand-text">{UPAK_T.neVyshlo}</p>}
         </div>
 
@@ -131,12 +138,12 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
         footer={<button type="button" disabled={busy} onClick={sohranitPravku} className={`w-full ${BTN_P}`}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : UPAK_T.sohranit}</button>}>
         {pravka && (
           <div className="space-y-4 pb-2">
-            {POLYA.filter(p => pravka[p] !== undefined).map(p => (
+            {(POLYA_ROLI[pravka.rol] || []).map(p => (
               <label key={p} className="block">
                 <span className="text-[14px] font-semibold text-brand-text">{UPAK_T.pole[p]}</span>
                 {p === 'punkty'
-                  ? <textarea id={`u-p-${p}`} rows={5} value={(pravka.punkty || []).join('\n')} onChange={e => setPravka({ ...pravka, punkty: e.target.value.split('\n').slice(0, 6) })} className={`mt-1.5 ${POLE}`} />
-                  : <textarea id={`u-p-${p}`} rows={p === 'tekst' ? 4 : 2} value={String(pravka[p] || '')} onChange={e => setPravka({ ...pravka, [p]: e.target.value })} className={`mt-1.5 ${POLE}`} />}
+                  ? <textarea id={`u-p-${p}`} rows={5} maxLength={DLINA.punkty} value={(pravka.punkty || []).join('\n')} onChange={e => setPravka({ ...pravka, punkty: e.target.value.split('\n').slice(0, 5) })} className={`mt-1.5 ${POLE}`} />
+                  : <textarea id={`u-p-${p}`} rows={p === 'tekst' ? 4 : 2} maxLength={DLINA[p]} value={String(pravka[p] || '')} onChange={e => setPravka({ ...pravka, [p]: e.target.value })} className={`mt-1.5 ${POLE}`} />}
               </label>
             ))}
             {osh && <p role="status" className="text-[14px] text-brand-text">{UPAK_T.neVyshlo}</p>}

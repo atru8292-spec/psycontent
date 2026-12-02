@@ -57,7 +57,7 @@ export function proverenyeTeksty(r: any): TekstyModeli | null {
   if (bol) bol = bol[0].toUpperCase() + bol.slice(1)
   const kak = chist(r.kakRabotayu, 260)
   const t: TekstyModeli = {
-    tema: tema && !TERMINY.test(tema) ? tema : '',
+    tema: tema && !TERMINY.test(tema) && !ZATERTO.test(tema) ? tema : '',
     bolKoroche: bol,
     sChem: spisok(r.sChem, 70, 4, vKavychkah),
     kakRabotayu: kak && !plohaya(kak) && !TERMINY.test(kak) ? kak : '',

@@ -5,6 +5,7 @@ import { getSessionUser } from '@/lib/auth'
 import { getSupabaseAdmin } from '@/lib/generation/db'
 import { errTag } from '@/lib/safe-error'
 import { planV2 } from '@/lib/kontent-plan/db'
+import { mozhnoRisovat } from '@/lib/upakovka/server'
 import { hranimoeIz } from '@/lib/kontent-plan/plan'
 import { IKONY, type Ikona } from '@/lib/stories/render'
 import { pngCover, pngStory } from '@/lib/upakovka/server'
@@ -13,6 +14,7 @@ export async function GET(req: NextRequest) {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   if (!planV2(user.email)) return NextResponse.json({ error: 'off' }, { status: 404 })
+  if (!mozhnoRisovat(user.id, 1)) return NextResponse.json({ error: 'slishkom_chasto' }, { status: 429 })
   const q = req.nextUrl.searchParams
   try {
     const db = getSupabaseAdmin()

@@ -1,6 +1,7 @@
 // Упаковка профиля без базы и без модели: npx tsx scripts/test-upakovka.ts
 import assert from 'node:assert/strict'
-import { upakovkaIz, sobratTerapiyu, sobratObomne, sobratShapku, type Fakty, type TekstyModeli } from '../lib/upakovka/sborka'
+import { upakovkaIz, sobratTerapiyu, sobratObomne, sobratShapku, storisKakBylo, type Fakty, type TekstyModeli } from '../lib/upakovka/sborka'
+import { neVlezaet } from '../lib/stories/render'
 import { proverenyeTeksty } from '../lib/upakovka/upakovka-ai'
 
 let n = 0
@@ -19,7 +20,7 @@ ok('хранимое чистится: значения из списка, дл�
 
 ok('круг «Терапия»: пропущенный факт не дает сторис, цена с пробелом, действие по записи', () => {
   const pusto = sobratTerapiyu({}, T, 'Для тех, кто ждет', undefined)
-  assert.deepEqual(pusto.map(s => s.rol), ['oblozhka', 'spisok', 'shagi', 'deystvie'], 'без фактов только обложка, список, встреча и действие')
+  assert.deepEqual(pusto.map(s => s.rol), ['oblozhka', 'spisok', 'shagi'], 'без фактов и без записи: обложка, список, встреча, в директ не зовем')
   const f: Fakty = { cena: 4000, dlit: 50, otmena: '24', znakomstvo: true, skolko: '10-20', gde: 'oba', gorod: 'Казань' }
   const st = sobratTerapiyu(f, T, 'Для тех, кто ждет', { kak: 'tg', adres: '@anna_psy' })
   assert.deepEqual(st.map(s => s.rol), ['oblozhka', 'spisok', 'shagi', 'fakt', 'pravila', 'cena', 'deystvie'])
@@ -52,6 +53,26 @@ ok('тексты модели через код: реклама, «не X, а Y�
   assert.equal(t.kakRabotayu, '')
   assert.deepEqual(t.sKem, ['С теми, кто не спит'])
   assert.equal(proverenyeTeksty({}), null)
+})
+
+ok('ревью 02.12: без выдуманных фактов, поля по роли, одна сторис как было, длинное видно', () => {
+  const st = sobratTerapiyu({ skolko: 'polgoda' }, T, 'Для тех', { kak: 'direct' })
+  const fakt = st.find(s => s.rol === 'fakt')!
+  assert.ok(!/недел|надежно|раз в/i.test(`${fakt.cifra} ${fakt.podpis}`), `выдумка: ${fakt.podpis}`)
+  assert.ok(!st.some(s => s.plashka), 'плашки «запрос формулировать не нужно» нет')
+  assert.equal(sobratObomne({ imya: 'Анна' }, T, { kak: 'net' }).some(s => s.rol === 'deystvie'), false, 'без записи «Обо мне» не зовет')
+  // чужие поля на роли выкидываются, длины режутся
+  const u = upakovkaIz({ krugi: { terapiya: [{ rol: 'cena', cifra: '4 000 ₽', punkty: ['взлом'], tekst: 'x'.repeat(500), zag: 'Я'.repeat(200) }] } })
+  const c = u.krugi!.terapiya![0]
+  assert.equal(c.punkty, undefined); assert.equal(c.tekst, undefined); assert.equal(c.zag!.length, 60)
+  assert.equal(upakovkaIz({ krugi: { terapiya: [{ rol: 'spisok', punkty: Array(9).fill('пункт') }] } }).krugi!.terapiya![0].punkty!.length, 5)
+  // «Вернуть как было» берет сторис той же роли
+  const kb = storisKakBylo({ fakty: { cena: 3000 }, teksty: T }, 'terapiya', 'cena', 'Для тех', { kak: 'direct' })!
+  assert.equal(kb.cifra, '3 000 ₽')
+  assert.equal(storisKakBylo({ teksty: undefined }, 'terapiya', 'cena', '', undefined), null)
+  // длинная сторис видна, обычная нет
+  assert.equal(neVlezaet({ rol: 'spisok', zag: 'С чем приходят', punkty: T.sChem }, 't_zametki'), false)
+  assert.equal(neVlezaet({ rol: 'spisok', zag: 'С чем приходят', punkty: Array(5).fill('очень длинный пункт про то, что со мной происходит каждый вечер, когда я одна') }, 't_zametki'), true)
 })
 
 console.log(`все ${n} проверок упаковки прошли`)

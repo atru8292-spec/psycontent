@@ -6,6 +6,7 @@ import { getSupabaseAdmin } from '@/lib/generation/db'
 import { errTag } from '@/lib/safe-error'
 import { serverTrack } from '@/lib/track-server'
 import { planV2 } from '@/lib/kontent-plan/db'
+import { mozhnoRisovat } from '@/lib/upakovka/server'
 import { hranimoeIz } from '@/lib/kontent-plan/plan'
 import { loadBranding } from '@/lib/carousel/server'
 import { makeZip } from '@/lib/carousel/zip'
@@ -15,6 +16,7 @@ export async function GET(req: NextRequest) {
   const user = await getSessionUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   if (!planV2(user.email)) return NextResponse.json({ error: 'off' }, { status: 404 })
+  if (!mozhnoRisovat(user.id, 9)) return NextResponse.json({ error: 'slishkom_chasto' }, { status: 429 })
   const krug = req.nextUrl.searchParams.get('krug')
   if (krug !== 'terapiya' && krug !== 'obomne') return NextResponse.json({ error: 'bad_request' }, { status: 400 })
   try {

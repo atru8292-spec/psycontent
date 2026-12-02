@@ -56,10 +56,11 @@ function Stroki({ b, f, color, align = 'left', upper }: { b: Block; f: FontRef; 
 }
 
 // маркер пункта по виду: номер (Редакция), серый кружок чек-листа (Заметки, первый отмечен), тонкое тире-точка (Воздух)
-function Marker({ look, i, pal, size, rol }: { look: Look; i: number; pal: Palette; size: number; rol: Rol }) {
+function Marker({ look, i, pal, size, rol, f }: { look: Look; i: number; pal: Palette; size: number; rol: Rol; f: FontRef }) {
   const d = Math.round(size * 0.72)
   if (look === 'redakciya' || rol === 'shagi') {
-    return <div style={{ display: 'flex', width: Math.round(size * 1.5), flexShrink: 0, fontFamily: 'Onest', fontWeight: 700, fontSize: Math.round(size * 0.9), color: pal.accent, lineHeight: `${Math.round(size * 1.25)}px` }}>{String(i + 1).padStart(2, '0')}</div>
+    // номер шрифтом пары стиля (ревью 02.12: Onest 700 есть не во всех стилях, номера выходили запасным шрифтом)
+    return <div style={{ display: 'flex', width: Math.round(size * 1.5), flexShrink: 0, ...fam(f), fontSize: Math.round(size * 0.9), color: pal.accent, lineHeight: `${Math.round(size * 1.25)}px` }}>{String(i + 1).padStart(2, '0')}</div>
   }
   if (look === 'zametki') {
     const on = rol === 'pravila' || i === 0
@@ -75,7 +76,7 @@ function Marker({ look, i, pal, size, rol }: { look: Look; i: number; pal: Palet
 }
 
 // верх зоны: служебная строка вида
-function Shapka({ look, pal, nomer, vsego, krug, small, data }: { look: Look; pal: Palette; nomer: number; vsego: number; krug: string; small: FontRef; data?: string }) {
+function Shapka({ look, pal, nomer, vsego, krug, small, big, data }: { look: Look; pal: Palette; nomer: number; vsego: number; krug: string; small: FontRef; big: FontRef; data?: string }) {
   const tiho = mix(pal.text, pal.bg, 0.45)
   if (look === 'zametki') {
     return (
@@ -89,7 +90,7 @@ function Shapka({ look, pal, nomer, vsego, krug, small, data }: { look: Look; pa
     return (
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <div style={{ display: 'flex', fontFamily: 'Onest', fontWeight: 700, fontSize: 64, color: pal.accent, lineHeight: '64px' }}>{String(nomer).padStart(2, '0')}</div>
+          <div style={{ display: 'flex', ...fam(big), fontSize: 64, color: pal.accent, lineHeight: '64px' }}>{String(nomer).padStart(2, '0')}</div>
           <div style={{ display: 'flex', ...fam(small), fontSize: 34, color: tiho, textTransform: 'uppercase', letterSpacing: 3 }}>{krug}</div>
         </div>
         <div style={{ display: 'flex', height: 4, background: pal.text, marginTop: 18 }} />
@@ -149,7 +150,7 @@ export function renderStory(a: Args) {
         <div key="l" style={{ display: 'flex', flexDirection: 'column', marginTop: 56 }}>
           {vse.paras.map((p, i) => (
             <div key={i} style={{ display: 'flex', flexDirection: 'row', marginTop: i ? Math.round(vse.size * 0.55) : 0 }}>
-              <Marker look={look} i={i} pal={pal} size={vse.size} rol={s.rol} />
+              <Marker look={look} i={i} pal={pal} size={vse.size} rol={s.rol} f={big} />
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {p.map((l, j) => <div key={j} style={{ display: 'flex', ...fam(small), fontSize: vse.size, lineHeight: `${Math.round(vse.size * 1.25)}px`, color: pal.text, whiteSpace: 'nowrap' }}>{lineText(l)}</div>)}
               </div>
@@ -175,7 +176,7 @@ export function renderStory(a: Args) {
     <div style={{ display: 'flex', width: SW, height: SH, background: pal.bg, position: 'relative' }}>
       {look === 'redakciya' && <div style={{ display: 'flex', position: 'absolute', left: 0, top: 0, width: 24, height: SH, background: pal.accent }} />}
       <div style={{ display: 'flex', flexDirection: 'column', position: 'absolute', left: ZONA.x, top: ZONA.y, width: ZONA.w, height: ZONA.h }}>
-        <Shapka look={look} pal={pal} nomer={a.nomer} vsego={a.vsego} krug={a.krug} small={small} data={a.data} />
+        <Shapka look={look} pal={pal} nomer={a.nomer} vsego={a.vsego} krug={a.krug} small={small} big={big} data={a.data} />
         {kids}
         {kursor && <div style={{ display: 'flex', width: 8, height: 64, background: '#E2B100', marginTop: 24, borderRadius: 4 }} />}
       </div>
@@ -202,18 +203,33 @@ const PUTI: Record<Exclude<Ikona, 'obomne'>, string[]> = {
 export function renderCover(a: { ikona: Ikona; style: TemplateStyle; colors?: Partial<Palette> | null; bukva?: string; fontPair?: number }) {
   const { pal } = resolvePalette(a.style, a.colors)
   const pair = PAIRS[a.style][a.fontPair || 0] || PAIRS[a.style][0]
-  // фон обложки акцентом, рисунок фоном палитры: контраст как у текста на акценте; не хватает: наоборот
+  // фон обложки акцентом, рисунок фоном палитры
   const fon = pal.accent, linia = pal.bg
-  const svgK = 600 / 600
   return (
     <div style={{ display: 'flex', width: COVER, height: COVER, background: fon, alignItems: 'center', justifyContent: 'center' }}>
       {a.ikona === 'obomne'
         ? <div style={{ display: 'flex', ...fam(pair.big), fontSize: 460, color: linia, lineHeight: '1' }}>{(a.bukva || 'Я').slice(0, 1).toUpperCase()}</div>
         : (
-          <svg width={600 * svgK} height={600 * svgK} viewBox="0 0 600 600">
+          <svg width={600} height={600} viewBox="0 0 600 600">
             {PUTI[a.ikona].map((d, i) => <path key={i} d={d} fill="none" stroke={linia} strokeWidth={34} strokeLinecap="round" strokeLinejoin="round" />)}
           </svg>
         )}
     </div>
   )
+}
+
+// Не влезает ли сторис в безопасную зону при минимальных кеглях (те же расчеты, что у renderStory): экран показывает
+// «Сторис длинновата, сократи» (ревью 02.12: overflow от подгонки раньше никто не смотрел)
+export function neVlezaet(story: Story, style: TemplateStyle, fontPair = 0): boolean {
+  const pair = PAIRS[style][fontPair] || PAIRS[style][0]
+  const small = pair.small, s = story
+  const capsOk = !!pair.big.upper && (s.zag || '').split(/\s+/).length <= 6
+  const zag = s.zag ? fitBlock(s.zag, st({ ...pair.big, upper: capsOk }, capsOk ? 1.12 : 1.2, 0.3, true), ZONA.w, s.rol === 'oblozhka' ? 680 : 480, 96, 96) : null
+  if (zag?.overflow) return true
+  const ost = ZONA.h - 140 - (zag?.height || 0) - 120
+  if (s.punkty?.length && fitBlock(s.punkty.join('\n'), st(small, 1.25, 0.55), ZONA.w - 130, Math.max(300, ost - (s.plashka ? 320 : 0) - (s.cifra ? 300 : 0)), 48, 48).overflow) return true
+  if (s.tekst && fitBlock(s.tekst, st(small, 1.3), ZONA.w, Math.max(300, ost - (s.plashka ? 260 : 0)), 48, 48).overflow) return true
+  if (s.podpis && fitBlock(s.podpis, st(small, 1.3), ZONA.w, 420, 48, 48).overflow) return true
+  if (s.plashka && fitBlock(s.plashka, st(small, 1.25), ZONA.w - 96, 260, 48, 48).overflow) return true
+  return false
 }

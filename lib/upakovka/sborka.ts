@@ -1,5 +1,5 @@
 // Упаковка профиля (02.12, решения Арины; спецификация designer-psycont; данные _знания/разборы/AKTUALNOE-ZAKREPY-2026-12-01.md
-// и shapki/00-SHAPKI-RAZBOR.md). Хранится в content_plans.plan.osnova.upakovka (без миграции).
+// и shapki/00-SHAPKI-RAZBOR.md). Хранится в content_plans.plan.upakovka (без миграции).
 // Факты психолога (цена, правила, образование, стаж, куда записываться) код ставит в сторис дословно; модель пишет только
 // живые куски (с чем приходят, как я работаю, шаги первой встречи, короткая фраза для шапки) и не видит имени.
 // Чистые функции: проверка хранимого и сборка кругов из фактов и текстов модели.
@@ -32,19 +32,28 @@ export type Upakovka = {
   shapka?: { imya: string; bio: string }
   stil?: { style: TemplateStyle; fontPair?: number }
   versiya?: number                          // растет с каждой правкой: адрес картинок меняется, кеш браузера не мешает
+  pravki?: boolean                          // сторис правили руками: пересборка спрашивает подтверждение
+  shapkaRuchnaya?: boolean                  // шапку правили руками: пересборка ее не трогает
 }
 
-const S = (x: unknown, n: number) => (typeof x === 'string' ? chistit(x).slice(0, n) : '')
+const S = (x: unknown, n: number) => (typeof x === 'string' ? chistit(x.slice(0, n * 2)).slice(0, n) : '')
 const ROLI = ['oblozhka', 'spisok', 'shagi', 'fakt', 'pravila', 'cena', 'deystvie', 'foto', 'tekst']
+// какие поля у какой роли (экран правки показывает те же) и сколько знаков в них влезает в безопасную зону
+export const POLYA_ROLI: Record<string, (keyof Story)[]> = {
+  oblozhka: ['zag', 'podpis'], spisok: ['zag', 'punkty'], shagi: ['zag', 'punkty', 'plashka'], fakt: ['zag', 'cifra', 'podpis'],
+  pravila: ['zag', 'punkty'], cena: ['zag', 'cifra', 'podpis'], deystvie: ['zag', 'tekst'], foto: ['zag', 'podpis'], tekst: ['zag', 'tekst'],
+}
+export const DLINA: Record<string, number> = { zag: 60, punkt: 70, tekst: 240, plashka: 100, cifra: 12, podpis: 140 }
 function storyIz(x: any): Story | null {
   if (!x || typeof x !== 'object' || !ROLI.includes(x.rol)) return null
   const s: Story = { rol: x.rol }
-  if (S(x.zag, 80)) s.zag = S(x.zag, 80)
-  if (Array.isArray(x.punkty)) { const p = x.punkty.map((v: unknown) => S(v, 90)).filter(Boolean).slice(0, 6); if (p.length) s.punkty = p }
-  if (S(x.tekst, 260)) s.tekst = S(x.tekst, 260)
-  if (S(x.plashka, 120)) s.plashka = S(x.plashka, 120)
-  if (S(x.cifra, 16)) s.cifra = S(x.cifra, 16)
-  if (S(x.podpis, 160)) s.podpis = S(x.podpis, 160)
+  const mozhno = new Set(POLYA_ROLI[x.rol])
+  if (mozhno.has('zag') && S(x.zag, DLINA.zag)) s.zag = S(x.zag, DLINA.zag)
+  if (mozhno.has('punkty') && Array.isArray(x.punkty)) { const p = x.punkty.slice(0, 10).map((v: unknown) => S(v, DLINA.punkt)).filter(Boolean).slice(0, 5); if (p.length) s.punkty = p }
+  if (mozhno.has('tekst') && S(x.tekst, DLINA.tekst)) s.tekst = S(x.tekst, DLINA.tekst)
+  if (mozhno.has('plashka') && S(x.plashka, DLINA.plashka)) s.plashka = S(x.plashka, DLINA.plashka)
+  if (mozhno.has('cifra') && S(x.cifra, DLINA.cifra)) s.cifra = S(x.cifra, DLINA.cifra)
+  if (mozhno.has('podpis') && S(x.podpis, DLINA.podpis)) s.podpis = S(x.podpis, DLINA.podpis)
   return s
 }
 export function upakovkaIz(raw: unknown): Upakovka {
@@ -67,7 +76,7 @@ export function upakovkaIz(raw: unknown): Upakovka {
   }
   if (o.teksty && typeof o.teksty === 'object') {
     const t = o.teksty
-    const arr = (x: unknown, n: number, m: number) => (Array.isArray(x) ? x.map(v => S(v, n)).filter(Boolean).slice(0, m) : [])
+    const arr = (x: unknown, n: number, m: number) => (Array.isArray(x) ? x.slice(0, m * 2).map(v => S(v, n)).filter(Boolean).slice(0, m) : [])
     out.teksty = { tema: S(t.tema, 40), bolKoroche: S(t.bolKoroche, 70), sChem: arr(t.sChem, 70, 5), kakRabotayu: S(t.kakRabotayu, 240), vstrecha: arr(t.vstrecha, 70, 4), sKem: arr(t.sKem, 70, 4) }
   }
   if (o.krugi && typeof o.krugi === 'object') {
@@ -78,32 +87,37 @@ export function upakovkaIz(raw: unknown): Upakovka {
   if (o.shapka && typeof o.shapka === 'object') out.shapka = { imya: S(o.shapka.imya, 64), bio: String(o.shapka.bio || '').split('\n').map(l => S(l, 150)).filter(Boolean).slice(0, 4).join('\n').slice(0, 150) }
   if (o.stil && isTemplateStyle(o.stil.style)) out.stil = { style: o.stil.style, ...(Number.isInteger(o.stil.fontPair) ? { fontPair: o.stil.fontPair } : {}) }
   if (Number.isInteger(o.versiya)) out.versiya = o.versiya
+  if (o.pravki === true) out.pravki = true
+  if (o.shapkaRuchnaya === true) out.shapkaRuchnaya = true
   return out
 }
 
 const STAZH: Record<Stazh, string> = { do2: 'Практикую до 2 лет', '2-5': 'Практикую 2-5 лет', '5-10': 'Практикую больше 5 лет', '10+': 'Практикую больше 10 лет' }
 const STAZH_KOROTKO: Record<Stazh, string> = { do2: '', '2-5': '2-5 лет практики', '5-10': '5+ лет практики', '10+': '10+ лет практики' }
+// только то, что она выбрала, без новых фактов (ревью 02.12: «раз в неделю» и «3-5» были выдумкой)
 const SKOLKO: Record<Skolko, { cifra: string; podpis: string } | null> = {
-  neskolko: { cifra: '3-5', podpis: 'Иногда хватает нескольких встреч. Обсудим на первой' },
-  '10-20': { cifra: '10-20', podpis: 'Обычно столько, но у всех по-разному. Обсудим на первой встрече' },
-  polgoda: { cifra: 'от 6 мес', podpis: 'Это длительная работа, раз в неделю. Быстро не будет, зато надежно' },
+  neskolko: { cifra: 'Несколько', podpis: 'Обычно хватает нескольких встреч. Обсудим на первой' },
+  '10-20': { cifra: '10-20', podpis: 'Обычно столько. Обсудим на первой встрече' },
+  polgoda: { cifra: 'От полугода', podpis: 'Обычно столько. Обсудим на первой встрече' },
   raznoe: null,
 }
 export const gdeStroka = (f: Fakty) => f.gde === 'gorod' ? (f.gorod ? `очно, ${f.gorod}` : 'очно') : f.gde === 'oba' ? (f.gorod ? `онлайн и очно, ${f.gorod}` : 'онлайн и очно') : 'онлайн'
 
 // последняя сторис: одно действие по тому, куда записываться (стикер-ссылку Instagram она ставит сама)
-function deystvie(z?: Zapis): Story {
-  if (z?.kak === 'direct') return { rol: 'deystvie', zag: 'Напиши в директ слово «встреча»', tekst: 'Отвечу и предложу время' }
-  if (z?.kak === 'tg') return { rol: 'deystvie', zag: 'Записаться можно в Telegram', tekst: z.adres ? z.adres : 'Ссылка в шапке профиля' }
-  if (z?.kak === 'link') return { rol: 'deystvie', zag: 'Записаться можно по ссылке', tekst: 'Нажми на ссылку ниже' }
-  return { rol: 'deystvie', zag: 'Напиши мне в директ', tekst: 'Отвечу и расскажу, как проходят встречи' }
+function deystvie(z?: Zapis): Story | null {
+  // «Пока без записи»: в директ не зовем (ревью 02.12)
+  if (!z || z.kak === 'net') return null
+  if (z.kak === 'direct') return { rol: 'deystvie', zag: 'Напиши в директ слово «встреча»', tekst: 'Отвечу и предложу время' }
+  if (z.kak === 'tg') return { rol: 'deystvie', zag: 'Записаться можно в Telegram', tekst: z.adres ? z.adres : 'Ссылка в шапке профиля' }
+  return { rol: 'deystvie', zag: 'Записаться можно по ссылке', tekst: 'Нажми на ссылку ниже' }
 }
 
 // круг «Терапия со мной»: 6-7 сторис по порядку из разбора 16 психологов; пропущенный факт = нет сторис
 export function sobratTerapiyu(f: Fakty, t: TekstyModeli, bol: string, zapis?: Zapis): Story[] {
   const out: Story[] = [{ rol: 'oblozhka', zag: 'Терапия со мной', podpis: bol }]
   if (t.sChem.length) out.push({ rol: 'spisok', zag: 'С чем приходят', punkty: t.sChem.slice(0, 4) })
-  if (t.vstrecha.length) out.push({ rol: 'shagi', zag: 'Первая встреча', punkty: t.vstrecha.slice(0, 3), plashka: 'Запрос формулировать не нужно, разберемся вместе' })
+  // плашки «запрос формулировать не нужно» нет: это утверждение о ее работе, которого она не делала (ревью 02.12)
+  if (t.vstrecha.length) out.push({ rol: 'shagi', zag: 'Первая встреча', punkty: t.vstrecha.slice(0, 3) })
   const sk = f.skolko ? SKOLKO[f.skolko] : null
   if (sk) out.push({ rol: 'fakt', zag: 'Сколько встреч', cifra: sk.cifra, podpis: sk.podpis })
   const pravila = [
@@ -113,29 +127,42 @@ export function sobratTerapiyu(f: Fakty, t: TekstyModeli, bol: string, zapis?: Z
   ].filter(Boolean)
   if (pravila.length) out.push({ rol: 'pravila', zag: 'Правила', punkty: pravila })
   if (typeof f.cena === 'number') out.push({ rol: 'cena', zag: 'Стоимость', cifra: `${f.cena.toLocaleString('ru-RU').replace(/ /g, ' ')} ₽`, podpis: [f.dlit ? `${f.dlit} минут` : '', gdeStroka(f)].filter(Boolean).join(', ') })
-  out.push(deystvie(zapis))
+  const d = deystvie(zapis)
+  if (d) out.push(d)
   return out
 }
 
 // круг «Обо мне»: визитка до 5 сторис (длинные круги на 14-25 сторис не досматривают); без личной истории
-export function sobratObomne(f: Fakty, t: TekstyModeli): Story[] {
+export function sobratObomne(f: Fakty, t: TekstyModeli, zapis?: Zapis): Story[] {
   const out: Story[] = [{ rol: 'foto', zag: f.imya || 'Обо мне', podpis: ['психолог', f.stazh ? STAZH_KOROTKO[f.stazh] : ''].filter(Boolean).join(', ') }]
   if (t.kakRabotayu) out.push({ rol: 'tekst', zag: 'Как я работаю', tekst: t.kakRabotayu })
   const opyt = [f.obrazovanie || '', f.stazh ? STAZH[f.stazh] : '', f.gde ? `Работаю ${gdeStroka(f)}` : ''].filter(Boolean)
   if (opyt.length) out.push({ rol: 'pravila', zag: 'Образование и опыт', punkty: opyt })
   if (t.sKem.length) out.push({ rol: 'spisok', zag: 'С кем я работаю', punkty: t.sKem.slice(0, 4) })
-  out.push({ rol: 'deystvie', zag: 'Как попасть ко мне', tekst: 'Все про запись в круге «Терапия»' })
+  if (zapis && zapis.kak !== 'net') out.push({ rol: 'deystvie', zag: 'Как попасть ко мне', tekst: 'Все про запись в круге «Терапия»' })
   return out
 }
 
 // шапка: поле «Имя» под поиск (имя | психолог | тема) и био до 150 знаков: для кого, факт доверия, куда записаться
 export function sobratShapku(f: Fakty, t: TekstyModeli, zapis?: Zapis): { imya: string; bio: string } {
-  const imya = [f.imya, 'психолог', t.tema].filter(Boolean).join(' | ').slice(0, 64)
+  const imya = poSlovu([f.imya, 'психолог', t.tema].filter(Boolean).join(' | '), 64)
   const fakt = [f.stazh ? STAZH_KOROTKO[f.stazh] : '', f.gde ? gdeStroka(f) : ''].filter(Boolean).join(', ')
   const zap = zapis && zapis.kak !== 'net' ? kudaZapis(zapis).replace('Записаться можно ', 'Запись ') : ''
   const stroki = [t.bolKoroche, fakt ? fakt[0].toUpperCase() + fakt.slice(1) : '', zap].filter(Boolean)
   // 150 знаков: если не влезло, сначала убираем факт, потом режем фразу
   let bio = stroki.join('\n')
   if (bio.length > 150) bio = [t.bolKoroche, zap].filter(Boolean).join('\n')
-  return { imya, bio: bio.slice(0, 150) }
+  return { imya, bio: poSlovu(bio, 150) }
+}
+// обрезка по последнему пробелу, а не посреди слова (ревью 02.12)
+function poSlovu(t: string, n: number): string {
+  if (t.length <= n) return t
+  const k = t.slice(0, n + 1).lastIndexOf(' ')
+  return t.slice(0, k > n / 2 ? k : n).replace(/[\s,|]+$/, '')
+}
+// одна сторис заново из фактов и текстов модели («Вернуть как было» под одной сторис, ревью 02.12)
+export function storisKakBylo(u: { fakty?: Fakty; teksty?: TekstyModeli }, krug: Krug, rol: string, bol: string, zapis?: Zapis): Story | null {
+  if (!u.teksty) return null
+  const st = krug === 'terapiya' ? sobratTerapiyu(u.fakty || {}, u.teksty, bol, zapis) : sobratObomne(u.fakty || {}, u.teksty, zapis)
+  return st.find(s => s.rol === rol) || null
 }
