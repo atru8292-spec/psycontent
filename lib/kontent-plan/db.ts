@@ -17,7 +17,9 @@ export function planV2(email?: string | null): boolean {
 }
 
 // vzyato: сколько текстов zh13 человек взял всего (карточка «Для кого твой блог» после первого взятого, критик 01.12)
-export type Dannye = { vhod: Vhod; hran: Hranimoe; nedelya: number; vzyato: number }
+// nedelyaSpisok: что взято на этой неделе (план по неделям, 02.12): строка темы и id текста, без самого текста
+export type VzyatoNedeli = { stroka: string; postId: string; kod: string }
+export type Dannye = { vhod: Vhod; hran: Hranimoe; nedelya: number; vzyato: number; nedelyaSpisok: VzyatoNedeli[]; nedelyaNachalo: number }
 
 export async function dannyePlana(db: SupabaseClient, userId: string, profile: any): Promise<Dannye> {
   const [cnt, last, plan] = await Promise.all([
@@ -50,7 +52,13 @@ export async function dannyePlana(db: SupabaseClient, userId: string, profile: a
   const lichno = lichnyeFormaty(rows.map((r: any) => ({ kod: z(r).kod, opublikovan: !!r.published_at, izbrannoe: !!r.is_favorite, verdict: r.feedback?.verdict, reasons: r.feedback?.reasons })))
   // неделя считает любой взятый текст, и по плану, и из своей мысли (критик 01.12)
   const nn = nachaloNedeli()
-  const nedelya = rows.filter((r: any) => (r.published_at && Date.parse(r.published_at) >= nn) || (kopii.has(r.id) && Date.parse(r.created_at) >= nn)).length
+  const etaNedelya = rows.filter((r: any) => (r.published_at && Date.parse(r.published_at) >= nn) || (kopii.has(r.id) && Date.parse(r.created_at) >= nn))
+  const nedelya = etaNedelya.length
+  // в «Этой неделе» взятое идет в том порядке, в каком выкладывали (опубликованное по published_at, скопированное по created_at)
+  const kogda = (r: any) => Date.parse(r.published_at || r.created_at)
+  const nedelyaSpisok: VzyatoNedeli[] = etaNedelya.slice().sort((a: any, b: any) => kogda(a) - kogda(b)).map((r: any) => ({
+    stroka: String(z(r).slotStroka || (Array.isArray(z(r).primery) ? z(r).primery[0] : '') || z(r).tema || ''), postId: r.id, kod: z(r).kod || '',
+  }))
   const hran = hranimoeIz(plan.data?.plan)
   const niches = temyIzProfilya(profile)
   const os = hran.osnova || {}
@@ -61,7 +69,7 @@ export async function dannyePlana(db: SupabaseClient, userId: string, profile: a
       ...(os.bol && os.grani?.length ? { grani: os.grani } : {}), rubrika: os.rubrika || null,
       priglashat: os.priglashat !== false && estKudaZapis(os.zapis), ritm: hran.ritm,
     },
-    hran, nedelya, vzyato: rows.filter(vzyat).length,
+    hran, nedelya, vzyato: rows.filter(vzyat).length, nedelyaSpisok, nedelyaNachalo: nn,
   }
 }
 

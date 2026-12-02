@@ -180,6 +180,28 @@ export async function PATCH(req: NextRequest) {
     await updateProfile(db, user.id, p)
   }
 
+  // стиль «моего оформления» прямо из «Настроек», без карусели (просьба Арины 02.12: раньше стиль выбирался только
+  // в первой карусели). Цвета, шрифт и вид остаются свои, если стиль тот же; у нового стиля цвета стиля
+  if (typeof body?.mineStyle === 'string') {
+    if (!branding.canSaveMine) return NextResponse.json({ error: 'Запомнить вид пока нельзя: база еще не обновлена' }, { status: 409 })
+    if (!isTemplateStyle(body.mineStyle)) return NextResponse.json({ error: 'Такого стиля нет' }, { status: 400 })
+    const st = body.mineStyle
+    const old = branding.myDesign
+    const tot = !!old && old.style === st
+    const mine = {
+      style: st,
+      colors: tot ? old!.colors : null,
+      variant: tot ? old!.variant : variantFor(user.id + st),
+      decor: old ? old.decor : branding.decor,
+      fontPair: tot ? old!.fontPair : 0,
+      options: tot ? old!.options : {},
+    }
+    if (!(await updateProfile(db, user.id, { carousel_my_design: mine }))) return NextResponse.json({ error: 'Не получилось сохранить' }, { status: 500 })
+    serverTrack(user.id, 'feature_open', { feature: 'carousel_style_settings' })
+    branding = await loadBranding(db, user.id)
+    return NextResponse.json({ ok: true, mine: branding.myDesign ? { style: branding.myDesign.style, label: STYLES[branding.myDesign.style].label } : null, brandVersion: brandVersion(branding) })
+  }
+
   const designId = typeof body?.designId === 'string' ? body.designId : ''
   if (!designId) {
     branding = await loadBranding(db, user.id)

@@ -123,7 +123,7 @@ export default function SettingsPage() {
   const temy = nTem ? `${nTem} ${nTem % 10 === 1 && nTem % 100 !== 11 ? 'тема' : nTem % 10 >= 2 && nTem % 10 <= 4 && (nTem % 100 < 10 || nTem % 100 >= 20) ? 'темы' : 'тем'}` : ''
   const exp = profile?.experience ? `Стаж: ${String(profile.experience).replace(/\s*\(.*\)\s*/, '').replace(/\s*практики$/i, '').toLowerCase()}` : ''
   const practiceStatus = [approach ? `Подход: ${approach}` : '', temy, exp].filter(Boolean).join(' · ') || 'Подход, с чем работаешь, клиент и площадки'
-  const carouselStatus = [design?.mine ? `Стиль: ${design.mine.label}` : 'Стиль выбирается в первой карусели', design?.handle ? (design.handle.startsWith('@') ? design.handle : `@${design.handle}`) : ''].filter(Boolean).join(' · ')
+  const carouselStatus = [design?.mine ? `Стиль: ${design.mine.label}` : 'Стиль еще не выбран', design?.handle ? (design.handle.startsWith('@') ? design.handle : `@${design.handle}`) : ''].filter(Boolean).join(' · ')
   const sel: ArchetypeSelection | null = getArchetypeSelectionFromProfile(profile)
   const archetypeStatus = sel?.primary ? archetypeLabel(sel) : 'Тест на семь минут'
 

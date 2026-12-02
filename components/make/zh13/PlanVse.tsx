@@ -6,10 +6,11 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Check, ChevronRight, Loader2 } from 'lucide-react'
+import Nedeli from './PlanNedeli'
 import Squiggle from '@/components/Squiggle'
 import BottomSheet from '../BottomSheet'
 import { BTN_P } from './knopki'
-import { sTipom, sZaglavnoy, tipPo } from '@/lib/generation/zh13/formaty'
+import { sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 import { track } from '@/lib/track'
 import { RubrikaList } from './PlanOsnova'
@@ -70,7 +71,7 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
 
   const os = plan.osnova
   const estZapis = !!os?.zapis && os.zapis.kak !== 'net'
-  const ritmImya = PLAN_T.ritm.find(r => r.v === ritm)?.imya || ''
+  const ritmImya = PLAN_T.ritmStroka(ritm)
   const priglSost = !prigl ? OSNOVA_T.priglVykl : !estZapis ? OSNOVA_T.priglNetZapisiKor : OSNOVA_T.priglVkl
   const rubSost = os?.rubrika ? `«${os.rubrika.imya}»` : OSNOVA_T.rubNet
 
@@ -106,21 +107,7 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
             <Link href="/dashboard/edit-profile" className="mt-2 inline-flex h-11 items-center font-semibold text-brand-accent">{PLAN_T.pustoKnopka}</Link>
           </div>
         )}
-        <ol className="mt-2 divide-y divide-brand-border">
-          {plan.vse.map((s, i) => (
-            <li key={s.id} className="py-3 flex items-start gap-3 min-w-0">
-              <span className="w-6 shrink-0 text-[14px] leading-[22px] text-brand-muted tabular-nums">{i + 1}</span>
-              <div className="min-w-0 flex-1">
-                {s.id === plan.segodnya?.id && <p className="text-[13px] font-semibold text-brand-text">{PLAN_T.metka}</p>}
-                <p className="text-[16px] leading-[22px] text-brand-text break-words">{sZaglavnoy(s.stroka)}</p>
-                {/* у рубрики название формата и есть название рубрики: тип без повтора имени */}
-                <p className="mt-0.5 text-[13px] text-brand-muted">{s.rubrika ? [OSNOVA_T.metkaRubrika(s.rubrika), tipPo(s.kod)].filter(Boolean).join(' · ') : sTipom(s.kod)}{s.metka ? ` · ${PLAN_T.metki[s.metka]}` : ''}{s.prigl ? ` · ${OSNOVA_T.sPrigl}` : ''}</p>
-              </div>
-              {/* тема «Сегодня» уже стоит на сегодня: «Написать», а не «Взять на сегодня» (проход Арины 02.12) */}
-              <button type="button" onClick={() => napisat(s)} aria-label={`${s.id === plan.segodnya?.id ? PLAN_T.napisatKor : PLAN_T.vybrat}: ${s.stroka}`} className="shrink-0 h-11 px-2 text-[14px] font-semibold text-brand-accent cursor-pointer">{s.id === plan.segodnya?.id ? PLAN_T.napisatKor : PLAN_T.vybrat}</button>
-            </li>
-          ))}
-        </ol>
+        <Nedeli plan={plan} ritm={ritm} napisat={napisat} />
         <p className="mt-3 text-[13px] text-brand-muted">{PLAN_T.podozhdet}</p>
       </section>
 

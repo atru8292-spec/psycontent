@@ -160,6 +160,7 @@ export const FEATURES = [
   'help',             // экран «Помощь» (/dashboard/pomosch)
   'add_home',         // раскрыла подсказку «PsyCont на экран Домой» в «Настройках»
   'golos_slova',      // «Сказать своими словами» под «Не совсем» на готовом тексте (26.11)
+  'carousel_style_settings', // выбрал стиль каруселей в «Настройках» без карусели (02.12, пишет сервер)
 ] as const
 export type Feature = typeof FEATURES[number]
 

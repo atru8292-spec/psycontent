@@ -550,15 +550,15 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
           <p className="text-[14px] text-brand-text">Ник, имя и фото встанут на обложку и последний слайд. Все можно пропустить</p>
           <div className="space-y-1">
             <label htmlFor="my-handle" className="block text-sm font-medium text-brand-text">Ник в Instagram</label>
-            <input id="my-handle" value={handle} onChange={e => setHandle(e.target.value)} placeholder="@anna.psy" autoCapitalize="none" autoCorrect="off" className={field} />
+            <input id="my-handle" value={handle} onChange={e => setHandle(e.target.value)} placeholder="@nik.psy" autoCapitalize="none" autoCorrect="off" className={field} />
           </div>
           <div className="space-y-1">
             <label htmlFor="my-name" className="block text-sm font-medium text-brand-text">Как тебя подписать</label>
-            <input id="my-name" value={author.name} onChange={e => setAuthor({ ...author, name: e.target.value })} placeholder="Анна Соколова" className={field} />
+            <input id="my-name" value={author.name} onChange={e => setAuthor({ ...author, name: e.target.value })} placeholder="Имя, как в блоге" className={field} />
           </div>
           <div className="space-y-1">
             <label htmlFor="my-about" className="block text-sm font-medium text-brand-text">Пара слов о себе</label>
-            <textarea id="my-about" value={author.about} onChange={e => setAuthor({ ...author, about: e.target.value })} maxLength={90} rows={2} placeholder="Психолог, работаю с тревогой и отношениями" className={field + ' resize-none'} />
+            <textarea id="my-about" value={author.about} onChange={e => setAuthor({ ...author, about: e.target.value })} maxLength={90} rows={2} placeholder="Психолог, помогаю, когда все понимаешь, а сделать не можешь" className={field + ' resize-none'} />
           </div>
           {avatarRow()}
           <div className="flex items-center gap-2">
@@ -578,7 +578,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
     </p>
   )
 
-  function avatarRow(label = 'Твое фото') {
+  function avatarRow(label = 'Добавить фото') {
     return (
       <div className="flex items-center gap-3">
         <div className="w-12 h-12 rounded-full overflow-hidden bg-brand-soft border border-brand-border shrink-0">
@@ -731,7 +731,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
 
           <div className="space-y-1">
             <label htmlFor="handle" className="block text-sm font-semibold text-brand-text">Ник на слайдах</label>
-            <input id="handle" value={handle} onChange={e => setHandle(e.target.value)} onBlur={saveHandle} placeholder="@anna.psy" autoCapitalize="none" autoCorrect="off" className={field} />
+            <input id="handle" value={handle} onChange={e => setHandle(e.target.value)} onBlur={saveHandle} placeholder="@nik.psy" autoCapitalize="none" autoCorrect="off" className={field} />
           </div>
         </div>
       )}

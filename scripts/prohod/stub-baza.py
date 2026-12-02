@@ -15,7 +15,7 @@ olga = json.load(open(sys.argv[1]))
 scen = sys.argv[2] if len(sys.argv) > 2 else 'mid'
 prof = dict(olga['profile'])
 prof.update({'user_id': UID, 'full_name': 'Ольга Северина', 'author_gender': 'f', 'new_pipeline': True, 'created_at': iso(20),
-             'tone_verbal': 'Говорю спокойно и прямо, без терминов', 'client_pain_phrases': ['Я опять все испортила', 'Со мной что-то не так']})
+             'tone_verbal': 'Говорю спокойно и прямо, без терминов', 'carousel_my_design': None, 'carousel_name': None, 'carousel_about': None, 'instagram_handle': None, 'carousel_photos': [], 'avatar_path': None, 'client_pain_phrases': ['Я опять все испортила', 'Со мной что-то не так']})
 plan = olga['plan']
 if scen == 'new':
     plan = {'versiya': 'v2', 'propuski': [], 'ritm': None}

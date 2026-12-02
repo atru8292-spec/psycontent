@@ -79,7 +79,7 @@ export async function GET() {
     if (!p) return NextResponse.json({ v2: true, segodnya: null, nezabran: null, dalshe: [], vse: [], nedelya: 0, ritm: 2, semka: 'bez_lica' })
     const d = await dannyePlana(db, user.id, p)
     const o = sobrat(d.vhod)
-    return NextResponse.json({ v2: true, segodnya: o.segodnya, nezabran: o.nezabran, dalshe: o.dalshe, vse: o.vse, nedelya: d.nedelya, ritm: d.hran.ritm, semka: d.vhod.semka, ...osnovaDlyaEkrana(d) })
+    return NextResponse.json({ v2: true, segodnya: o.segodnya, nezabran: o.nezabran, dalshe: o.dalshe, vse: o.vse, nedelya: d.nedelya, nedelyaSpisok: d.nedelyaSpisok, nedelyaNachalo: d.nedelyaNachalo, ritm: d.hran.ritm, semka: d.vhod.semka, ...osnovaDlyaEkrana(d) })
   } catch (e) {
     console.error('plan v2 get:', errTag(e))
     return NextResponse.json({ error: 'server_error' }, { status: 500 })
