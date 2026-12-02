@@ -12,7 +12,7 @@ import { VoiceButton, VoiceStatus } from '@/components/VoiceButton'
 import { appendVoiceText } from '@/components/VoiceTextarea'
 import { useVoiceRecorder } from '@/lib/use-voice-recorder'
 import { BTN_P, BTN_S } from './knopki'
-import { OSNOVA_T } from '@/lib/kontent-plan/teksty'
+import { OSNOVA_T, UPAK_T } from '@/lib/kontent-plan/teksty'
 import { imyaNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { track } from '@/lib/track'
 import type { PlanDannye, PlanSlot } from './PlanSegodnya'
@@ -263,6 +263,15 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
                 </div>
               )}
             </section>
+
+            {/* упаковка профиля: шапка и «Актуальное» под эту боль (02.12) */}
+            <Link href="/dashboard/osnova/profil" className="flex items-start gap-3 rounded-2xl bg-brand-card border border-brand-border p-4 min-w-0 hover:bg-brand-soft-2">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px] font-semibold text-brand-text">{UPAK_T.vhodZag}</span>
+                <span className="block mt-0.5 text-[14px] leading-5 text-brand-muted">{UPAK_T.vhodTekst}</span>
+              </span>
+              <span className="shrink-0 text-[15px] font-semibold text-brand-accent">{UPAK_T.vhodKnopka}</span>
+            </Link>
 
             {os.rubrika && (
               <section aria-labelledby="os-rub">
