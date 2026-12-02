@@ -52,3 +52,4 @@ deploy/baza-ru/backup/backup.env
 /.next-staraya/
 # локальные цепочки шаблонности (scripts/quality-week.ts --show-chains), только на этой машине
 _знания/kachestvo/
+test/stories/png/
