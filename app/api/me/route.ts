@@ -5,6 +5,7 @@ import { createClient } from '@/utils/supabase/server'
 import { isNewPipeline } from '@/lib/generation/context'
 import { paymentsOnFor, autopayEnabled } from '@/lib/billing/ready'
 import { zh13Dlya } from '@/lib/generation/zh13/flag'
+import { planV2 } from '@/lib/kontent-plan/db'
 
 // Read-only сводка по своему аккаунту (тариф, энергия, остаток материалов materials: пробные или месячные,
 // витрина 12.11 показывает 50/150). Только чтение и только свои данные; usage_log клиенту не отдаем.
@@ -22,5 +23,5 @@ export async function GET() {
     const { data: profile, error } = await db.from('onboarding_profiles').select('new_pipeline').eq('user_id', user.id).maybeSingle()
     if (!error) newPipeline = isNewPipeline(profile)
   } catch {}
-  return NextResponse.json({ ...summary, newPipeline, paymentsOn: paymentsOnFor(user.email), autopay: autopayEnabled(), zh13: zh13Dlya(user.email) })
+  return NextResponse.json({ ...summary, newPipeline, paymentsOn: paymentsOnFor(user.email), autopay: autopayEnabled(), zh13: zh13Dlya(user.email), plan2: planV2(user.email) })
 }

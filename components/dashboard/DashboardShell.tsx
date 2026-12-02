@@ -243,8 +243,11 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           </Link>
 
           <div className={`flex items-center border-t border-brand-border ${slim ? 'flex-col gap-1 pt-3 mt-2 w-full' : 'gap-2.5 pt-4 mt-3 pl-3'}`}>
-            <span aria-hidden className="w-8 h-8 rounded-full bg-brand-soft flex items-center justify-center text-[13px] font-semibold text-brand-text shrink-0">{name ? name[0].toUpperCase() : <User className="w-4 h-4" />}</span>
-            {!slim && <span className="flex-1 min-w-0 truncate text-sm font-medium text-brand-text">{name || 'Без имени'}</span>}
+            {/* имя ведет в «Настройки» и видно целиком в две строки (02.12, Арина: «не нажимается и не видно полностью») */}
+            <Link href="/dashboard/settings" title={name || 'Настройки'} aria-label={`${name || 'Без имени'}, настройки`} className={`flex items-center min-w-0 rounded-xl hover:bg-brand-soft-2 focus-visible:outline-2 focus-visible:outline-brand-accent ${slim ? 'justify-center w-12 h-11' : 'flex-1 gap-2.5 py-1.5 -my-1.5 -ml-1.5 pl-1.5 pr-1'}`}>
+              <span aria-hidden className="w-8 h-8 rounded-full bg-brand-soft flex items-center justify-center text-[13px] font-semibold text-brand-text shrink-0">{name ? name[0].toUpperCase() : <User className="w-4 h-4" />}</span>
+              {!slim && <span className="flex-1 min-w-0 text-sm leading-[18px] font-medium text-brand-text line-clamp-2 break-words">{name || 'Без имени'}</span>}
+            </Link>
             <button type="button" onClick={handleLogout} aria-label="Выйти из аккаунта" title="Выйти"
               className="w-11 h-11 flex items-center justify-center rounded-xl text-brand-muted hover:text-brand-text hover:bg-brand-soft-2 transition cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-brand-accent">
               <LogOut className="w-4 h-4" />
