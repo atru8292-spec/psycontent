@@ -28,6 +28,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
   const [plan, setPlan] = useState<PlanDannye | null>(null)
   const [planErr, setPlanErr] = useState(false)
   const [varianty, setVarianty] = useState<string[] | null>(null)
+  const [podpisi, setPodpisi] = useState<string[]>([]) // ширина и сколько тем под фразой
   const [vZagr, setVZagr] = useState(false)
   const [vDolgo, setVDolgo] = useState(false)
   const [vErr, setVErr] = useState(false)
@@ -52,7 +53,12 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
     clearTimeout(t)
     const j = r && r.ok ? await r.json().catch(() => null) : null
     setVZagr(false)
-    if (j?.varianty?.length) { setVarianty(j.varianty); if (zanovo) { setVybor(null); setTekst('') } }
+    if (j?.varianty?.length) {
+      const vs = j.varianty as { fraza: string; shirina: string | null; n: number }[]
+      setVarianty(vs.map(v => v.fraza))
+      setPodpisi(vs.map(v => [v.shirina ? OSNOVA_T.shirina[v.shirina] : '', v.n ? OSNOVA_T.temIzTvoih(v.n) : ''].filter(Boolean).join(' · ')))
+      if (zanovo) { setVybor(null); setTekst('') }
+    }
     else { setVErr(true); if (!varianty) setVybor('svoya') }
   }, [varianty])
 
@@ -181,7 +187,10 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
               return (
                 <div key={v} ref={on ? kartRef : undefined} className={`rounded-2xl border-[1.5px] ${on ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border'}`}>
                   <button type="button" role="radio" aria-checked={on} onClick={() => vybrat(i)} className="w-full min-h-[56px] px-4 py-3 text-left flex items-start gap-3 cursor-pointer">
-                    <span className="min-w-0 flex-1 text-[16px] leading-[22px] text-brand-text break-words">{on && !pravka ? tekst : v}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[16px] leading-[22px] text-brand-text break-words">{on && !pravka ? tekst : v}</span>
+                      {podpisi[i] && <span className="block mt-0.5 text-[13px] text-brand-muted">{podpisi[i]}</span>}
+                    </span>
                     {on && <Check className="w-5 h-5 mt-0.5 text-brand-accent shrink-0" aria-hidden="true" />}
                   </button>
                   {on && (

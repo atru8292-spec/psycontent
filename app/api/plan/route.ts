@@ -54,6 +54,8 @@ function mozhnoPodbirat(userId: string): boolean {
   if (podbory.size > 2000) for (const [k, v] of podbory) if (!v.some(z => t - z < 3600000)) podbory.delete(k)
   podbory.set(userId, [...x, t]); return true
 }
+// вариант для экрана: фраза, ширина и сколько тем под нее (сами грани на экран не идут, критик 01.12)
+const dlyaEkrana = (v: { fraza: string; grani: string[]; shirina?: string }) => ({ fraza: v.fraza, shirina: v.shirina || null, n: v.grani.length })
 const temyIz = (p: any) => (Array.isArray(p?.niches) ? p.niches.map(String) : []).filter((t: string) => strokiTemy(t).length)
 
 export async function GET() {
@@ -112,12 +114,12 @@ export async function POST(req: NextRequest) {
     const knownNames = p.full_name ? [String(p.full_name)] : []
     if (body?.action === 'bol_varianty') {
       const os = d.hran.osnova || {}
-      if (os.varianty?.length && body?.zanovo !== true) return NextResponse.json({ varianty: os.varianty.map(v => v.fraza) })
+      if (os.varianty?.length && body?.zanovo !== true) return NextResponse.json({ varianty: os.varianty.map(dlyaEkrana) })
       if (!mozhnoPodbirat(user.id)) return NextResponse.json({ error: 'slishkom_chasto' }, { status: 429 })
       const varianty = await predlozhitBol({ profile: p, temy: temyIz(p), userId: user.id, knownNames })
       if (!varianty.length) return NextResponse.json({ error: 'ne_vyshlo' }, { status: 502 })
       await obnovitOsnovu(db, user.id, o => ({ ...o, varianty }))
-      return NextResponse.json({ varianty: varianty.map(v => v.fraza) })
+      return NextResponse.json({ varianty: varianty.map(dlyaEkrana) })
     }
     if (body?.action === 'bol_save') {
       const fraza = chistit(typeof body?.fraza === 'string' ? body.fraza : '').slice(0, OSNOVA.frazaMax)

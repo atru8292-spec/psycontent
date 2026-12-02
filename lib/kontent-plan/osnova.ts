@@ -10,7 +10,9 @@ import { formatPo } from '../generation/zh13/formaty'
 // как strokiTemy в plan.ts (без цикла импортов: plan.ts берет отсюда osnovaIz)
 const strokiTemy = (tema: string) => situaciiTemy(tema).filter(s => s.trim() && !estNeA(s))
 
-export type Variant = { fraza: string; grani: string[] }
+// shirina: узко (ярлык из жизни), средне (поведение), широко (одна боль на большую часть тем); живые шапки 02.12
+export type Shirina = 'uzko' | 'sredne' | 'shiroko'
+export type Variant = { fraza: string; grani: string[]; shirina?: Shirina }
 export type Zapis = { kak: 'direct' | 'tg' | 'link' | 'net'; adres?: string }
 export type Rubrika = { imya: string; kak: string; kod: string }
 export type Osnova = {
@@ -41,7 +43,7 @@ export function osnovaIz(raw: unknown): Osnova {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as any) : {}
   const out: Osnova = {}
   if (Array.isArray(o.varianty)) {
-    const v = o.varianty.map((x: any) => ({ fraza: STROKA(x?.fraza, OSNOVA.frazaMax), grani: grani(x?.grani) })).filter((x: Variant) => x.fraza).slice(0, 4)
+    const v = o.varianty.map((x: any) => ({ fraza: STROKA(x?.fraza, OSNOVA.frazaMax), grani: grani(x?.grani), ...(['uzko', 'sredne', 'shiroko'].includes(x?.shirina) ? { shirina: x.shirina } : {}) })).filter((x: Variant) => x.fraza).slice(0, 4)
     if (v.length) out.varianty = v
   }
   const bol = STROKA(o.bol, OSNOVA.frazaMax); if (bol) out.bol = bol

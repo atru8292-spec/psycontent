@@ -17,7 +17,7 @@ const profili = [
     const t0 = Date.now()
     const v = await predlozhitBol({ profile: { klienty: p.klienty, approaches: p.approaches }, temy: t, userId: '', knownNames: [] })
     console.log(`\n== ${p.imya} (${t.length} тем, ${Date.now() - t0} мс)`)
-    for (const x of v) console.log(`- ${x.fraza}\n    грани (${x.grani.length}): ${x.grani.join('; ')}`)
+    for (const x of v) console.log(`- [${x.shirina}] ${x.fraza}\n    грани (${x.grani.length}): ${x.grani.join("; ")}`)
     if (v[0]) {
       const s = await napisatPriglasheniya({ bol: v[0].fraza, vy: false, muzhskoy: false, userId: '', knownNames: [] })
       console.log('  приглашения:'); s.forEach((x, i) => console.log(`   ${strokaPriglasheniya({ priglasheniya: s, zapis: { kak: 'direct' } }, i)}`))
