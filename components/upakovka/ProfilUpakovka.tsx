@@ -12,6 +12,7 @@ import { appendVoiceText } from '@/components/VoiceTextarea'
 import { useVoiceRecorder } from '@/lib/use-voice-recorder'
 import { BTN_P, BTN_S } from '@/components/make/zh13/knopki'
 import { UPAK_T } from '@/lib/kontent-plan/teksty'
+import BottomSheet from '@/components/make/BottomSheet'
 import { track } from '@/lib/track'
 
 type Fakty = { imya?: string; metod?: string; stazh?: string; obrazovanie?: string; gde?: string; gorod?: string; dlit?: number; cena?: number | null; otmena?: string; znakomstvo?: boolean; skolko?: string }
@@ -51,6 +52,8 @@ export default function ProfilUpakovka() {
   const [kop, setKop] = useState<'' | 'imya' | 'bio'>('')
   const [shSave, setShSave] = useState<'' | 'ok' | 'osh'>('')
   const [tochno, setTochno] = useState(false) // подтверждение пересборки, если сторис правили руками
+  const [shapkaOpen, setShapkaOpen] = useState(false)
+  const [zakrepOpen, setZakrepOpen] = useState(false)
   const rec = useVoiceRecorder(t => setF(x => ({ ...x, metod: appendVoiceText(x.metod || '', t) })), { purpose: 'osnova' })
 
   // keep: после смены стиля шапку на экране не трогаем (ревью 02.12: правка затиралась раньше, чем доходило сохранение)
@@ -164,46 +167,60 @@ export default function ProfilUpakovka() {
       <Squiggle variant={0} width="90px" />
       <p className="mt-3 text-[15px] leading-[22px] text-brand-text-secondary">{UPAK_T.pod}</p>
 
-      <section className="mt-6" aria-labelledby="u-shapka">
-        <h2 id="u-shapka" className="text-[17px] font-semibold text-brand-text">{UPAK_T.shapka}</h2>
-        <div className="mt-2 rounded-2xl bg-brand-card border border-brand-border p-4 space-y-4">
-          {(['imya', 'bio'] as const).map(pole => {
-            const max = pole === 'imya' ? 64 : 150
-            return (
-              <div key={pole}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <label htmlFor={`u-sh-${pole}`} className="text-[14px] font-semibold text-brand-text">{pole === 'imya' ? UPAK_T.shapkaImya : UPAK_T.shapkaBio}</label>
-                  <span className={`text-[13px] tabular-nums ${shapka[pole].length > max ? 'text-brand-text' : 'text-brand-muted'}`}>{shapka[pole].length}/{max}</span>
-                </div>
-                {pole === 'imya' && <p className="text-[13px] text-brand-muted">{UPAK_T.shapkaImyaPod}</p>}
-                <textarea id={`u-sh-${pole}`} value={shapka[pole]} rows={pole === 'imya' ? 1 : 3} maxLength={max} onChange={e => setShapka(s => ({ ...s, [pole]: e.target.value.slice(0, max) }))} onBlur={sohranitShapku}
-                  className={`mt-1.5 py-2.5 resize-none leading-6 ${POLE}`} />
-                <button type="button" onClick={() => kopirovat(pole)} className={TIHO}>{kop === pole ? <><Check className="w-4 h-4" />{UPAK_T.skopirovano}</> : <><Copy className="w-4 h-4" />{UPAK_T.skopirovat}</>}</button>
-              </div>
-            )
-          })}
+      {/* схема профиля как в Instagram (02.12, Арина: экран полями был непонятен): каждая часть нажимается */}
+      <section className="mt-6" aria-labelledby="u-prev">
+        <h2 id="u-prev" className="text-[17px] font-semibold text-brand-text">{UPAK_T.prevZag}</h2>
+        <p className="text-[14px] text-brand-muted">{UPAK_T.prevPod}</p>
+        <div className="mt-2 rounded-2xl bg-brand-card border border-brand-border p-4">
+          <button type="button" onClick={() => setShapkaOpen(true)} className="w-full text-left flex items-start gap-4 rounded-xl -m-1.5 p-1.5 hover:bg-brand-soft-2 cursor-pointer" aria-label={UPAK_T.pravkaShapki}>
+            {d.foto
+              /* eslint-disable-next-line @next/next/no-img-element */
+              ? <img src={`/api/upakovka/png?avatar=1&v=${d.versiya}`} alt="" width={72} height={72} className="w-[72px] h-[72px] rounded-full object-cover shrink-0 border border-brand-border" />
+              : <span aria-hidden className="w-[72px] h-[72px] rounded-full bg-brand-soft border border-brand-border-soft flex items-center justify-center text-[28px] font-semibold text-brand-text shrink-0">{(shapka.imya || d.imyaProfilya || '·').slice(0, 1).toUpperCase()}</span>}
+            <span className="min-w-0 flex-1 pt-1">
+              <span className="block text-[15px] font-semibold leading-5 text-brand-text break-words">{shapka.imya || UPAK_T.shapkaImya}</span>
+              <span className="block mt-1 text-[14px] leading-5 text-brand-text whitespace-pre-line break-words">{shapka.bio}</span>
+            </span>
+          </button>
+          <div className="mt-4 flex gap-4 overflow-x-auto min-w-0" aria-label={UPAK_T.aktualnoe}>
+            {krugi.map(k => (
+              <Link key={k} href={`/dashboard/osnova/profil/krug?k=${k}`} className="shrink-0 w-[72px] flex flex-col items-center gap-1.5 rounded-xl hover:bg-brand-soft-2 p-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/upakovka/png?cover=${k}&v=${d.versiya}`} alt="" width={60} height={60} className="w-[60px] h-[60px] rounded-full border-2 border-brand-border" />
+                <span className="text-[12px] leading-4 text-brand-text text-center">{k === 'terapiya' ? 'Терапия' : 'Обо мне'}</span>
+              </Link>
+            ))}
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-1">
+            {[0, 1, 2].map(i => (
+              <button key={i} type="button" onClick={() => setZakrepOpen(x => !x)} aria-expanded={zakrepOpen}
+                className="aspect-[4/5] rounded-md bg-brand-soft-2 border border-dashed border-brand-border-soft flex items-center justify-center text-[12px] text-brand-muted cursor-pointer">{UPAK_T.zakrepMesto}</button>
+            ))}
+          </div>
+          {zakrepOpen && <p className="mt-2 text-[14px] leading-5 text-brand-text-secondary">{UPAK_T.zakrepTekst}</p>}
         </div>
-        <p role="status" className="mt-1 min-h-5 text-[13px] text-brand-muted">{shSave === 'ok' ? UPAK_T.sohraneno : shSave === 'osh' ? UPAK_T.neVyshlo : ''}</p>
+        {!d.foto && <p className="mt-2 text-[14px] leading-5 text-brand-muted">{UPAK_T.foto} · <Link href="/dashboard/settings#carousel" className="font-semibold text-brand-text-secondary underline-offset-2 hover:underline">{UPAK_T.fotoKnopka}</Link></p>}
       </section>
 
-      <section className="mt-7" aria-labelledby="u-akt">
-        <h2 id="u-akt" className="text-[17px] font-semibold text-brand-text">{UPAK_T.aktualnoe}</h2>
-        <ul className="mt-2 divide-y divide-brand-border">
-          {krugi.map(k => (
-            <li key={k}>
-              <Link href={`/dashboard/osnova/profil/krug?k=${k}`} className="py-3 flex items-center gap-4 min-w-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={pngUrl(k, 1, d.versiya)} alt="" width={68} height={120} className="w-[68px] h-[120px] rounded-lg border border-brand-border bg-brand-card object-cover shrink-0" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-semibold text-brand-text">{UPAK_T.krugi[k]}</span>
-                  <span className="block text-[14px] text-brand-muted">{UPAK_T.storisN(d.krugi[k].length)}</span>
-                </span>
-                <span className="shrink-0 inline-flex items-center text-[15px] font-semibold text-brand-accent">{UPAK_T.otkryt}<ChevronRight className="w-4 h-4" /></span>
-              </Link>
+      {/* что сделать в Instagram по шагам, с «Скопировать» прямо в шаге */}
+      <section className="mt-7" aria-labelledby="u-shagi">
+        <h2 id="u-shagi" className="text-[17px] font-semibold text-brand-text">{UPAK_T.shagiZag}</h2>
+        <ol className="mt-2 space-y-4 list-decimal pl-5 text-[15px] leading-[22px] text-brand-text">
+          {(['imya', 'bio'] as const).map(pole => (
+            <li key={pole}>
+              <p className="text-brand-text-secondary">{pole === 'imya' ? UPAK_T.shagImya : UPAK_T.shagBio}</p>
+              <p className="mt-1 rounded-xl bg-brand-card border border-brand-border px-3 py-2 whitespace-pre-line break-words">{shapka[pole]}</p>
+              <button type="button" onClick={() => kopirovat(pole)} className={TIHO}>{kop === pole ? <><Check className="w-4 h-4" />{UPAK_T.skopirovano}</> : <><Copy className="w-4 h-4" />{UPAK_T.skopirovat}</>}</button>
             </li>
           ))}
-        </ul>
-        {!d.foto && <p className="mt-2 text-[14px] leading-5 text-brand-muted">{UPAK_T.foto} · <Link href="/dashboard/settings#carousel" className="font-semibold text-brand-text-secondary underline-offset-2 hover:underline">{UPAK_T.fotoKnopka}</Link></p>}
+          <li>
+            <p className="text-brand-text-secondary">{UPAK_T.shagKrugi}</p>
+            <div className="mt-1 flex flex-wrap gap-x-4">
+              {krugi.map(k => <Link key={k} href={`/dashboard/osnova/profil/krug?k=${k}`} className="inline-flex h-11 items-center font-semibold text-brand-accent">{UPAK_T.krugi[k]}<ChevronRight className="w-4 h-4" /></Link>)}
+            </div>
+          </li>
+          <li><p className="text-brand-text-secondary">{UPAK_T.zakrepTekst}</p></li>
+        </ol>
       </section>
 
       <section className="mt-7" aria-labelledby="u-stil">
@@ -236,6 +253,27 @@ export default function ProfilUpakovka() {
         </div>
       )}
       {sbor && sbor !== 'idet' && <p role="status" className="mt-2 text-[14px] text-brand-text">{UPAK_T[sbor === 'osh' ? 'oshibka' : sbor]}</p>}
+
+      <BottomSheet open={shapkaOpen} onClose={() => { setShapkaOpen(false); sohranitShapku() }} title={UPAK_T.pravkaShapki}
+        footer={<button type="button" onClick={() => { sohranitShapku(); setShapkaOpen(false) }} className={`w-full ${BTN_P}`}>{UPAK_T.sohranit}</button>}>
+        <div className="space-y-4 pb-2">
+          {(['imya', 'bio'] as const).map(pole => {
+            const max = pole === 'imya' ? 64 : 150
+            return (
+              <div key={pole}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <label htmlFor={`u-sh-${pole}`} className="text-[14px] font-semibold text-brand-text">{pole === 'imya' ? UPAK_T.shapkaImya : UPAK_T.shapkaBio}</label>
+                  <span className="text-[13px] tabular-nums text-brand-muted">{shapka[pole].length}/{max}</span>
+                </div>
+                {pole === 'imya' && <p className="text-[13px] text-brand-muted">{UPAK_T.shapkaImyaPod}</p>}
+                <textarea id={`u-sh-${pole}`} value={shapka[pole]} rows={pole === 'imya' ? 2 : 4} maxLength={max} onChange={e => setShapka(s => ({ ...s, [pole]: e.target.value.slice(0, max) }))}
+                  className={`mt-1.5 py-2.5 resize-none leading-6 ${POLE}`} />
+              </div>
+            )
+          })}
+        </div>
+      </BottomSheet>
+      <p role="status" className="mt-2 min-h-5 text-[13px] text-brand-muted">{shSave === 'ok' ? UPAK_T.sohraneno : shSave === 'osh' ? UPAK_T.neVyshlo : ''}</p>
     </div>
   )
 }

@@ -52,3 +52,12 @@ export function mozhnoRisovat(userId: string, n: number): boolean {
   if (risunki.size > 2000) for (const [k, v] of risunki) if (!v.some(z => t - z < 600000)) risunki.delete(k)
   risunki.set(userId, [...x, ...Array(n).fill(t)]); return true
 }
+
+// аватар психолога для схемы профиля на экране (02.12): файл из приватного бакета, только свой
+export async function avatarFoto(db: SupabaseClient, userId: string): Promise<{ data: Buffer; type: string } | null> {
+  const b = await loadBranding(db, userId)
+  if (!b.avatarPath) return null
+  const url = await photoDataUrl(db, b.avatarPath)
+  const m = url?.match(/^data:([^;]+);base64,(.+)$/)
+  return m ? { type: m[1], data: Buffer.from(m[2], 'base64') } : null
+}

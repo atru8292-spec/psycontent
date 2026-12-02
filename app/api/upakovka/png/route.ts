@@ -8,7 +8,7 @@ import { planV2 } from '@/lib/kontent-plan/db'
 import { mozhnoRisovat } from '@/lib/upakovka/server'
 import { hranimoeIz } from '@/lib/kontent-plan/plan'
 import { IKONY, type Ikona } from '@/lib/stories/render'
-import { pngCover, pngStory } from '@/lib/upakovka/server'
+import { avatarFoto, pngCover, pngStory } from '@/lib/upakovka/server'
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser()
@@ -18,6 +18,10 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams
   try {
     const db = getSupabaseAdmin()
+    if (q.get('avatar') === '1') {
+      const a = await avatarFoto(db, user.id)
+      return a ? new NextResponse(new Uint8Array(a.data), { headers: { 'Content-Type': a.type, 'Cache-Control': 'private, max-age=86400' } }) : NextResponse.json({ error: 'not_found' }, { status: 404 })
+    }
     const r = await db.from('content_plans').select('plan').eq('user_id', user.id).maybeSingle()
     if (r.error) throw new Error(`upakovka_png ${errTag(r.error)}`)
     const u = hranimoeIz(r.data?.plan).upakovka || {}
