@@ -13,7 +13,7 @@ import { canConsume, commitConsume, recordFailure, recordRefusal, releaseConsume
 import { serverTrack } from '@/lib/track-server'
 import { errTag } from '@/lib/safe-error'
 import { zh13Dlya } from '@/lib/generation/zh13/flag'
-import { napisat, VERSIYA, KodOshibki, sleduyushchayaTema } from '@/lib/generation/zh13/pishi'
+import { napisat, VERSIYA, KodOshibki, sleduyushchayaTema, triTemy } from '@/lib/generation/zh13/pishi'
 import { formatPo } from '@/lib/generation/zh13/formaty'
 import { dannyePlana, planV2, proveritSlot } from '@/lib/kontent-plan/db'
 import { sobrat } from '@/lib/kontent-plan/plan'
@@ -166,8 +166,10 @@ export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get('tema') === '1') {
     try {
       const prof = await admin().from('onboarding_profiles').select('niches, one_niche').eq('user_id', user.id).maybeSingle()
-      return NextResponse.json({ tema: prof.data ? await sleduyushchayaTema(admin(), user.id, prof.data) : null })
-    } catch { return NextResponse.json({ tema: null }) }
+      if (!prof.data) return NextResponse.json({ tema: null, temy: [] })
+      const [tema, temy] = await Promise.all([sleduyushchayaTema(admin(), user.id, prof.data), triTemy(admin(), user.id, prof.data)])
+      return NextResponse.json({ tema, temy })
+    } catch { return NextResponse.json({ tema: null, temy: [] }) }
   }
   // ?run=<uuid>: свой zh13-текст этого запуска (26.11, активация). Экран зовет это, когда ответ генерации оборвался
   // (связь, свернутый браузер, предел nginx, обновление страницы), а сервер текст уже дописал и списал: иначе

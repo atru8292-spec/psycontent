@@ -239,6 +239,7 @@ export default function Zh13Flow() {
   const [topic, setTopic] = useState<string | null>(null)
   // тема, которую сервер возьмет при пустом поле (26.11): только для подсказки, на сервер не уходит, он выберет сам
   const [temaKruga, setTemaKruga] = useState<string | null>(null)
+  const [temy3, setTemy3] = useState<string[]>([]) // три темы на выбор под пустым полем (02.12)
   const [varianty, setVarianty] = useState<Variant[]>([])
   const [idx, setIdx] = useState(0)
   const [view, setView] = useState<'compose' | 'result'>('compose')
@@ -327,7 +328,11 @@ export default function Zh13Flow() {
     if (view !== 'compose' || topic) return
     let on = true
     fetch('/api/generate-post/zh13?tema=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))
-      .then(d => { if (on) setTemaKruga(typeof d?.tema === 'string' && d.tema.trim() ? d.tema.trim().slice(0, 300) : null) }).catch(() => {})
+      .then(d => {
+        if (!on) return
+        setTemaKruga(typeof d?.tema === 'string' && d.tema.trim() ? d.tema.trim().slice(0, 300) : null)
+        setTemy3(Array.isArray(d?.temy) ? d.temy.filter((x: unknown) => typeof x === 'string').map((x: string) => x.slice(0, 300)).slice(0, 3) : [])
+      }).catch(() => {})
     return () => { on = false }
   }, [view, topic])
 
@@ -530,6 +535,12 @@ export default function Zh13Flow() {
   // ---------- контент-план v2: карточка «Сегодня» ----------
   const planEst = !!plan && !!(plan.segodnya || plan.nezabran) && !topic
   const planVid = planEst && planRezhim === 'plan' && !mysl.trim() && !transcribing
+  // темы на выбор под пустым полем: слот плана пишется с выбранным форматом (если у формата нет требований), тема из
+  // знакомства пишется на эту тему
+  const vyborTem: { klyuch: string; tekst: string; pisat: () => void }[] = (plan?.vse?.length ? plan.vse.slice(0, 3).map(sl => {
+    const kod = formatKod && !FORMATY.find(f => f.kod === formatKod)?.trebuet ? formatKod : sl.kod
+    return { klyuch: sl.id, tekst: sZaglavnoy(sl.stroka), pisat: () => napisat({ kod, first: true, slot: { ...sl, kod } }) }
+  }) : temy3.map(t => ({ klyuch: t, tekst: t, pisat: () => napisat({ kod: formatKod, first: true, topic: t }) })))
   const metkaDlya = (kod: string): string | null => {
     if (!plan || FORMATY.find(f => f.kod === kod)?.vid !== 'reels') return null
     return BEZ_LICA_PLAN.includes(kod) ? 'bez_lica' : plan.semka
@@ -640,7 +651,7 @@ export default function Zh13Flow() {
             <div className="h-[68px] flex items-center gap-2 pl-4 lg:pl-5 pr-3">
               <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-brand-muted" aria-live="polite">
                 {transcribing ? <span className="inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" />Расшифровка...</span>
-                  : mysl.trim() ? 'Текст будет из этой мысли, смысл не поменяется' : planEst && slotCur && !formatKod ? PLAN_T.poPlanuPusto : topic ? `Если пусто, напишу на тему «${topic}»` : temaKruga ? `Если пусто, напишу на тему «${temaKruga}»` : 'Если пусто, напишу на тему из того, с чем ты работаешь'}
+                  : mysl.trim() ? 'Текст будет из этой мысли, смысл не поменяется' : planEst && slotCur && !formatKod ? PLAN_T.poPlanuPusto : topic ? `Если пусто, напишу на тему «${topic}»` : (vyborTem.length ? 'Не знаешь, о чем? Выбери тему ниже' : temaKruga ? `Если пусто, напишу на тему «${temaKruga}»` : 'Если пусто, напишу на тему из того, с чем ты работаешь')}
               </p>
               <button type="button" onClick={() => { rec.reset(); setVoiceOpen(true) }} disabled={transcribing} aria-label="Записать голосом"
                 className="w-14 h-14 rounded-full bg-brand-accent text-white flex items-center justify-center hover:bg-brand-accent-hover active:scale-95 transition cursor-pointer disabled:opacity-50 shrink-0">
@@ -655,6 +666,19 @@ export default function Zh13Flow() {
             </div>
           )}
 
+          {/* три темы на выбор при пустом поле (02.12, Арина): из плана, если он есть (ситуации про ее одну боль), иначе из знакомства */}
+          {!mysl.trim() && !transcribing && !topic && vyborTem.length > 0 && (
+            <div className="mt-3" role="group" aria-label="Темы на выбор">
+              <div className="flex flex-col gap-2">
+                {vyborTem.map(t => (
+                  <button key={t.klyuch} type="button" disabled={busy || !!noMaterials} onClick={t.pisat}
+                    className="w-full min-h-[52px] px-4 py-2.5 rounded-2xl border border-brand-border bg-brand-card text-left text-[15px] leading-[21px] text-brand-text cursor-pointer hover:bg-brand-soft-2 disabled:opacity-50 flex items-center gap-2">
+                    <span className="min-w-0 flex-1 break-words">{t.tekst}</span><ArrowRight className="w-4 h-4 text-brand-muted shrink-0" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <button type="button" onClick={() => setFormatOpen(true)} className="mt-3 w-full min-h-[52px] px-4 flex items-center gap-2 rounded-2xl border border-brand-border bg-brand-card text-left cursor-pointer hover:bg-brand-soft-2">
             <span className="text-[15px] text-brand-text-secondary shrink-0">Формат</span>
             <span className="min-w-0 flex-1 text-right text-[15px] font-semibold text-brand-text truncate">{imyaFormata(formatKod)}</span>

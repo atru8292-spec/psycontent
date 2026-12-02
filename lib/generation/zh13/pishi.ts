@@ -139,6 +139,15 @@ export function temaPoKrugu(temy: string[], n: number, rows: Proshloe[]): string
   for (let i = 0; i < temy.length; i++) { const t = temy[(n + i) % temy.length]; if (!nedavnie.includes(t) || temy.length <= 2) return t }
   return TEMA_ZAPASNAYA
 }
+// Три темы на выбор под пустым полем (02.12, Арина: «почему не темы на выбор, если не знает»): со следующей по кругу
+export async function triTemy(db: SupabaseClient, userId: string, profile: any): Promise<string[]> {
+  const temy = temyAnkety(profile)
+  if (!temy.length) return []
+  const { n, rows } = await istoriya(db, userId)
+  const t = temaPoKrugu(temy, n, rows)
+  const i0 = Math.max(0, temy.indexOf(t))
+  return [...new Set(Array.from({ length: Math.min(3, temy.length) }, (_, k) => temy[(i0 + k) % temy.length]))].filter(x => x !== TEMA_ZAPASNAYA)
+}
 // Какую тему возьмет napisat при пустом поле (экран «Написать» показывает ее в подсказке)
 export async function sleduyushchayaTema(db: SupabaseClient, userId: string, profile: any): Promise<string | null> {
   const temy = temyAnkety(profile)
