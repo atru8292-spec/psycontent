@@ -106,17 +106,18 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
             <button key={n} type="button" role="tab" aria-selected={n === i} aria-label={`Сторис ${n + 1}`} onClick={() => setI(n)}
               className={`snap-start shrink-0 rounded-lg overflow-hidden border-2 cursor-pointer ${n === i ? 'border-brand-accent' : 'border-transparent'}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={pngUrl(krug, n + 1, v)} alt="" width={58} height={104} className="block w-[58px] h-[104px] bg-brand-card" />
+              <img src={pngUrl(krug, n + 1, v)} alt="" width={58} height={104} className="block w-[58px] h-[104px] bg-brand-soft-2" />
             </button>
           ))}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`/api/upakovka/png?cover=${krug}&v=${v}`} alt="Обложка круга" width={58} height={58} className="shrink-0 self-center w-[58px] h-[58px] rounded-full border border-brand-border" />
         </div>
 
-        {/* крупное превью выбранной сторис */}
+        {/* крупное превью выбранной сторис: на телефоне 40% высоты, иначе «Поправить» уходит под липкую кнопку (проход Арины 02.12).
+            Пока картинка грузится, на ее месте сиреневая подложка того же размера, а не пустой белый прямоугольник */}
         <div className="mt-3 flex flex-col items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img key={`${i}-${v}`} src={pngUrl(krug, i + 1, v)} alt={`Сторис ${i + 1}: ${s.zag || ''}`} width={1080} height={1920} className="max-h-[52dvh] w-auto max-w-full h-auto rounded-2xl border border-brand-border bg-brand-card" />
+          <img key={`${i}-${v}`} src={pngUrl(krug, i + 1, v)} alt={`Сторис ${i + 1}: ${s.zag || ''}`} width={1080} height={1920} className="h-[40dvh] lg:h-[52dvh] aspect-[9/16] w-auto max-w-full object-contain rounded-2xl border border-brand-border bg-brand-soft-2" />
           <div className="mt-2 flex flex-wrap justify-center gap-x-3">
             <button type="button" onClick={() => { setPravka({ ...s }); setOsh(false) }} className={TIHO}>{UPAK_T.pravit}</button>
             {st.length > 2 && i > 0 && <button type="button" disabled={busy} onClick={() => deystvie('ubrat')} className={TIHO}>{UPAK_T.ubrat}</button>}

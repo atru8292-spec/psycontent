@@ -33,7 +33,7 @@ import { track } from '@/lib/track'
 import { goalFirst, prepareFirsts } from '@/lib/metrika'
 import { isMaterials, spendLine, shagov, END, TARIFF_HREF, TRIAL_SPEND, type Materials } from '@/lib/limit-texts'
 import { dateRu } from '@/lib/billing/pay-texts'
-import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
+import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { readMakeParam, takeMakeOnce } from '@/lib/make-handoff'
 import PlanSegodnya, { type PlanDannye, type PlanSlot } from './PlanSegodnya'
 import { Polosa } from './PlanOsnova'
@@ -84,7 +84,6 @@ async function zhdatTekst(run: Run, signal?: AbortSignal): Promise<any | null> {
 
 const SHADOW = 'shadow-[0_1px_2px_rgba(59,42,34,.05)]'
 const PAD = 'px-4 pt-3 lg:px-12 lg:pt-11 pb-8'
-const VID: Record<string, string> = { reels: 'Рилс', carousel: 'Карусель', post: 'Пост' }
 // что пишется (02.12, Арина: «Рилс пишется» неточно, пишется сценарий)
 const GOING: Record<string, string> = { reels: 'Пишется сценарий рилса', carousel: 'Собираются слайды карусели', post: 'Пишется пост' }
 // этапы ожидания по времени (сервер так и идет: тема и ситуация, текст, проверка и чистка); полоса заполняется к
@@ -107,7 +106,7 @@ function Ozhidanie() {
 }
 const GRUPPY = [{ vid: 'reels', imya: 'Рилсы' }, { vid: 'carousel', imya: 'Карусели' }, { vid: 'post', imya: 'Посты' }] as const
 const AUTO = { imya: 'Под тему', korotko: 'PsyCont выберет формат под тему' }
-const imyaFormata = (kod: string | null) => (kod ? imyaNaEkrane(kod) : AUTO.imya)
+const imyaFormata = (kod: string | null) => (kod ? sTipom(kod) : AUTO.imya)
 const vidFormata = (kod: string | null) => (kod ? FORMATY.find(f => f.kod === kod)?.vid || null : null)
 const SBOY = 'Текст не дописался из-за сбоя в PsyCont.'
 const FAKTY = 'Тут нужна твоя история. Впиши в «Свою мысль», что с тобой было'
@@ -129,7 +128,7 @@ function zagolovok(v: Ready): string {
   return sZaglavnoy(`${(sp > 30 ? cut.slice(0, sp) : cut).replace(/[\s,;:.-]+$/u, '')}…`)
 }
 // серая строка над заголовком: «Пост · Признание», «Рилс · Кусок сессии», у карусели просто «Карусель»
-const rubrika = (v: Ready) => (v.vid === 'carousel' ? VID.carousel : `${VID[v.vid]} · ${imyaNaEkrane(v.kod)}`)
+const rubrika = (v: Ready) => sTipom(v.kod)
 
 function deystvie(postId: string, action: 'copy' | 'copy_podpis' | 'edit') {
   fetch('/api/generate-post/zh13/deystvie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId, action }) }).catch(() => {})
@@ -682,7 +681,7 @@ export default function Zh13Flow() {
           <div className={`mt-4 lg:mt-5 rounded-[20px] bg-brand-card ${SHADOW} ring-brand-accent/40 focus-within:ring-2 transition`}>
             <label htmlFor="zh13-mysl" className="block px-4 lg:px-5 pt-3.5 lg:pt-4 text-[14px] font-semibold text-brand-text">Своя мысль</label>
             <textarea id="zh13-mysl" ref={area} value={mysl} onChange={e => setMysl(e.target.value)} onFocus={() => setPlanRezhim('mysl')} readOnly={transcribing} rows={3}
-              placeholder={transcribing ? 'Расшифровка...' : 'Что хочется сказать? Можно пару слов или голосом'}
+              placeholder={transcribing ? 'Расшифровка...' : 'О чем хочется сказать? Хватит пары слов'}
               className={`block w-full resize-none bg-transparent px-4 lg:px-5 pt-1.5 text-[16px] lg:text-[17px] leading-[26px] text-brand-text placeholder:text-[#A39A8C] focus:outline-none ${transcribing ? 'animate-pulse' : ''}`} />
             <div className="h-[68px] flex items-center gap-2 pl-4 lg:pl-5 pr-3">
               <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-brand-muted" aria-live="polite">
@@ -787,7 +786,7 @@ export default function Zh13Flow() {
           <p className="text-[14px] text-brand-muted truncate">{podzagolovok}</p>
           <div className={`mt-3 rounded-[20px] bg-brand-card ${SHADOW} p-6 lg:p-8`}>
             <p className="text-[20px] leading-7 font-semibold text-brand-text">{cur.kod ? GOING[vidFormata(cur.kod) || 'reels'] : 'Подбираем формат и пишем'}</p>
-            {cur.kod && <p className="mt-1 text-[15px] text-brand-text-secondary">{imyaFormata(cur.kod)}</p>}
+            {cur.kod && <p className="mt-1 text-[15px] text-brand-text-secondary">{imyaNaEkrane(cur.kod)}</p>}
             <Ozhidanie key={idx} />
             <p className="mt-4 text-[15px] leading-[22px] text-brand-text-secondary">
               {slow ? 'Пишется дольше обычного. Текст не потеряется, он появится здесь или в «Моих текстах»' : 'Обычно 20-60 секунд. Можно закрыть вкладку, текст сохранится в «Моих текстах»'}
@@ -912,7 +911,7 @@ export default function Zh13Flow() {
                       <button key={p.kod} type="button" onClick={() => drugoyFormat(p.kod)} disabled={busy}
                         className="w-full min-h-16 py-2.5 flex items-center gap-3 text-left cursor-pointer disabled:opacity-40 group">
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[16px] font-semibold text-brand-text">{imyaNaEkrane(p.kod)}</span>
+                          <span className="block text-[16px] font-semibold text-brand-text">{sTipom(p.kod)}</span>
                           <span className="block mt-0.5 text-[14px] leading-5 text-brand-text-secondary break-words">{sZaglavnoy(p.pochemu)}</span>
                         </span>
                         <ArrowRight className="w-5 h-5 text-brand-muted group-hover:text-brand-accent shrink-0" />
@@ -975,7 +974,7 @@ export default function Zh13Flow() {
               className={`w-full min-h-[56px] px-3 py-2 rounded-xl flex items-center gap-3 text-left cursor-pointer ${i === idx ? 'bg-brand-soft' : 'hover:bg-brand-soft-2'}`}>
               <span className="w-6 text-[14px] text-brand-muted tabular-nums shrink-0">{i + 1}</span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold text-brand-text truncate">{v.status === 'ready' ? imyaNaEkrane(v.kod) : imyaFormata(v.kod)}</span>
+                <span className="block text-[15px] font-semibold text-brand-text truncate">{imyaFormata(v.kod)}</span>
                 <span className="block text-[13px] text-brand-muted truncate">{v.status === 'ready' ? (v.edited ?? v.glavnoe).split('\n')[0] : v.status === 'pending' ? 'Пишется' : 'Не дописался'}</span>
               </span>
               {i === idx && <Check className="w-4 h-4 text-brand-accent shrink-0" />}

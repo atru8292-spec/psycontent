@@ -9,7 +9,7 @@ import { Check, ChevronRight, Loader2 } from 'lucide-react'
 import Squiggle from '@/components/Squiggle'
 import BottomSheet from '../BottomSheet'
 import { BTN_P } from './knopki'
-import { imyaNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
+import { sTipom, sZaglavnoy, tipPo } from '@/lib/generation/zh13/formaty'
 import { OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 import { track } from '@/lib/track'
 import { RubrikaList } from './PlanOsnova'
@@ -111,10 +111,13 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
             <li key={s.id} className="py-3 flex items-start gap-3 min-w-0">
               <span className="w-6 shrink-0 text-[14px] leading-[22px] text-brand-muted tabular-nums">{i + 1}</span>
               <div className="min-w-0 flex-1">
+                {s.id === plan.segodnya?.id && <p className="text-[13px] font-semibold text-brand-text">{PLAN_T.metka}</p>}
                 <p className="text-[16px] leading-[22px] text-brand-text break-words">{sZaglavnoy(s.stroka)}</p>
-                <p className="mt-0.5 text-[13px] text-brand-muted">{s.rubrika ? `${OSNOVA_T.metkaRubrika(s.rubrika)} · ` : ''}{imyaNaEkrane(s.kod)}{s.metka ? ` · ${PLAN_T.metki[s.metka]}` : ''}{s.prigl ? ` · ${OSNOVA_T.sPrigl}` : ''}</p>
+                {/* у рубрики название формата и есть название рубрики: тип без повтора имени */}
+                <p className="mt-0.5 text-[13px] text-brand-muted">{s.rubrika ? [OSNOVA_T.metkaRubrika(s.rubrika), tipPo(s.kod)].filter(Boolean).join(' · ') : sTipom(s.kod)}{s.metka ? ` · ${PLAN_T.metki[s.metka]}` : ''}{s.prigl ? ` · ${OSNOVA_T.sPrigl}` : ''}</p>
               </div>
-              <button type="button" onClick={() => napisat(s)} aria-label={`${PLAN_T.vybrat}: ${s.stroka}`} className="shrink-0 h-11 px-2 text-[14px] font-semibold text-brand-accent cursor-pointer">{PLAN_T.vybrat}</button>
+              {/* тема «Сегодня» уже стоит на сегодня: «Написать», а не «Взять на сегодня» (проход Арины 02.12) */}
+              <button type="button" onClick={() => napisat(s)} aria-label={`${s.id === plan.segodnya?.id ? PLAN_T.napisatKor : PLAN_T.vybrat}: ${s.stroka}`} className="shrink-0 h-11 px-2 text-[14px] font-semibold text-brand-accent cursor-pointer">{s.id === plan.segodnya?.id ? PLAN_T.napisatKor : PLAN_T.vybrat}</button>
             </li>
           ))}
         </ol>
@@ -179,7 +182,7 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
               {os?.rubrika ? <>
                 <p className="text-[17px] font-semibold text-brand-text">«{os.rubrika.imya}»</p>
                 <p className="mt-0.5 text-[15px] leading-[22px] text-brand-text-secondary">{os.rubrika.kak}</p>
-              </> : <p className="text-[15px] leading-[22px] text-brand-text-secondary">{OSNOVA_T.rubPozzhe}</p>}
+              </> : <p className="text-[15px] leading-[22px] text-brand-text-secondary">{OSNOVA_T.rubPozzhe}{os?.rubrika === undefined ? `. ${os?.bol ? OSNOVA_T.rubKogda : OSNOVA_T.rubKogdaBezBol}` : ''}</p>}
             </div>
           </BottomSheet>
         )}

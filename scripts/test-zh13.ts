@@ -794,3 +794,15 @@ console.log(`\nвсе ${n} проверок прошли`)
   if (a !== b) { console.error('коды манер разошлись:', a, '|', b); process.exit(1) }
   console.log('ok коды манер совпадают')
 }
+
+// тип формата первым словом (проход 02.12): у каждого формата тип есть, без «Пост · Пост» и «Карусель · Карусель», без ё и тире
+{
+  const { FORMATY, sTipom, TIP } = require('../lib/generation/zh13/formaty')
+  for (const f of FORMATY) {
+    const s = sTipom(f.kod)
+    assert.ok(s.startsWith(TIP[f.vid]), `${f.kod}: нет типа в «${s}»`)
+    assert.ok(!/^(\S+) · \1(\s|$|:)/u.test(s), `${f.kod}: тип дважды «${s}»`)
+    assert.ok(!/[ёЁ—–]/u.test(s), `${f.kod}: ё или тире в «${s}»`)
+  }
+  console.log(`ok тип у всех ${FORMATY.length} форматов`)
+}

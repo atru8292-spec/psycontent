@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, ChevronRight } from 'lucide-react'
 import BottomSheet from '../BottomSheet'
-import { FORMATY, imyaNaEkrane, korotkoNaEkrane, type Format13 } from '@/lib/generation/zh13/formaty'
+import { FORMATY, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy, type Format13 } from '@/lib/generation/zh13/formaty'
 import { BEZ_LICA_PLAN } from '@/lib/kontent-plan/semka'
 import { FORMAT_T } from '@/lib/kontent-plan/teksty'
 import { track } from '@/lib/track'
@@ -14,16 +14,19 @@ import { track } from '@/lib/track'
 const ZACHEM: Record<string, string> = FORMAT_T.zachem
 const VIDY = [{ v: 'reels', imya: 'Рилсы' }, { v: 'carousel', imya: 'Карусели' }, { v: 'post', imya: 'Посты' }] as const
 
-function Stroka({ f, on, metka, pochemu, onClick }: { f: Format13; on: boolean; metka?: string; pochemu?: string; onClick: () => void }) {
+// Строка формата (проход Арины 02.12): в названии тип («Пост · Портрет состояния»), ниже что это такое целиком, потом зачем.
+// Раньше вторая строка начиналась с цели и обрезалась, и было не понять, снимать видео или выложить текст
+function Stroka({ f, on, metka, pochemu, tip = true, onClick }: { f: Format13; on: boolean; metka?: string; pochemu?: string; tip?: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={on}
       className={`w-full min-h-16 px-3 py-2 rounded-xl border-[1.5px] text-left cursor-pointer flex items-center gap-3 ${on ? 'bg-brand-soft border-brand-accent' : 'border-transparent hover:bg-brand-soft-2'}`}>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 min-w-0">
-          <span className="min-w-0 line-clamp-2 text-[15px] leading-5 font-semibold text-brand-text">{imyaNaEkrane(f.kod)}</span>
+          <span className="min-w-0 line-clamp-2 text-[15px] leading-5 font-semibold text-brand-text">{tip ? sTipom(f.kod) : imyaNaEkrane(f.kod)}</span>
           {metka && <span className="shrink-0 px-2 py-0.5 rounded-full bg-brand-soft border border-brand-border-soft text-[12px] leading-4 text-brand-text">{metka}</span>}
         </span>
-        <span className="block text-[13px] leading-[18px] text-brand-text-secondary truncate">{pochemu || [ZACHEM[f.cel] || '', korotkoNaEkrane(f.kod)].filter(Boolean).join(' · ')}</span>
+        <span className="mt-0.5 block text-[13px] leading-[18px] text-brand-text-secondary line-clamp-2">{korotkoNaEkrane(f.kod)}</span>
+        <span className="block text-[12px] leading-4 text-brand-muted">{pochemu || sZaglavnoy(ZACHEM[f.cel] || '')}</span>
       </span>
       {on && <Check className="w-5 h-5 text-brand-accent shrink-0" aria-hidden="true" />}
     </button>
@@ -107,7 +110,7 @@ export default function FormatList({ open, onClose, tekushiy, onPick, mozhno, av
               </button>
             )}
             <div className="mt-2">
-              {spisok.map(f => <Stroka key={f.kod} f={f} on={tekushiy === f.kod} metka={metka(f)} onClick={() => vybrat(f.kod)} />)}
+              {spisok.map(f => <Stroka key={f.kod} f={f} tip={false} on={tekushiy === f.kod} metka={metka(f)} onClick={() => vybrat(f.kod)} />)}
               {!spisok.length && <p className="px-1 py-3 text-[14px] text-brand-muted">{FORMAT_T.pusto}</p>}
             </div>
           </>

@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import FormatList from './FormatList'
 import { BTN_P } from './knopki'
-import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
+import { FORMATY, SUT, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { dozvoleny, type Semka } from '@/lib/kontent-plan/semka'
 import { OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 import { track } from '@/lib/track'
@@ -91,7 +91,7 @@ export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMate
         <h2 id="plan-tema" title={s.stroka} aria-live="polite"
           className="mt-1.5 text-[20px] leading-[26px] font-semibold text-brand-text break-words line-clamp-3">{sZaglavnoy(s.stroka)}</h2>
         <p className="mt-2 text-[15px] leading-[22px] text-brand-text-secondary">
-          <span className="font-semibold text-brand-text">{imyaNaEkrane(s.kod)}</span>
+          <span className="font-semibold text-brand-text">{sTipom(s.kod)}</span>
           {metka && <span title={s.metka === 'legkiy' ? PLAN_T.legkiyPodskazka : undefined}> · {metka}</span>}
           {sut && (
             <>
@@ -157,7 +157,7 @@ export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMate
             {plan.dalshe.slice(0, 2).map(d => (
               <li key={d.id} className="py-2 min-w-0">
                 <p className="text-[14px] leading-5 text-brand-text-secondary truncate">{sZaglavnoy(d.stroka)}</p>
-                <p className="text-[13px] text-brand-muted">{imyaNaEkrane(d.kod)}{d.metka ? ` · ${PLAN_T.metki[d.metka]}` : ''}</p>
+                <p className="text-[13px] text-brand-muted">{sTipom(d.kod)}{d.metka ? ` · ${PLAN_T.metki[d.metka]}` : ''}</p>
               </li>
             ))}
           </ul>}

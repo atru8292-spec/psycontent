@@ -313,3 +313,13 @@ const EKRAN: Record<string, { imya?: string; korotko?: string }> = {
 export const sZaglavnoy = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 export const imyaNaEkrane = (kod: string): string => EKRAN[kod]?.imya || formatPo(kod)?.imya || kod
 export const korotkoNaEkrane = (kod: string): string => sZaglavnoy(EKRAN[kod]?.korotko || formatPo(kod)?.korotko || '')
+// Тип формата первым словом (проход Арины 02.12: по «Портрет состояния» не понять, снимать рилс или выложить пост).
+// Везде, где формат стоит рядом с темой (план, «Сегодня», «Дальше», «Для кого»), писать через sTipom, не imyaNaEkrane
+export const TIP: Record<Vid, string> = { reels: 'Рилс', carousel: 'Карусель', post: 'Пост' }
+export const tipPo = (kod: string): string => { const v = formatPo(kod)?.vid; return v ? TIP[v] : '' }
+export const sTipom = (kod: string): string => {
+  const imya = imyaNaEkrane(kod)
+  const vid = formatPo(kod)?.vid
+  if (!vid || imya === TIP[vid]) return imya
+  return `${TIP[vid]} · ${imya}`
+}

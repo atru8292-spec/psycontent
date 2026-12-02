@@ -13,7 +13,7 @@ import { appendVoiceText } from '@/components/VoiceTextarea'
 import { useVoiceRecorder } from '@/lib/use-voice-recorder'
 import { BTN_P, BTN_S } from './knopki'
 import { OSNOVA_T, PLAN_T, UPAK_T } from '@/lib/kontent-plan/teksty'
-import { imyaNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
+import { sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { track } from '@/lib/track'
 import type { PlanDannye, PlanSlot } from './PlanSegodnya'
 
@@ -111,7 +111,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
           {[gotovo.segodnya, ...gotovo.dalshe].filter((s): s is PlanSlot => !!s).slice(0, 3).map(s => (
             <li key={s.id} className="py-2.5 min-w-0">
               <p className="text-[16px] leading-[22px] text-brand-text break-words">{sZaglavnoy(s.stroka)}</p>
-              <p className="text-[13px] text-brand-muted">{imyaNaEkrane(s.kod)}</p>
+              <p className="text-[13px] text-brand-muted">{sTipom(s.kod)}</p>
             </li>
           ))}
         </ul>
