@@ -151,6 +151,8 @@ export function timelineLine(t: TimelineItem): { text: string; kind: TimelineKin
     case 'pack_copy': return { text: p.field === 'bio' ? 'скопировала био' : 'скопировала имя профиля', kind: 'other' }
     case 'pack_story_edit': return { text: 'поправила сторис упаковки', kind: 'other' }
     case 'pack_save': return { text: 'сохранила круг «Актуального»', kind: 'other' }
+    case 'pack_offer': return { text: 'увидела предложение собрать профиль', kind: 'other' }
+    case 'pack_step_done': return { text: 'отметила шаг профиля в Instagram', kind: 'other' }
     case 'pack_style_change': return { text: 'сменила стиль профиля', kind: 'other' }
     case 'rubrika_pick': return { text: p.kod === 'net' ? 'отказалась от рубрики' : 'взяла рубрику', kind: 'other' }
     case 'auth_link_ok': return { text: `сработала ссылка из письма: ${AUTH_LINK_RU[String(p.kind)] || p.kind}`, kind: 'other' }

@@ -20,7 +20,7 @@ import { QUIET_BTN } from '@/lib/ui-classes'
 type NavItem = { icon: typeof PenLine; label: string; href: string; also: string[] }
 const NAV: NavItem[] = [
   { icon: PenLine, label: 'Написать', href: '/dashboard/make', also: ['/dashboard/post-generator'] },
-  { icon: Lightbulb, label: 'Темы', href: '/dashboard/content-plan', also: ['/dashboard/research'] },
+  { icon: Lightbulb, label: 'Темы', href: '/dashboard/content-plan', also: ['/dashboard/research', '/dashboard/osnova'] },
   { icon: List, label: 'Мои тексты', href: '/dashboard/post-history', also: [] },
   { icon: User, label: 'Настройки', href: '/dashboard/settings', also: ['/dashboard/voice', '/dashboard/edit-profile', '/dashboard/pomosch'] },
 ]
@@ -120,8 +120,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const ctx = useMemo(() => ({ me: meValue, loaded: meLoaded, typing, refresh: refreshMe }), [meValue, meLoaded, typing, refreshMe])
 
   const newMenu = energy?.newPipeline === true
-  // у нового плана (v3) пункт «Темы» называется «План»: экран внутри называется так же (02.12, Арина и дизайнер)
-  const nazvanie = (item: NavItem) => (item.href === '/dashboard/content-plan' && energy?.plan2 === true ? 'План' : item.label)
+  // у нового плана (v3) пункт «Темы» это раздел «Блог»: для кого, профиль в Instagram, план (дизайнер 02.12: у каждой вещи один дом)
+  const nazvanie = (item: NavItem) => (item.href === '/dashboard/content-plan' && energy?.plan2 === true ? 'Блог' : item.label)
   // С новым мозгом «Главной» нет: кабинет открывается на «Написать».
   // Только после guard (status ready): иначе у человека без профиля этот переход перебивал уход
   // в онбординг, guard уже стоял в 'redirecting', и кабинет навсегда оставался кружком (16.11)

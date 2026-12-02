@@ -34,7 +34,10 @@ export type Upakovka = {
   versiya?: number                          // растет с каждой правкой: адрес картинок меняется, кеш браузера не мешает
   pravki?: boolean                          // сторис правили руками: пересборка спрашивает подтверждение
   shapkaRuchnaya?: boolean                  // шапку правили руками: пересборка ее не трогает
+  gotovo?: Partial<Record<Shag, boolean>>   // чек-лист «Готово N из 4» (дизайнер 02.12)
 }
+export type Shag = 'shapka' | 'terapiya' | 'obomne' | 'zakrep'
+export const SHAGI: Shag[] = ['shapka', 'terapiya', 'obomne', 'zakrep']
 
 const S = (x: unknown, n: number) => (typeof x === 'string' ? chistit(x.slice(0, n * 2)).slice(0, n) : '')
 const ROLI = ['oblozhka', 'spisok', 'shagi', 'fakt', 'pravila', 'cena', 'deystvie', 'foto', 'tekst']
@@ -89,6 +92,7 @@ export function upakovkaIz(raw: unknown): Upakovka {
   if (Number.isInteger(o.versiya)) out.versiya = o.versiya
   if (o.pravki === true) out.pravki = true
   if (o.shapkaRuchnaya === true) out.shapkaRuchnaya = true
+  if (o.gotovo && typeof o.gotovo === 'object') { const g: Partial<Record<Shag, boolean>> = {}; for (const k of SHAGI) if (o.gotovo[k] === true) g[k] = true; if (Object.keys(g).length) out.gotovo = g }
   return out
 }
 

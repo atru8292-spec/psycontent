@@ -224,69 +224,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
           </div>
         )}
 
-        {/* после выбранной фразы: куда записываться, приглашения, рубрика (сохраняются сами) */}
-        {os?.bol && (
-          <div className="mt-8 space-y-7">
-            <section aria-labelledby="os-zapis">
-              <h2 id="os-zapis" className="text-[17px] font-semibold text-brand-text">{OSNOVA_T.zapisZag}</h2>
-              <p className="mt-0.5 text-[14px] text-brand-muted">{OSNOVA_T.zapisPod}</p>
-              <div role="radiogroup" aria-labelledby="os-zapis" className="mt-2 flex flex-wrap gap-2">
-                {OSNOVA_T.zapisVar.map(z => (
-                  <button key={z.v} type="button" role="radio" aria-checked={zapis?.kak === z.v} onClick={() => vybratZapis(z.v)}
-                    className={`min-h-11 px-4 rounded-full border-[1.5px] text-[15px] font-semibold text-brand-text cursor-pointer inline-flex items-center gap-1.5 ${zapis?.kak === z.v ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border'}`}>
-                    {zapis?.kak === z.v && <Check className="w-4 h-4 text-brand-accent" aria-hidden="true" />}{z.imya}
-                  </button>
-                ))}
-              </div>
-              {zapis?.kak === 'tg' && (
-                <input value={tg} onChange={e => setTg(e.target.value)} onBlur={sohranitTg} placeholder={OSNOVA_T.tgPlaceholder} aria-label={OSNOVA_T.tgPlaceholder}
-                  className="mt-2 w-full h-12 rounded-xl bg-brand-card border border-brand-border px-3 text-[16px] text-brand-text placeholder:text-brand-muted focus:outline-none focus:border-brand-accent" />
-              )}
-              {zapis?.kak === 'tg' && tgOsh && <p role="status" className="mt-1.5 text-[14px] text-brand-text">{OSNOVA_T.tgOsh}</p>}
-            </section>
-
-            <section aria-labelledby="os-prigl">
-              <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  <h2 id="os-prigl" className="text-[17px] font-semibold text-brand-text">{OSNOVA_T.priglZag}</h2>
-                  <p className="mt-0.5 text-[14px] leading-5 text-brand-muted">{OSNOVA_T.priglPod}</p>
-                </div>
-                <button type="button" role="switch" aria-checked={prigl} aria-labelledby="os-prigl" onClick={pereklPrigl}
-                  className={`shrink-0 mt-0.5 relative w-[52px] h-8 rounded-full transition cursor-pointer ${prigl ? 'bg-brand-accent' : 'bg-brand-border'}`}>
-                  <span className={`absolute top-1 w-6 h-6 rounded-full bg-white transition-all ${prigl ? 'left-[24px]' : 'left-1'}`} />
-                </button>
-              </div>
-              {prigl && !estZapis && <p className="mt-2 text-[14px] leading-5 text-brand-text">{OSNOVA_T.priglNetZapisi}</p>}
-              {prigl && estZapis && !!os.priglasheniya?.length && (
-                <div className="mt-2">
-                  <p className="text-[13px] text-brand-muted">{OSNOVA_T.priglPrimery}</p>
-                  <ul className="mt-1 space-y-1">
-                    {os.priglasheniya.slice(0, 3).map(s => <li key={s} className="text-[15px] leading-[22px] text-brand-text-secondary">«{s}»</li>)}
-                  </ul>
-                </div>
-              )}
-            </section>
-
-            {/* упаковка профиля: шапка и «Актуальное» под эту боль (02.12) */}
-            <Link href="/dashboard/osnova/profil" className="flex items-start gap-3 rounded-2xl bg-brand-card border border-brand-border p-4 min-w-0 hover:bg-brand-soft-2">
-              <span className="min-w-0 flex-1">
-                <span className="block text-[17px] font-semibold text-brand-text">{UPAK_T.vhodZag}</span>
-                <span className="block mt-0.5 text-[14px] leading-5 text-brand-muted">{UPAK_T.vhodTekst}</span>
-              </span>
-              <span className="shrink-0 text-[15px] font-semibold text-brand-accent">{UPAK_T.vhodKnopka}</span>
-            </Link>
-
-            {os.rubrika && (
-              <section aria-labelledby="os-rub">
-                <h2 id="os-rub" className="text-[17px] font-semibold text-brand-text">{OSNOVA_T.rubZag}</h2>
-                <p className="mt-1 text-[16px] font-semibold text-brand-text">{os.rubrika.imya}</p>
-                <p className="text-[14px] text-brand-muted">{os.rubrika.kak}</p>
-                <button type="button" onClick={() => nastroit({ action: 'rubrika_ubrat' }, () => {}).then(j => { if (j) setPlan(p => (p ? { ...p, osnova: { ...p.osnova!, rubrika: null } } : p)) })} className={TIHO}>{OSNOVA_T.rubUbrat}</button>
-              </section>
-            )}
-            {nastrOsh && <p role="status" className="text-[14px] text-brand-text">{OSNOVA_T.neSohranilos}</p>}
-          </div>
-        )}
+        {/* запись, приглашения и рубрика переехали: запись в анкету профиля, приглашения и рубрика в «Блог» (дизайнер 02.12) */}
       </div>
 
       {/* кнопка сохранения фразы: липкая на телефоне, под контентом на компьютере */}

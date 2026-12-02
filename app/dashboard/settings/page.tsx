@@ -4,7 +4,6 @@
 // Группы: Голос (у старого мозга с архетипом; паспорт бренда убран 26.11), Практика, Оформление каруселей, Тариф, Аккаунт.
 // На телефоне Тариф первым блоком, остальное строками; ниже «Помощь» и подсказка «на экран Домой».
 // Сводку /api/me берем из layout (DashboardMeContext), второй раз не тянем.
-import { OSNOVA_T } from '@/lib/kontent-plan/teksty'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -62,8 +61,6 @@ export default function SettingsPage() {
   const desk = useDesktop()
   // новый кабинет (новый мозг у этого человека): zh6 архетип не читает, поэтому тест тут не предлагаем
   const newPipe = summary?.newPipeline === true
-  // контент-план v3: «Для кого твой блог» и упаковка профиля в один тап (02.12)
-  const plan2 = summary?.plan2 === true
 
   useEffect(() => {
     if (!loaded) return
@@ -203,8 +200,6 @@ export default function SettingsPage() {
                   )}
                 </Card>
                 <Card title="Практика" status={practiceStatus} action={<Link href="/dashboard/edit-profile" className={BTN_SM}>Изменить</Link>} />
-                {plan2 && <Card title={OSNOVA_T.nastrBol} action={<Link href="/dashboard/osnova" className={BTN_SM}>Открыть</Link>} />}
-                {plan2 && <Card title={OSNOVA_T.nastrProfil} status={OSNOVA_T.nastrProfilPod} action={<Link href="/dashboard/osnova/profil" className={BTN_SM}>Открыть</Link>} />}
                 <Card id="carousel" title="Оформление каруселей" status={carouselStatus}
                   action={<button type="button" onClick={() => setAllStyles(v => !v)} aria-expanded={allStyles} aria-controls="carousel-more" className={BTN_SM}>{allStyles ? 'Свернуть' : 'Все стили'}</button>}>
                   <StyleMinis mine={design?.mine || null} all={allStyles} />
@@ -216,8 +211,6 @@ export default function SettingsPage() {
                 <div className="rounded-[20px] bg-brand-card border border-brand-border px-4 divide-y divide-brand-border">
                   <RowLink id="voice" href="/dashboard/voice" title="Голос" status={voiceStatus} />
                   <RowLink href="/dashboard/edit-profile" title="Практика" status={practiceStatus} />
-                  {plan2 && <RowLink href="/dashboard/osnova" title={OSNOVA_T.nastrBol} status="" />}
-                  {plan2 && <RowLink href="/dashboard/osnova/profil" title={OSNOVA_T.nastrProfil} status={OSNOVA_T.nastrProfilPod} />}
                   <RowToggle id="carousel" title="Оформление каруселей" status={carouselStatus} open={openRow === 'carousel'} onToggle={() => setOpenRow(r => (r === 'carousel' ? null : 'carousel'))}>
                     <MyCarouselDesign />
                   </RowToggle>

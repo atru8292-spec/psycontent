@@ -25,6 +25,7 @@ export type Osnova = {
   priglashat?: boolean          // приглашение строкой в подписи (по умолчанию включено, когда есть куда записываться)
   priglasheniya?: string[]      // строки приглашения ее голосом, без канала (канал код добавляет сам)
   pozzhe?: { raz: number; tekstov: number } // «Позже» на карточке «Для кого твой блог»: сколько раз и при каком числе текстов
+  profilPozzhe?: number         // «Позже» на полоске «Профиль в Instagram»: при каком числе текстов
 }
 
 export const OSNOVA = { granMin: 3, granMax: 12, frazaMax: 120, pokazovMax: 2, pozzhePauza: 2 }
@@ -61,6 +62,7 @@ export function osnovaIz(raw: unknown): Osnova {
     const p = o.priglasheniya.map((x: unknown) => STROKA(x, 160)).filter((x: string) => x && !zhestkayaReklama(x)).slice(0, 6)
     if (p.length) out.priglasheniya = p
   }
+  if (Number.isInteger(o.profilPozzhe) && o.profilPozzhe >= 0) out.profilPozzhe = o.profilPozzhe
   if (o.pozzhe && Number.isFinite(o.pozzhe.raz) && Number.isFinite(o.pozzhe.tekstov)) out.pozzhe = { raz: Math.max(0, Math.min(9, Math.floor(o.pozzhe.raz))), tekstov: Math.max(0, Math.floor(o.pozzhe.tekstov)) }
   return out
 }

@@ -36,7 +36,8 @@ import { dateRu } from '@/lib/billing/pay-texts'
 import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { readMakeParam, takeMakeOnce } from '@/lib/make-handoff'
 import PlanSegodnya, { type PlanDannye, type PlanSlot } from './PlanSegodnya'
-import { BolKartochka, RubrikaPredlozhenie } from './PlanOsnova'
+import { Polosa } from './PlanOsnova'
+import FormatList from './FormatList'
 import { PLAN_SLOT_KEY } from './PlanVse'
 import { BEZ_LICA_PLAN } from '@/lib/kontent-plan/semka'
 import { PLAN_T } from '@/lib/kontent-plan/teksty'
@@ -290,8 +291,7 @@ export default function Zh13Flow() {
   const [planOsh, setPlanOsh] = useState(false)
   const [planNetTem, setPlanNetTem] = useState(false)
   const myslPlanDraft = useRef('') // мысль, набранная до «Вернуться» к плану
-  const [bolSkryt, setBolSkryt] = useState(false) // «Позже» на карточке «Для кого твой блог?» (до перезагрузки плана)
-  const [rubSkryt, setRubSkryt] = useState(false)
+  const [polosaSkryta, setPolosaSkryta] = useState(false) // крестик на полоске под «Сегодня» (до перезагрузки плана)
   const goRef = useRef<string | null>(null)
   const zagruzitPlan = useCallback(() => {
     fetch('/api/plan').then(r => (r.ok ? r.json() : Promise.reject(r.status))).then((d: PlanDannye) => {
@@ -559,10 +559,11 @@ export default function Zh13Flow() {
   const planVid = planEst && planRezhim === 'plan' && !mysl.trim() && !transcribing
   // темы на выбор под пустым полем: слот плана пишется с выбранным форматом (если у формата нет требований), тема из
   // знакомства пишется на эту тему
-  const vyborTem: { klyuch: string; tekst: string; pisat: () => void }[] = (plan?.vse?.length ? plan.vse.slice(0, 3).map(sl => {
-    const kod = formatKod && !FORMATY.find(f => f.kod === formatKod)?.trebuet ? formatKod : sl.kod
-    return { klyuch: sl.id, tekst: sZaglavnoy(sl.stroka), pisat: () => napisat({ kod, first: true, slot: { ...sl, kod } }) }
-  }) : temy3.map(t => ({ klyuch: t, tekst: t, pisat: () => napisat({ kod: formatKod, first: true, topic: t }) })))
+  // темы на выбор под пустой мыслью только без плана (дизайнер 02.12: при плане человек сам выбрал «Свою мысль», лишние темы
+  // сбивают; тема на сегодня и так в карточке «Сегодня»)
+  const vyborTem: { klyuch: string; tekst: string; pisat: () => void }[] = plan?.vse?.length ? [] : temy3.map(t => ({ klyuch: t, tekst: t, pisat: () => napisat({ kod: formatKod, first: true, topic: t }) }))
+  // кнопка ждет мысль, если есть другой ясный источник темы (план или темы на выбор)
+  const zhdetMysl = !mysl.trim() && !topic && (!!plan?.vse?.length || vyborTem.length > 0)
   const metkaDlya = (kod: string): string | null => {
     if (!plan || FORMATY.find(f => f.kod === kod)?.vid !== 'reels') return null
     return BEZ_LICA_PLAN.includes(kod) ? 'bez_lica' : plan.semka
@@ -617,11 +618,12 @@ export default function Zh13Flow() {
               </button>
             )}
           </div>
-          {plan.bolKartochka && !plan.nezabran && !bolSkryt ? <BolKartochka onPozzhe={() => setBolSkryt(true)} /> : <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} netTem={planNetTem} spend={spend}
+          <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} netTem={planNetTem} spend={spend}
             onWrite={(sl, bezPrigl) => napisat({ kod: sl.kod, first: true, slot: sl, bezPrigl })}
             onOpen={id => { window.location.href = `/dashboard/make?post=${encodeURIComponent(id)}` }}
-            onNext={() => setNezSkryt(true)} onTema={planTema} onFormat={planFormat} onSkip={planSkip} />}
-          {plan.rubrikaPredlozhenie && !rubSkryt && !noMaterials && <RubrikaPredlozhenie rubrika={plan.rubrikaPredlozhenie} onGotovo={() => { setRubSkryt(true); zagruzitPlan() }} />}
+            onNext={() => setNezSkryt(true)} onTema={planTema} onFormat={planFormat} onSkip={planSkip} />
+          {/* одна полоска под «Сегодня», не вместо нее (дизайнер 02.12) */}
+          {plan.polosa && !polosaSkryta && !noMaterials && <Polosa vid={plan.polosa} rubrika={plan.rubrikaPredlozhenie} onGone={() => { setPolosaSkryta(true); zagruzitPlan() }} />}
           {/* тост над нижним меню (дизайнер 01.12: в потоке на 375 он уходил ниже первого экрана) */}
           {tost && (
             <div role="status" className="fixed z-40 inset-x-4 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-8 lg:bottom-8 lg:w-[380px] flex items-center justify-between gap-3 rounded-xl border border-brand-border bg-brand-card px-4 py-1 text-[14px] text-brand-text shadow-[0_4px_16px_rgba(59,42,34,.12)]">
@@ -673,7 +675,7 @@ export default function Zh13Flow() {
             <div className="h-[68px] flex items-center gap-2 pl-4 lg:pl-5 pr-3">
               <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-brand-muted" aria-live="polite">
                 {transcribing ? <span className="inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" />Расшифровка...</span>
-                  : mysl.trim() ? 'Текст будет из этой мысли, смысл не поменяется' : planEst && slotCur && !formatKod ? PLAN_T.poPlanuPusto : topic ? `Если пусто, напишу на тему «${topic}»` : (vyborTem.length ? 'Не знаешь, о чем? Выбери тему ниже' : temaKruga ? `Если пусто, напишу на тему «${temaKruga}»` : 'Если пусто, напишу на тему из того, с чем ты работаешь')}
+                  : mysl.trim() ? 'Текст будет из этой мысли, смысл не поменяется' : plan?.vse?.length ? PLAN_T.myslPusto : topic ? `Если пусто, напишу на тему «${topic}»` : (vyborTem.length ? 'Не знаешь, о чем? Выбери тему ниже' : temaKruga ? `Если пусто, напишу на тему «${temaKruga}»` : 'Если пусто, напишу на тему из того, с чем ты работаешь')}
               </p>
               <button type="button" onClick={() => { rec.reset(); setVoiceOpen(true) }} disabled={transcribing} aria-label="Записать голосом"
                 className="w-14 h-14 rounded-full bg-brand-accent text-white flex items-center justify-center hover:bg-brand-accent-hover active:scale-95 transition cursor-pointer disabled:opacity-50 shrink-0">
@@ -721,7 +723,7 @@ export default function Zh13Flow() {
             <div className={`${stick ? 'max-lg:fixed max-lg:inset-x-0 max-lg:z-30 max-lg:bottom-[calc(56px+env(safe-area-inset-bottom))] max-lg:px-4 max-lg:pt-3 max-lg:pb-2 max-lg:bg-brand-bg max-lg:border-t max-lg:border-brand-border' : 'max-lg:mt-4'} lg:mt-6 lg:flex lg:items-center lg:gap-4`}>
               {nuzhnyFakty && <p className="mb-2 text-[14px] text-brand-text">{trebuet === 'mysl' ? POVOD : FAKTY}</p>}
               {/* пустая мысль при плане: пишем по плану (дизайнер 01.12: иначе две темы по умолчанию на одном экране) */}
-              <button type="button" onClick={() => (planEst && slotCur && !mysl.trim() && !formatKod ? napisat({ kod: slotCur.kod, first: true, slot: slotCur }) : napisat({ kod: formatKod, first: true }))} disabled={transcribing || nuzhnyFakty}
+              <button type="button" onClick={() => napisat({ kod: formatKod, first: true })} disabled={transcribing || nuzhnyFakty || zhdetMysl}
                 className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>
                 Написать · 1 текст
               </button>
@@ -730,22 +732,7 @@ export default function Zh13Flow() {
           )}
         </div>
 
-        <BottomSheet open={formatOpen} onClose={() => setFormatOpen(false)} title="Какой формат?">
-          <div className="pt-1 pb-2">
-            <FormatRow imya={AUTO.imya} sub={AUTO.korotko} on={formatKod === null} onClick={() => { setFormatKod(null); setFormatOpen(false) }} />
-            {FORMATY.filter(f => f.kod === 'mysl').map(f => (
-              <FormatRow key={f.kod} imya={imyaNaEkrane(f.kod)} sub={korotkoNaEkrane(f.kod)} on={formatKod === f.kod} onClick={() => { setFormatKod(f.kod); setFormatOpen(false) }} />
-            ))}
-            {GRUPPY.map(g => (
-              <div key={g.vid} className="mt-3">
-                <p className="px-1 py-1.5 text-[13px] font-semibold text-brand-muted">{g.imya}</p>
-                {FORMATY.filter(f => f.vid === g.vid && f.kod !== 'mysl').map(f => (
-                  <FormatRow key={f.kod} imya={imyaNaEkrane(f.kod)} sub={sub(f)} on={formatKod === f.kod} onClick={() => { setFormatKod(f.kod); setFormatOpen(false) }} />
-                ))}
-              </div>
-            ))}
-          </div>
-        </BottomSheet>
+        <FormatList open={formatOpen} onClose={() => setFormatOpen(false)} tekushiy={formatKod} onPick={setFormatKod} avto tvoi={plan?.tvoi || []} bezLicaChip={plan?.semka === 'v_kadre'} />
         <VoiceSheet open={voiceOpen} rec={rec} onClose={() => setVoiceOpen(false)} onWriteText={() => { setVoiceOpen(false); setTimeout(() => area.current?.focus(), 50) }} prompt="Говори, как в камеру. Паузы не страшны." />
       </div>
     )

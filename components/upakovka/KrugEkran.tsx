@@ -41,6 +41,8 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
   const [files, setFiles] = useState<File[] | null>(null)
   const [share, setShare] = useState(false)
   const [kak, setKak] = useState(false)
+  // после сохранения: инструкция раскрыта, главная кнопка «Готово, выложено» (дизайнер 02.12)
+  const [sohraneno, setSohraneno] = useState(false)
   // «Вернуть, как собрал PsyCont» только у сторис, которые правили в этот заход (дизайнер 02.12)
   const [pravleny, setPravleny] = useState<Set<number>>(new Set())
 
@@ -64,7 +66,7 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
 
   const sohranitFoto = async () => {
     if (!files) return
-    try { await navigator.share({ files }); track('pack_save', { krug, n: st?.length || 0, via: 'share' }) } catch (e: any) { if (e?.name !== 'AbortError') setShare(false) }
+    try { await navigator.share({ files }); track('pack_save', { krug, n: st?.length || 0, via: 'share' }); setSohraneno(true); setKak(true) } catch (e: any) { if (e?.name !== 'AbortError') setShare(false) }
   }
   const sohranitPravku = async () => {
     if (!pravka) return
@@ -74,6 +76,10 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
     setBusy(false)
     if (!j?.ok) { setOsh(true); return }
     setPravleny(p => new Set(p).add(i)); setPravka(null); zagruzit()
+  }
+  const gotovoVylozheno = async () => {
+    await post({ action: 'otmetka', shag: krug, v: true })
+    window.location.href = '/dashboard/osnova/profil'
   }
   const deystvie = async (action: 'ubrat' | 'zanovo') => {
     setBusy(true); setOsh(false)
@@ -127,12 +133,14 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
       </div>
 
       <div className="sticky bottom-0 z-10 bg-brand-bg/95 backdrop-blur border-t border-brand-border px-4 py-3 lg:static lg:border-0 lg:bg-transparent lg:px-12 xl:max-w-[752px]">
-        {share ? (
+        {sohraneno ? (
+          <button type="button" onClick={gotovoVylozheno} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{UPAK_T.gotovoVylozheno}</button>
+        ) : share ? (
           <button type="button" disabled={!files} onClick={sohranitFoto} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>
             {files ? UPAK_T.sohranitFoto(st.length + 1) : <><Loader2 className="w-4 h-4 animate-spin" />{UPAK_T.gotovlyu}</>}
           </button>
         ) : (
-          <a href={`/api/upakovka/zip?krug=${krug}`} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{UPAK_T.arhiv}</a>
+          <a href={`/api/upakovka/zip?krug=${krug}`} onClick={() => { setSohraneno(true); setKak(true) }} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{UPAK_T.arhiv}</a>
         )}
       </div>
 

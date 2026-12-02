@@ -65,6 +65,8 @@ export const EVENTS = {
   pack_copy: ['field'],                              // клиент: скопировала поле шапки (imya|bio)
   pack_story_edit: ['krug'],                         // сервер: поправила сторис
   pack_save: ['krug', 'n', 'via'],                   // сервер/клиент: сохранила круг (via zip|share)
+  pack_offer: [],                                    // клиент: полоска «Профиль в Instagram» под «Сегодня»
+  pack_step_done: ['shag'],                          // сервер: отметила шаг профиля (shapka|terapiya|obomne|zakrep)
   pack_style_change: [],                             // сервер: сменила стиль профиля
   rubrika_pick: ['kod'],                             // сервер: взяла рубрику (kod net: отказалась)
   plan_click: ['plan', 'where'],                     // клиент: нажала на тариф (where: tariffs, settings_trial, settings_zero, settings_renew, settings_ended, pay_screen)

@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
-import BottomSheet from '../BottomSheet'
+import FormatList from './FormatList'
 import { BTN_P } from './knopki'
 import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { dozvoleny, type Semka } from '@/lib/kontent-plan/semka'
@@ -20,6 +20,9 @@ export type PlanDannye = {
   // v3 «Основа блога» (01.12)
   osnova?: { bol: string | null; zapis: { kak: string; adres?: string } | null; priglashat: boolean; rubrika: { imya: string; kak: string; kod: string } | null; priglasheniya: string[] }
   bolKartochka?: boolean
+  polosa?: 'bol' | 'profil' | 'rubrika' | null
+  profil?: { sobrano: boolean; gotovo: number }
+  tvoi?: string[]
   rubrikaPredlozhenie?: { imya: string; kak: string; kod: string } | null
 }
 
@@ -128,14 +131,15 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
             </>
           )}
         </div>
-        {!nez && (
-          <p className="mt-0.5 text-[14px] leading-5 text-brand-muted">
-            <button type="button" onClick={onSkip} disabled={busy || zanyat} className="min-h-11 font-semibold text-brand-text-secondary underline-offset-2 hover:underline cursor-pointer">{PLAN_T.propustit}</button>
-            {' · '}{PLAN_T.propustitPoyasnenie}
+        {oshibka && <p role="status" className="mt-1 text-[14px] leading-5 text-brand-text">{PLAN_T.neVyshlo}</p>}
+        {/* «Пропустить» убрано (дизайнер 02.12: для психолога это то же, что «Другая тема»); когда другие строки кончились,
+            тему можно отложить в конец плана */}
+        {netTem && !oshibka && (
+          <p role="status" className="mt-1 text-[14px] leading-5 text-brand-muted">
+            {PLAN_T.netTem}{' · '}
+            <button type="button" onClick={onSkip} disabled={busy || zanyat} className="min-h-11 font-semibold text-brand-text-secondary underline-offset-2 hover:underline cursor-pointer">{PLAN_T.otlozhit}</button>
           </p>
         )}
-        {oshibka && <p role="status" className="mt-1 text-[14px] leading-5 text-brand-text">{PLAN_T.neVyshlo}</p>}
-        {netTem && !oshibka && <p role="status" className="mt-1 text-[14px] leading-5 text-brand-muted">{PLAN_T.netTem}</p>}
       </section>
 
       {/* «Весь план» видно всегда (дизайнер 02.12): там ритм и очередь */}
@@ -158,31 +162,7 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
         </div>
       )}
 
-      <BottomSheet open={formatOpen} onClose={() => setFormatOpen(false)} title="Какой формат?">
-        <div className="pt-1 pb-2">
-          {GRUPPY.map(g => {
-            const fs = FORMATY.filter(x => x.vid === g.vid && mozhno.has(x.kod))
-            if (!fs.length) return null
-            return (
-              <div key={g.vid} className="mt-2">
-                <p className="px-1 py-1.5 text-[13px] font-semibold text-brand-muted">{g.imya}</p>
-                {fs.map(x => (
-                  <button key={x.kod} type="button" aria-pressed={x.kod === s.kod}
-                    onClick={() => { onFormat(x.kod); setFormatOpen(false) }}
-                    className={`w-full min-h-[52px] px-3 py-2 rounded-xl border-[1.5px] text-left cursor-pointer flex items-center gap-3 ${x.kod === s.kod ? 'bg-brand-soft border-brand-accent' : 'border-transparent hover:bg-brand-soft-2'}`}>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold text-brand-text">{imyaNaEkrane(x.kod)}</span>
-                      <span className="block text-[13px] leading-[18px] text-brand-text-secondary">{korotkoNaEkrane(x.kod)}</span>
-                    </span>
-                    {x.kod === s.kod && <Check className="w-5 h-5 text-brand-accent shrink-0" aria-hidden="true" />}
-                  </button>
-                ))}
-              </div>
-            )
-          })}
-          {plan.semka !== 'v_kadre' && <p className="mt-3 px-1 text-[13px] text-brand-muted">{PLAN_T.listBezLica}</p>}
-        </div>
-      </BottomSheet>
+      <FormatList open={formatOpen} onClose={() => setFormatOpen(false)} tekushiy={s.kod} onPick={k => { if (k) onFormat(k) }} mozhno={mozhno} planKod={slot?.kod || s.kod} tvoi={plan.tvoi || []} bezLicaChip={plan.semka === 'v_kadre'} />
     </>
   )
 }

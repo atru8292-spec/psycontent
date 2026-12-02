@@ -9,7 +9,7 @@ import { izmenitPlan, planV2 } from '@/lib/kontent-plan/db'
 import { hranimoeIz, type Hranimoe } from '@/lib/kontent-plan/plan'
 import { loadBranding } from '@/lib/carousel/server'
 import { isTemplateStyle } from '@/lib/carousel/styles'
-import { sobratObomne, sobratShapku, sobratTerapiyu, storisKakBylo, upakovkaIz, type Krug, type Upakovka } from '@/lib/upakovka/sborka'
+import { SHAGI, sobratObomne, sobratShapku, sobratTerapiyu, storisKakBylo, upakovkaIz, type Krug, type Upakovka } from '@/lib/upakovka/sborka'
 import { neVlezaet } from '@/lib/stories/render'
 import { napisatUpakovku } from '@/lib/upakovka/upakovka-ai'
 import { stilDlya, versiyaOformleniya } from '@/lib/upakovka/server'
@@ -34,7 +34,7 @@ async function sostoyanie(userId: string) {
     h, u, b,
     view: {
       v2: true, bol: h.osnova?.bol || null, zapis: h.osnova?.zapis || null, imyaProfilya: b.fullName,
-      fakty: u.fakty || null, shapka: u.shapka || null, krugi: u.krugi || {}, versiya: versiyaOformleniya(b, u), pravki: !!u.pravki,
+      fakty: u.fakty || null, shapka: u.shapka || null, gotovo: u.gotovo || {}, krugi: u.krugi || {}, versiya: versiyaOformleniya(b, u), pravki: !!u.pravki,
       stil: stil.style, foto: !!b.avatarPath, sobrano: !!u.krugi?.terapiya?.length,
       // какие сторис не влезают в безопасную зону даже на минимальном кегле
       dlinno: Object.fromEntries((['terapiya', 'obomne'] as Krug[]).map(k => [k, (u.krugi?.[k] || []).map(s => neVlezaet(s, stil.style, stil.fontPair))])),
@@ -124,6 +124,12 @@ export async function POST(req: NextRequest) {
         st[body.n - 1] = nov
         return { ...u, krugi: { ...u.krugi, [krug]: st }, versiya: (u.versiya || 0) + 1 }
       })
+      return NextResponse.json({ ok })
+    }
+    // чек-лист «Готово N из 4»: отметка шага (дизайнер 02.12)
+    if (body?.action === 'otmetka' && SHAGI.includes(body?.shag) && typeof body?.v === 'boolean') {
+      const ok = await izmenit(uid, u => ({ ...u, gotovo: { ...(u.gotovo || {}), [body.shag]: body.v } }))
+      if (ok && body.v) serverTrack(uid, 'pack_step_done', { shag: body.shag })
       return NextResponse.json({ ok })
     }
     if (body?.action === 'shapka' && typeof body?.imya === 'string' && typeof body?.bio === 'string') {

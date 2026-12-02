@@ -10,6 +10,7 @@ import { drugayaStroka, sobrat, strokiTemy, dozvoleny, temyIzProfilya, type Hran
 import { formatPo } from '@/lib/generation/zh13/formaty'
 import { OSNOVA, PRAVILA_OSNOVY, chistit, estKudaZapis, predlozhitRubriku, osnovaIz, strokaPriglasheniya, type Osnova } from '@/lib/kontent-plan/osnova'
 import { napisatPriglasheniya, podobratGrani, predlozhitBol } from '@/lib/kontent-plan/osnova-ai'
+import { SHAGI } from '@/lib/upakovka/sborka'
 
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -32,13 +33,22 @@ function osnovaDlyaEkrana(d: Awaited<ReturnType<typeof dannyePlana>>) {
   const naBol = d.vhod.napisany.filter(x => (os.grani || []).includes(x.tema)).length
   const rubrikaPredlozhenie = os.bol && os.rubrika === undefined && naBol >= PRAVILA_OSNOVY.rubrikaPosle
     ? predlozhitRubriku({ mozhno: dozvoleny(d.vhod.semka), lichno: d.vhod.lichno, bol: os.bol, krome: os.rubrikaKrome }) : null
+  // профиль в Instagram: собран ли и сколько шагов из 4 отмечено
+  const up = d.hran.upakovka || {}
+  const profil = { sobrano: !!up.krugi?.terapiya?.length, gotovo: SHAGI.filter(k => up.gotovo?.[k]).length }
+  // одна полоска за заход под «Сегодня» (дизайнер 02.12): для кого, потом профиль (после 3 взятых, «Позже» на 3 текста),
+  // потом рубрика; ни одной в самый первый заход
+  const profilPolosa = !!os.bol && !profil.sobrano && d.vzyato >= 3 && (os.profilPozzhe === undefined || n - os.profilPozzhe >= 3)
+  const polosa = bolKartochka ? 'bol' : profilPolosa ? 'profil' : rubrikaPredlozhenie ? 'rubrika' : null
   return {
     osnova: {
       bol: os.bol || null, zapis: os.zapis || null, priglashat: os.priglashat !== false, rubrika: os.rubrika || null,
       // строки приглашения, как они встанут в текст (с каналом); без канала пусто
       priglasheniya: estKudaZapis(os.zapis) ? (os.priglasheniya?.length ? os.priglasheniya : [0, 1, 2]).map((_, i) => strokaPriglasheniya(os, i)).filter(Boolean) : [],
     },
-    bolKartochka, rubrikaPredlozhenie,
+    bolKartochka, rubrikaPredlozhenie, profil, polosa,
+    // форматы, которые психологу заходят (опубликованы, в избранном, «мое»)
+    tvoi: Object.entries(d.vhod.lichno).filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1]).map(([k]) => k).slice(0, 3),
   }
 }
 // изменение «Основы» поверх свежего плана с проверкой версии (izmenitPlan): фон и соседние запросы не затирают друг друга
@@ -188,6 +198,7 @@ export async function POST(req: NextRequest) {
       if (ok) serverTrack(user.id, 'rubrika_pick', { kod: predl.kod })
       return NextResponse.json({ ok, rubrika: predl })
     }
+    if (body?.action === 'profil_later') return NextResponse.json({ ok: await obnovitOsnovu(db, user.id, o => ({ ...o, profilPozzhe: d.vhod.nTekstov })) })
     if (body?.action === 'rubrika_ubrat') return NextResponse.json({ ok: await obnovitOsnovu(db, user.id, o => ({ ...o, rubrika: null })) })
     return NextResponse.json({ error: 'bad_request' }, { status: 400 })
   } catch (e) {
