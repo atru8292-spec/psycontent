@@ -41,6 +41,8 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
   const [files, setFiles] = useState<File[] | null>(null)
   const [share, setShare] = useState(false)
   const [kak, setKak] = useState(false)
+  // «Вернуть, как собрал PsyCont» только у сторис, которые правили в этот заход (дизайнер 02.12)
+  const [pravleny, setPravleny] = useState<Set<number>>(new Set())
 
   const zagruzit = useCallback(() => fetch('/api/upakovka').then(r => (r.ok ? r.json() : Promise.reject())).then(j => {
     const s = j?.krugi?.[krug] as Story[] | undefined
@@ -71,7 +73,7 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
     const j = r && r.ok ? await r.json().catch(() => null) : null
     setBusy(false)
     if (!j?.ok) { setOsh(true); return }
-    setPravka(null); zagruzit()
+    setPravleny(p => new Set(p).add(i)); setPravka(null); zagruzit()
   }
   const deystvie = async (action: 'ubrat' | 'zanovo') => {
     setBusy(true); setOsh(false)
@@ -112,7 +114,7 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
           <div className="mt-2 flex flex-wrap justify-center gap-x-3">
             <button type="button" onClick={() => { setPravka({ ...s }); setOsh(false) }} className={TIHO}>{UPAK_T.pravit}</button>
             {st.length > 2 && i > 0 && <button type="button" disabled={busy} onClick={() => deystvie('ubrat')} className={TIHO}>{UPAK_T.ubrat}</button>}
-            <button type="button" disabled={busy} onClick={() => deystvie('zanovo')} className={TIHO}>{UPAK_T.vernut}</button>
+            {pravleny.has(i) && <button type="button" disabled={busy} onClick={() => { deystvie('zanovo'); setPravleny(p => { const n = new Set(p); n.delete(i); return n }) }} className={TIHO}>{UPAK_T.vernut}</button>}
           </div>
           {dlinno[i] && <p role="status" className="mt-1 max-w-[320px] text-center text-[14px] leading-5 text-brand-text">{UPAK_T.dlinno}</p>}
           {osh && <p role="status" className="text-[14px] text-brand-text">{UPAK_T.neVyshlo}</p>}

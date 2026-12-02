@@ -9,7 +9,7 @@ import { FORMATY, formatPo, KRUG_AUTO } from '../generation/zh13/formaty'
 import { NE_DLYA_SMERTI, estSmertVhod } from '../mysli-o-smerti'
 import { tyazhelayaTema } from '../generation/zh13/smes'
 import { estNeA } from '../generation/zh13/pometki'
-import { situaciiTemy, gruppaTemy } from '../anketa'
+import { situaciiTemy, gruppaTemy, GRUPPY, parseKlienty, temyGruppy } from '../anketa'
 import { seedIz, peremeshat } from '../seed'
 
 export type Metka = 'bez_lica' | 'golos' | 'v_kadre' | 'legkiy'
@@ -64,6 +64,20 @@ export function slotId(tema: string, stroka: string): string {
 
 // строки темы: банк знакомства без «не X, а Y» (вычитка 01.12; код страхует, строка видна психологу как есть)
 export const strokiTemy = (tema: string) => situaciiTemy(tema).filter(s => s.trim() && !estNeA(s))
+
+// темы для плана из профиля (02.12: у старых анкет темы свободным текстом, план был пустым и писал «отметь темы»):
+// отмеченные темы новой анкеты; иначе похожие темы анкеты по словам старых тем (первые 5 букв слова от 5 букв);
+// иначе все темы групп «С чем работаешь»
+export function temyIzProfilya(profile: any): string[] {
+  const svoi = [...(Array.isArray(profile?.niches) ? profile.niches : []), profile?.one_niche].filter(Boolean).map((x: unknown) => String(x).trim())
+  const pryamo = [...new Set(svoi.filter(t => strokiTemy(t).length))]
+  if (pryamo.length) return pryamo
+  const vse = GRUPPY.flatMap(g => g.temy.map(t => t.tema)).filter(t => strokiTemy(t).length)
+  const osnovy = [...new Set(svoi.flatMap(t => t.toLowerCase().replace(/ё/g, 'е').match(/[а-я]{5,}/g) || []).map(w => w.slice(0, 5)))]
+  const pohozhie = vse.filter(t => osnovy.some(o => t.toLowerCase().replace(/ё/g, 'е').includes(o)))
+  if (pohozhie.length) return pohozhie.slice(0, 20)
+  return [...new Set(parseKlienty(profile?.klienty).groups.flatMap(temyGruppy))].filter(t => strokiTemy(t).length)
+}
 
 // темы плана: отмеченные в знакомстве, только те, у которых есть строки; главная первая из таких
 export function temyPlana(niches: string[]): { glavnaya: string | null; sosedi: string[]; drugie: string[] } {

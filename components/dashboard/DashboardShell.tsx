@@ -120,6 +120,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const ctx = useMemo(() => ({ me: meValue, loaded: meLoaded, typing, refresh: refreshMe }), [meValue, meLoaded, typing, refreshMe])
 
   const newMenu = energy?.newPipeline === true
+  // у нового плана (v3) пункт «Темы» называется «План»: экран внутри называется так же (02.12, Арина и дизайнер)
+  const nazvanie = (item: NavItem) => (item.href === '/dashboard/content-plan' && energy?.plan2 === true ? 'План' : item.label)
   // С новым мозгом «Главной» нет: кабинет открывается на «Написать».
   // Только после guard (status ready): иначе у человека без профиля этот переход перебивал уход
   // в онбординг, guard уже стоял в 'redirecting', и кабинет навсегда оставался кружком (16.11)
@@ -221,11 +223,11 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             // в меню слева у «Помощи» свой пункт внизу, «Настройки» на ней не подсвечиваем (на телефоне вход через «Настройки»)
             const active = isActive(item) && !pathname.startsWith(HELP_HREF)
             return (
-              <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} aria-label={slim ? item.label : undefined}
+              <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} aria-label={slim ? nazvanie(item) : undefined}
                 className={`group relative flex items-center rounded-xl text-brand-text transition focus-visible:outline-2 focus-visible:outline-brand-accent ${slim ? 'w-12 h-11 justify-center' : 'h-11 gap-3 px-3 text-[15px] font-medium'} ${active ? 'bg-brand-soft' : 'hover:bg-brand-soft-2'}`}>
                 <item.icon className="w-5 h-5 shrink-0" strokeWidth={active ? 2.1 : 1.8} />
-                {!slim && <span className="truncate">{item.label}</span>}
-                {slim && <span role="tooltip" className="absolute left-full ml-3 px-2.5 py-1.5 bg-brand-text text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-events-none whitespace-nowrap z-50 transition-opacity">{item.label}</span>}
+                {!slim && <span className="truncate">{nazvanie(item)}</span>}
+                {slim && <span role="tooltip" className="absolute left-full ml-3 px-2.5 py-1.5 bg-brand-text text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-events-none whitespace-nowrap z-50 transition-opacity">{nazvanie(item)}</span>}
               </Link>
             )
           })}
@@ -287,7 +289,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 <span className={`flex items-center justify-center w-14 h-7 rounded-full ${active ? 'bg-brand-soft' : ''}`}>
                   <item.icon className={`w-6 h-6 ${active ? 'text-brand-accent' : ''}`} strokeWidth={active ? 2.1 : 1.75} />
                 </span>
-                <span className={`text-[12px] leading-[14px] whitespace-nowrap ${active ? 'font-semibold' : 'font-medium'}`}>{item.label}</span>
+                <span className={`text-[12px] leading-[14px] whitespace-nowrap ${active ? 'font-semibold' : 'font-medium'}`}>{nazvanie(item)}</span>
               </Link>
             )
           })}

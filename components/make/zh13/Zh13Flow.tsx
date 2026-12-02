@@ -259,6 +259,8 @@ export default function Zh13Flow() {
   // тема, которую сервер возьмет при пустом поле (26.11): только для подсказки, на сервер не уходит, он выберет сам
   const [temaKruga, setTemaKruga] = useState<string | null>(null)
   const [temy3, setTemy3] = useState<string[]>([]) // три темы на выбор под пустым полем (02.12)
+  // текст открыт из «Моих текстов» (?post=): слева «‹ Мои тексты», а не «Новая мысль» (дизайнер 02.12: был тупик)
+  const [izTekstov, setIzTekstov] = useState(false)
   const [varianty, setVarianty] = useState<Variant[]>([])
   const [idx, setIdx] = useState(0)
   const [view, setView] = useState<'compose' | 'result'>('compose')
@@ -318,6 +320,7 @@ export default function Zh13Flow() {
     // «Написать карусель» (оформление каруселей, старая страница карусели): сразу формат карусели
     if (readMakeParam('format') === 'carousel' && FORMATY.some(f => f.kod === 'karusel')) setFormatKod('karusel')
     const post = readMakeParam('post') || ''
+    if (post) setIzTekstov(true)
     // свой текст из «Моих текстов» (?post=<id>): сразу результат; старый текст (404) открывает прежний экран (make/page.tsx)
     if (post) fetch(`/api/generate-post/zh13?post=${encodeURIComponent(post)}`).then(async r => {
       if (r.status === 404) return
@@ -763,9 +766,9 @@ export default function Zh13Flow() {
       {/* одна строка: на телефоне знак и «Новая мысль» вместо шапки кабинета (В2); на компьютере знак в меню слева */}
       <div className={`h-14 lg:h-11 flex items-center gap-2 max-lg:-mx-4 max-lg:px-4 max-lg:mb-2 ${bare ? 'max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:bg-brand-bg/95 max-lg:backdrop-blur max-lg:box-content max-lg:pt-[env(safe-area-inset-top)]' : ''} xl:max-w-[1064px]`}>
         {bare && <Image src="/brand/psycont-icon.svg" alt="" width={32} height={32} className="lg:hidden w-8 h-8 shrink-0" />}
-        <button type="button" onClick={novayaMysl} disabled={busy}
+        <button type="button" onClick={() => (izTekstov ? (window.location.href = '/dashboard/post-history') : novayaMysl())} disabled={busy && !izTekstov}
           className="h-11 pl-1 pr-2 lg:-ml-2 inline-flex items-center gap-0.5 text-[15px] font-medium text-brand-text cursor-pointer shrink-0 rounded-xl hover:bg-brand-soft-2 disabled:opacity-40">
-          <ChevronLeft className="w-5 h-5" />Новая мысль
+          <ChevronLeft className="w-5 h-5" />{izTekstov ? 'Мои тексты' : 'Новая мысль'}
         </button>
         <span className="flex-1" />
         {copied ? (
@@ -790,7 +793,7 @@ export default function Zh13Flow() {
             <p className="mt-4 text-[15px] leading-[22px] text-brand-text-secondary">
               {slow ? 'Пишется дольше обычного. Текст не потеряется, он появится здесь или в «Моих текстах»' : 'Обычно 20-60 секунд. Можно закрыть вкладку, текст сохранится в «Моих текстах»'}
             </p>
-            {idx > 0 && <button type="button" onClick={() => setIdx(idx - 1)} className={`mt-4 -ml-2 ${BTN_T}`}><ChevronLeft className="w-4 h-4" />Прошлый вариант на месте</button>}
+            {idx > 0 && <button type="button" onClick={() => setIdx(idx - 1)} className={`mt-4 -ml-2 ${BTN_T}`}><ChevronLeft className="w-4 h-4" />Открыть прошлый вариант</button>}
           </div>
         </div>
       )}
@@ -884,7 +887,7 @@ export default function Zh13Flow() {
                   <p className="min-h-12 flex items-center gap-2 text-[15px] font-semibold text-brand-text"><Check className="w-5 h-5 text-brand-accent" />Отмечено</p>
                 ) : (
                   <div className="flex items-center justify-between gap-3">
-                    <p className="min-w-0 text-[15px] text-brand-text">{ready.otmetka === 'fail' ? 'Не получилось отметить. Нажми еще раз' : 'Уже в блоге? Отметь'}</p>
+                    <p className="min-w-0 text-[15px] text-brand-text">{ready.otmetka === 'fail' ? 'Не получилось отметить. Нажми еще раз' : 'Уже выложено? Отметь, и в «Моих текстах» будет видно, что вышло'}</p>
                     <button type="button" onClick={otmetit} disabled={ready.otmetka === 'busy'} className={`shrink-0 ${BTN_S}`}>
                       {ready.otmetka === 'busy' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}Отметить
                     </button>

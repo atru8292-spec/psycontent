@@ -72,7 +72,12 @@ export default function PlanVse({ plan, onReload }: { plan: PlanDannye; onReload
         </div>
       )}
 
-      {!plan.vse.length && <p className="mt-6 text-[15px] text-brand-text">{PLAN_T.pusto}</p>}
+      {!plan.vse.length && (
+        <div className="mt-6">
+          <p className="text-[15px] text-brand-text">{PLAN_T.pusto}</p>
+          <Link href="/dashboard/edit-profile" className="mt-2 inline-flex h-11 items-center font-semibold text-brand-accent">{PLAN_T.pustoKnopka}</Link>
+        </div>
+      )}
       <ol className="mt-6 divide-y divide-brand-border">
         {plan.vse.map((s, i) => (
           <li key={s.id} className="py-3 flex items-start gap-3 min-w-0">

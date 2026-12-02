@@ -138,7 +138,8 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
         {netTem && !oshibka && <p role="status" className="mt-1 text-[14px] leading-5 text-brand-muted">{PLAN_T.netTem}</p>}
       </section>
 
-      {plan.dalshe.length > 0 && (
+      {/* «Весь план» видно всегда (дизайнер 02.12): там ритм и очередь */}
+      {(
         <div className="mt-5">
           <div className="flex items-baseline justify-between gap-3">
             <p className="text-[13px] text-brand-muted">{PLAN_T.dalshe}</p>
@@ -146,14 +147,14 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
               {PLAN_T.vesPlan}<ChevronRight className="w-4 h-4" />
             </Link>
           </div>
-          <ul className="mt-1.5 divide-y divide-brand-border">
+          {plan.dalshe.length > 0 && <ul className="mt-1.5 divide-y divide-brand-border">
             {plan.dalshe.slice(0, 2).map(d => (
               <li key={d.id} className="py-2 min-w-0">
                 <p className="text-[14px] leading-5 text-brand-text-secondary truncate">{sZaglavnoy(d.stroka)}</p>
                 <p className="text-[13px] text-brand-muted">{imyaNaEkrane(d.kod)}{d.metka ? ` · ${PLAN_T.metki[d.metka]}` : ''}</p>
               </li>
             ))}
-          </ul>
+          </ul>}
         </div>
       )}
 

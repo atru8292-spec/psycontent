@@ -150,7 +150,10 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
             </li>
           ))}
         </ul>
-        <button type="button" onClick={() => router.push('/dashboard/make')} className={`mt-6 w-full lg:w-auto ${BTN_P} lg:px-7`}>{OSNOVA_T.kTekstu}</button>
+        <div className="mt-6 flex flex-col lg:flex-row gap-2">
+          <button type="button" onClick={() => router.push('/dashboard/make')} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{OSNOVA_T.kTekstu}</button>
+          <Link href="/dashboard/osnova/profil" className={`w-full lg:w-auto ${BTN_S}`}>{OSNOVA_T.kProfilyu}</Link>
+        </div>
       </div>
     )
   }
@@ -167,7 +170,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
 
         {planErr && (
           <div className="mt-5">
-            <p role="status" className="text-[15px] text-brand-text">{OSNOVA_T.oshibka}</p>
+            <p role="status" className="text-[15px] text-brand-text">{OSNOVA_T.neZagruzilas}</p>
             <button type="button" onClick={() => location.reload()} className={`mt-3 ${BTN_S}`}>{OSNOVA_T.eshche}</button>
           </div>
         )}
@@ -281,7 +284,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
                 <button type="button" onClick={() => nastroit({ action: 'rubrika_ubrat' }, () => {}).then(j => { if (j) setPlan(p => (p ? { ...p, osnova: { ...p.osnova!, rubrika: null } } : p)) })} className={TIHO}>{OSNOVA_T.rubUbrat}</button>
               </section>
             )}
-            {nastrOsh && <p role="status" className="text-[14px] text-brand-text">{OSNOVA_T.oshibka}</p>}
+            {nastrOsh && <p role="status" className="text-[14px] text-brand-text">{OSNOVA_T.neSohranilos}</p>}
           </div>
         )}
       </div>
@@ -293,7 +296,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
             className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>
             {save === 'idet' ? <><Loader2 className="w-4 h-4 animate-spin" />{OSNOVA_T.sohranyayu}</> : gotovo && !izSegodnya ? <><Check className="w-4 h-4" />{OSNOVA_T.gotovo}</> : OSNOVA_T.sohranit}
           </button>
-          {save === 'osh' && <p role="status" className="mt-1.5 text-[14px] text-brand-text">{OSNOVA_T.oshibka}</p>}
+          {save === 'osh' && <p role="status" className="mt-1.5 text-[14px] text-brand-text">{OSNOVA_T.neSohranilos}</p>}
         </div>
       )}
     </div>

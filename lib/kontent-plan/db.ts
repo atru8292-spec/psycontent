@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { VERSIYA } from '../generation/zh13/pishi'
 import { lichnyeFormaty } from '../generation/zh13/smes'
 import { errTag } from '../safe-error'
-import { hranimoeIz, nachaloNedeli, PRAVILA, semkaIz, slotId, strokiTemy, type Hranimoe, type Napisan, type Vhod } from './plan'
+import { hranimoeIz, nachaloNedeli, PRAVILA, semkaIz, slotId, strokiTemy, temyIzProfilya, type Hranimoe, type Napisan, type Vhod } from './plan'
 import { formatPo } from '../generation/zh13/formaty'
 import { zh13Dlya } from '../generation/zh13/flag'
 import { estKudaZapis } from './osnova'
@@ -52,7 +52,7 @@ export async function dannyePlana(db: SupabaseClient, userId: string, profile: a
   const nn = nachaloNedeli()
   const nedelya = rows.filter((r: any) => (r.published_at && Date.parse(r.published_at) >= nn) || (kopii.has(r.id) && Date.parse(r.created_at) >= nn)).length
   const hran = hranimoeIz(plan.data?.plan)
-  const niches = Array.isArray(profile?.niches) ? profile.niches.map(String) : []
+  const niches = temyIzProfilya(profile)
   const os = hran.osnova || {}
   return {
     vhod: {

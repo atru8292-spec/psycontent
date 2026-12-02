@@ -6,7 +6,7 @@ import { getSessionUser } from '@/lib/auth'
 import { errTag } from '@/lib/safe-error'
 import { serverTrack } from '@/lib/track-server'
 import { dannyePlana, izmenitPlan, planV2 } from '@/lib/kontent-plan/db'
-import { drugayaStroka, sobrat, strokiTemy, dozvoleny, type Hranimoe } from '@/lib/kontent-plan/plan'
+import { drugayaStroka, sobrat, strokiTemy, dozvoleny, temyIzProfilya, type Hranimoe } from '@/lib/kontent-plan/plan'
 import { formatPo } from '@/lib/generation/zh13/formaty'
 import { OSNOVA, PRAVILA_OSNOVY, chistit, estKudaZapis, predlozhitRubriku, osnovaIz, strokaPriglasheniya, type Osnova } from '@/lib/kontent-plan/osnova'
 import { napisatPriglasheniya, podobratGrani, predlozhitBol } from '@/lib/kontent-plan/osnova-ai'
@@ -16,7 +16,7 @@ function admin() {
   return url && key ? createClient(url, key) : null
 }
 async function profil(db: ReturnType<typeof admin>, userId: string) {
-  const r = await db!.from('onboarding_profiles').select('niches, video_attitude, klienty, approaches, client_pain_phrases, full_name, author_gender, reader_address').eq('user_id', userId).maybeSingle()
+  const r = await db!.from('onboarding_profiles').select('niches, one_niche, video_attitude, klienty, approaches, client_pain_phrases, full_name, author_gender, reader_address').eq('user_id', userId).maybeSingle()
   if (r.error) throw new Error(`plan_profile ${errTag(r.error)}`)
   return r.data
 }
@@ -56,7 +56,7 @@ function mozhnoPodbirat(userId: string): boolean {
 }
 // вариант для экрана: фраза, ширина и сколько тем под нее (сами грани на экран не идут, критик 01.12)
 const dlyaEkrana = (v: { fraza: string; grani: string[]; shirina?: string }) => ({ fraza: v.fraza, shirina: v.shirina || null, n: v.grani.length })
-const temyIz = (p: any) => (Array.isArray(p?.niches) ? p.niches.map(String) : []).filter((t: string) => strokiTemy(t).length)
+const temyIz = (p: any) => temyIzProfilya(p)
 
 export async function GET() {
   const user = await getSessionUser()

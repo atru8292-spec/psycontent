@@ -1,6 +1,6 @@
 // Контент-план v2 без базы и без модели: npx tsx scripts/test-kontent-plan.ts
 import assert from 'node:assert/strict'
-import { sobrat, semkaIz, temyPlana, graniPlana, TERAPIYA, drugayaStroka, hranimoeIz, staryyPlan, nachaloNedeli, krugFormatov, strokiTemy, PRAVILA, BEZ_LICA_PLAN, SEMKA_STROKI, type Vhod } from '../lib/kontent-plan/plan'
+import { sobrat, semkaIz, temyPlana, graniPlana, TERAPIYA, temyIzProfilya, drugayaStroka, hranimoeIz, staryyPlan, nachaloNedeli, krugFormatov, strokiTemy, PRAVILA, BEZ_LICA_PLAN, SEMKA_STROKI, type Vhod } from '../lib/kontent-plan/plan'
 import { formatPo } from '../lib/generation/zh13/formaty'
 import { osnovaIz, vstavitPriglashenie, strokaPriglasheniya, kogoIz, predlozhitRubriku, zhestkayaReklama } from '../lib/kontent-plan/osnova'
 import { proverenyeVarianty } from '../lib/kontent-plan/osnova-ai'
@@ -243,6 +243,16 @@ ok('основа: фразы модели через код, рубрика по
   assert.equal(r2.kod, 'vrednye'); assert.equal(r2.imya, 'Вредные советы для мам подростков')
   assert.notEqual(predlozhitRubriku({ mozhno: dozvoleny('v_kadre'), lichno: {}, krome: [r2.kod] })?.kod, undefined)
   assert.equal(predlozhitRubriku({ mozhno: [], lichno: {} }), null)
+})
+
+ok('старые анкеты: темы свободным текстом находят похожие темы анкеты, иначе группы', () => {
+  assert.deepEqual(temyIzProfilya({ niches: [sTemami[0], 'свое что-то'] }), [sTemami[0]])
+  const t = temyIzProfilya({ niches: ['Тревожность и панические атаки у взрослых'] })
+  assert.ok(t.length && t.every(x => strokiTemy(x).length), `похожие: ${t}`)
+  assert.ok(t.some(x => /тревог|паник/i.test(x)), `по словам: ${t}`)
+  const g = temyIzProfilya({ niches: ['zzz'], klienty: { groups: ['deti'] } })
+  assert.ok(g.length && g.every(x => gruppaTemy(x) === 'deti'), `группы: ${g}`)
+  assert.deepEqual(temyIzProfilya({}), [])
 })
 
 void seedIz
