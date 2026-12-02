@@ -129,8 +129,9 @@ export function renderStory(a: Args) {
     if (s.podpis) kids.push(<div key="p" style={{ display: 'flex', marginTop: 56 }}><Stroki b={body(s.podpis, 420, 68)} f={small} color={mix(pal.text, pal.bg, 0.25)} align={align} /></div>)
   } else if (s.rol === 'foto') {
     if (a.foto) kids.push(<div key="f" style={{ display: 'flex', marginTop: 40, width: W, height: 860, borderRadius: look === 'redakciya' ? 0 : 36, overflow: 'hidden' }}><img src={a.foto} width={W} height={860} style={{ objectFit: 'cover' }} /></div>)
-    else kids.push(<div key="f" style={{ display: 'flex', marginTop: 120, ...fam(big), fontSize: 200, color: pal.accent, lineHeight: '200px', justifyContent: center ? 'center' : 'flex-start' }}>{(a.imya || '·').slice(0, 1).toUpperCase()}</div>)
-    if (zag) kids.push(<div key="z" style={{ display: 'flex', marginTop: 48 }}><Stroki b={zag} f={bigF} color={pal.text} align={align} upper={capsOk} /></div>)
+    // без фото первая сторис «Обо мне» набрана как обложка: имя крупно (просмотр 02.12: одна буква выглядела бедно)
+    const imyaB = !a.foto && s.zag ? fitBlock(s.zag, zagSt, W, 680, 96, 190) : zag
+    if (imyaB) kids.push(<div key="z" style={{ display: 'flex', marginTop: a.foto ? 48 : 260 }}><Stroki b={imyaB} f={bigF} color={pal.text} align={align} upper={capsOk} /></div>)
     if (s.podpis) kids.push(<div key="p" style={{ display: 'flex', marginTop: 20 }}><Stroki b={body(s.podpis, 200)} f={small} color={mix(pal.text, pal.bg, 0.3)} align={align} /></div>)
   } else {
     if (zag) kids.push(<div key="z" style={{ display: 'flex', marginTop: look === 'vozduh' ? 140 : 72 }}><Stroki b={zag} f={bigF} color={pal.text} align={align} upper={capsOk} /></div>)

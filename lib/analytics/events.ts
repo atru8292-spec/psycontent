@@ -58,7 +58,14 @@ export const EVENTS = {
   invite_removed: [],                                // сервер: убрала приглашение из этого текста
   invite_toggle: ['on'],                             // сервер: включила или выключила приглашения
   rubrika_offer: [],                                 // клиент: предложена рубрика
-  zapis_set: ['kak'],                                // сервер: выбрала, как к ней записываться (direct|tg|link|net)
+  zapis_set: ['kak'],
+  // упаковка профиля (02.12)
+  pack_start: [],                                    // сервер: собрала тексты упаковки
+  pack_facts_done: ['skipped'],                      // сервер: сохранила факты (skipped: часть пропустила)
+  pack_copy: ['field'],                              // клиент: скопировала поле шапки (imya|bio)
+  pack_story_edit: ['krug'],                         // сервер: поправила сторис
+  pack_save: ['krug', 'n', 'via'],                   // сервер/клиент: сохранила круг (via zip|share)
+  pack_style_change: [],                             // сервер: сменила стиль профиля                                // сервер: выбрала, как к ней записываться (direct|tg|link|net)
   rubrika_pick: ['kod'],                             // сервер: взяла рубрику (kod net: отказалась)
   plan_click: ['plan', 'where'],                     // клиент: нажала на тариф (where: tariffs, settings_trial, settings_zero, settings_renew, settings_ended, pay_screen)
   pay_start: ['plan', 'auto', 'via'],                // сервер: человек ушел на страницу ЮKassa (via sbp|any, auto согласие на автопродление)

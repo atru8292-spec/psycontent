@@ -55,6 +55,7 @@ const CEL: Record<Vid, string> = { uznat: 'uznavanie', polza: 'polza', spor: 'sp
 export { semkaIz, SEMKA_STROKI, BEZ_LICA_PLAN, dozvoleny, type Semka } from './semka'
 import { BEZ_LICA_PLAN, POSTY, dozvoleny, type Semka } from './semka'
 import { osnovaIz, type Osnova, type Rubrika } from './osnova'
+import { upakovkaIz, type Upakovka } from '../upakovka/sborka'
 
 // id слота: короткий код темы и строки (в события и в meta.slot; только [a-z0-9])
 export function slotId(tema: string, stroka: string): string {
@@ -261,7 +262,8 @@ export function nachaloNedeli(now = Date.now()): number {
 
 // хранимое: {versiya: 'v2', propuski, ritm, staryy, osnova}; старый план (массив 30 дней) кладется в staryy, чтобы
 // откат флага его вернул (ревью 01.12: без этого старый экран падал на объекте, а план и отметки пропадали)
-export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[]; osnova?: Osnova }
+// upakovka: упаковка профиля (шапка, круги «Актуального»; lib/upakovka/sborka.ts)
+export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[]; osnova?: Osnova; upakovka?: Upakovka }
 export function hranimoeIz(raw: unknown): Hranimoe {
   const o = raw && !Array.isArray(raw) && typeof raw === 'object' ? (raw as any) : {}
   const ritm = [1, 2, 4].includes(o.ritm) ? o.ritm : PRAVILA.ritm_po_umolchaniyu
@@ -269,7 +271,8 @@ export function hranimoeIz(raw: unknown): Hranimoe {
   const propuski = Array.isArray(o.propuski) ? o.propuski.filter(id).slice(-50) : []
   const staryy = Array.isArray(raw) ? raw : Array.isArray(o.staryy) ? o.staryy : undefined
   const osnova = o.osnova && typeof o.osnova === 'object' ? osnovaIz(o.osnova) : null
-  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}), ...(osnova && Object.keys(osnova).length ? { osnova } : {}) }
+  const upakovka = o.upakovka && typeof o.upakovka === 'object' ? upakovkaIz(o.upakovka) : null
+  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}), ...(osnova && Object.keys(osnova).length ? { osnova } : {}), ...(upakovka && Object.keys(upakovka).length ? { upakovka } : {}) }
 }
 
 export { staryyPlan } from './staryy'
