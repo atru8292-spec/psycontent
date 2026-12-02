@@ -201,6 +201,7 @@ export const UPAK_T = {
   prevZag: 'Так будет в Instagram',
   prevPod: 'Нажми на любую часть, чтобы поправить',
   zakrepMesto: 'Закреп',
+  zakrepMesta: 'Здесь будут три закрепа',
   shagiZag: 'Что сделать в Instagram',
   gotovoN: (n: number) => `Готово ${n} из 4`,
   vseGotovo: 'Профиль готов. Теперь после текста человек сразу видит, кто ты и как к тебе попасть',

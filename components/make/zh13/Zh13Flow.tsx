@@ -602,6 +602,18 @@ export default function Zh13Flow() {
   }
 
   // ---------- ввод ----------
+  // пока план грузится, заготовка карточки «Сегодня» (дизайнер 02.12: мелькал экран «Своя мысль» с темами, по ним уходили мимо плана)
+  if (view === 'compose' && plan === undefined && !topic && !mysl.trim()) {
+    return (
+      <div className={`${PAD} xl:max-w-[752px]`} aria-busy="true">
+        <h1 className="text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">О чем сегодня?</h1>
+        <Squiggle variant={0} width="150px" />
+        <div className={`mt-4 lg:mt-5 rounded-[20px] bg-brand-card ${SHADOW} p-4 lg:p-5`}>
+          <div className="h-4 w-24 rounded bg-brand-soft-2" /><div className="mt-3 h-6 w-4/5 rounded bg-brand-soft-2" /><div className="mt-2 h-6 w-3/5 rounded bg-brand-soft-2" /><div className="mt-5 h-12 rounded-xl bg-brand-soft-2" />
+        </div>
+      </div>
+    )
+  }
   if (view === 'compose' && planVid && plan) {
     return (
       <div className={`${PAD} xl:max-w-[752px]`}>
@@ -618,12 +630,12 @@ export default function Zh13Flow() {
               </button>
             )}
           </div>
-          <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} netTem={planNetTem} spend={spend}
+          <PlanSegodnya polosa={plan.polosa && !polosaSkryta && !noMaterials && <Polosa vid={plan.polosa} rubrika={plan.rubrikaPredlozhenie} onGone={() => { setPolosaSkryta(true); zagruzitPlan() }} />} plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} netTem={planNetTem} spend={spend}
             onWrite={(sl, bezPrigl) => napisat({ kod: sl.kod, first: true, slot: sl, bezPrigl })}
             onOpen={id => { window.location.href = `/dashboard/make?post=${encodeURIComponent(id)}` }}
             onNext={() => setNezSkryt(true)} onTema={planTema} onFormat={planFormat} onSkip={planSkip} />
           {/* одна полоска под «Сегодня», не вместо нее (дизайнер 02.12) */}
-          {plan.polosa && !polosaSkryta && !noMaterials && <Polosa vid={plan.polosa} rubrika={plan.rubrikaPredlozhenie} onGone={() => { setPolosaSkryta(true); zagruzitPlan() }} />}
+          {/* полоска передается в «Сегодня» и встает между карточкой и «Дальше» (дизайнер 02.12) */}
           {/* тост над нижним меню (дизайнер 01.12: в потоке на 375 он уходил ниже первого экрана) */}
           {tost && (
             <div role="status" className="fixed z-40 inset-x-4 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-8 lg:bottom-8 lg:w-[380px] flex items-center justify-between gap-3 rounded-xl border border-brand-border bg-brand-card px-4 py-1 text-[14px] text-brand-text shadow-[0_4px_16px_rgba(59,42,34,.12)]">

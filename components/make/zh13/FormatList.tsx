@@ -20,8 +20,8 @@ function Stroka({ f, on, metka, pochemu, onClick }: { f: Format13; on: boolean; 
       className={`w-full min-h-16 px-3 py-2 rounded-xl border-[1.5px] text-left cursor-pointer flex items-center gap-3 ${on ? 'bg-brand-soft border-brand-accent' : 'border-transparent hover:bg-brand-soft-2'}`}>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 min-w-0">
-          <span className="min-w-0 truncate text-[15px] font-semibold text-brand-text">{imyaNaEkrane(f.kod)}</span>
-          {metka && <span className="shrink-0 px-2 py-0.5 rounded-full bg-brand-soft text-[12px] leading-4 text-brand-text">{metka}</span>}
+          <span className="min-w-0 line-clamp-2 text-[15px] leading-5 font-semibold text-brand-text">{imyaNaEkrane(f.kod)}</span>
+          {metka && <span className="shrink-0 px-2 py-0.5 rounded-full bg-brand-soft border border-brand-border-soft text-[12px] leading-4 text-brand-text">{metka}</span>}
         </span>
         <span className="block text-[13px] leading-[18px] text-brand-text-secondary truncate">{pochemu || [ZACHEM[f.cel] || '', korotkoNaEkrane(f.kod)].filter(Boolean).join(' · ')}</span>
       </span>
@@ -44,7 +44,14 @@ export default function FormatList({ open, onClose, tekushiy, onPick, mozhno, av
   const [vse, setVse] = useState(false)
   const [vid, setVid] = useState<'reels' | 'carousel' | 'post'>('reels')
   const [bezLica, setBezLica] = useState(false)
-  useEffect(() => { if (open) { setVse(false); track('feature_open', { feature: 'format_pick' }) } }, [open])
+  // сегмент по текущему формату; без лица: чип включен сразу (дизайнер 02.12)
+  useEffect(() => {
+    if (!open) return
+    setVse(false); track('feature_open', { feature: 'format_pick' })
+    const t = FORMATY.find(f => f.kod === tekushiy)
+    if (t) setVid(t.vid as 'reels')
+    setBezLica(!bezLicaChip)
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const dost = useMemo(() => FORMATY.filter(f => !mozhno || mozhno.has(f.kod)), [mozhno])
   const tvoiSet = new Set(tvoi)
@@ -86,13 +93,14 @@ export default function FormatList({ open, onClose, tekushiy, onPick, mozhno, av
           </>
         ) : (
           <>
+            <button type="button" onClick={() => setVse(false)} className="-ml-1 mb-1 h-11 px-1 text-[14px] font-semibold text-brand-text-secondary cursor-pointer">{'‹ '}{FORMAT_T.nazad}</button>
             <div role="tablist" aria-label={FORMAT_T.zag} className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-brand-soft-2 border border-brand-border-soft">
               {VIDY.map(x => (
                 <button key={x.v} type="button" role="tab" aria-selected={vid === x.v} onClick={() => setVid(x.v)}
-                  className={`min-h-10 rounded-lg text-[14px] font-semibold cursor-pointer ${vid === x.v ? 'bg-brand-card text-brand-text shadow-sm' : 'text-brand-text-secondary'}`}>{x.imya}</button>
+                  className={`min-h-11 rounded-lg text-[14px] font-semibold cursor-pointer ${vid === x.v ? 'bg-brand-card text-brand-text shadow-sm' : 'text-brand-text-secondary'}`}>{x.imya}</button>
               ))}
             </div>
-            {bezLicaChip && vid === 'reels' && (
+            {vid === 'reels' && (
               <button type="button" aria-pressed={bezLica} onClick={() => setBezLica(x => !x)}
                 className={`mt-2 min-h-11 px-4 rounded-full border-[1.5px] text-[14px] font-semibold text-brand-text cursor-pointer inline-flex items-center gap-1.5 ${bezLica ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border'}`}>
                 {bezLica && <Check className="w-4 h-4 text-brand-accent" aria-hidden="true" />}{FORMAT_T.tolkoBezLica}
@@ -102,7 +110,6 @@ export default function FormatList({ open, onClose, tekushiy, onPick, mozhno, av
               {spisok.map(f => <Stroka key={f.kod} f={f} on={tekushiy === f.kod} metka={metka(f)} onClick={() => vybrat(f.kod)} />)}
               {!spisok.length && <p className="px-1 py-3 text-[14px] text-brand-muted">{FORMAT_T.pusto}</p>}
             </div>
-            <button type="button" onClick={() => setVse(false)} className="mt-2 h-11 px-1 text-[14px] font-semibold text-brand-text-secondary cursor-pointer">{FORMAT_T.nazad}</button>
           </>
         )}
       </div>

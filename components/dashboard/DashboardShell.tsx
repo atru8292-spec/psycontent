@@ -121,7 +121,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
   const newMenu = energy?.newPipeline === true
   // у нового плана (v3) пункт «Темы» это раздел «Блог»: для кого, профиль в Instagram, план (дизайнер 02.12: у каждой вещи один дом)
-  const nazvanie = (item: NavItem) => (item.href === '/dashboard/content-plan' && energy?.plan2 === true ? 'Блог' : item.label)
+  // пока /api/me не пришел, подписи этого пункта нет (дизайнер 02.12: мигало «Темы» → «Блог»)
+  const nazvanie = (item: NavItem) => (item.href !== '/dashboard/content-plan' ? item.label : !energy ? '\u00a0' : energy.plan2 === true ? 'Блог' : item.label)
   // С новым мозгом «Главной» нет: кабинет открывается на «Написать».
   // Только после guard (status ready): иначе у человека без профиля этот переход перебивал уход
   // в онбординг, guard уже стоял в 'redirecting', и кабинет навсегда оставался кружком (16.11)

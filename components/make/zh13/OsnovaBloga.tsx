@@ -2,7 +2,7 @@
 // «Для кого твой блог» (контент-план v3, 01.12; спецификация designer-psycont, правки product-kritik, тексты
 // copywriter-psycont). Три фразы от сервиса по ответам знакомства (одна боль, сказанная поведением), выбор тапом,
 // правка текстом или голосом (голос в память голоса не идет), «Своими словами». Грани боли на экран не выводим:
-// их раскладывает сервер. Ниже: как к тебе записаться, приглашения в подписи, рубрика. Сохраняется само, кроме фразы.
+// их раскладывает сервер. Запись, приглашения и рубрика переехали (дизайнер 02.12): запись в анкету профиля, остальное в «Блог». Сохраняется само, кроме фразы.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -12,7 +12,7 @@ import { VoiceButton, VoiceStatus } from '@/components/VoiceButton'
 import { appendVoiceText } from '@/components/VoiceTextarea'
 import { useVoiceRecorder } from '@/lib/use-voice-recorder'
 import { BTN_P, BTN_S } from './knopki'
-import { OSNOVA_T, UPAK_T } from '@/lib/kontent-plan/teksty'
+import { OSNOVA_T, PLAN_T, UPAK_T } from '@/lib/kontent-plan/teksty'
 import { imyaNaEkrane, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { track } from '@/lib/track'
 import type { PlanDannye, PlanSlot } from './PlanSegodnya'
@@ -38,11 +38,6 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
   const [pravka, setPravka] = useState(false)
   const [save, setSave] = useState<'' | 'idet' | 'osh'>('')
   const [gotovo, setGotovo] = useState<{ segodnya: PlanSlot | null; dalshe: PlanSlot[] } | null>(null)
-  const [zapis, setZapis] = useState<Zapis | null>(null)
-  const [tg, setTg] = useState('')
-  const [prigl, setPrigl] = useState(true)
-  const [nastrOsh, setNastrOsh] = useState(false)
-  const [tgOsh, setTgOsh] = useState(false)
   const kartRef = useRef<HTMLDivElement>(null)
   const rec = useVoiceRecorder(t => setTekst(v => appendVoiceText(v, t)), { purpose: 'osnova' })
 
@@ -70,8 +65,6 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
       if (j?.v2 === false) { router.replace('/dashboard/make'); return }
       setPlan(j)
       const os = j?.osnova || {}
-      if (os.zapis) { setZapis(os.zapis); setTg(os.zapis.kak === 'tg' ? os.zapis.adres || '' : '') }
-      setPrigl(os.priglashat !== false)
       if (os.bol) { setTekst(os.bol); setVybor('svoya') }
       if (j?.vse?.length || j?.nezabran || os.bol) zagruzitVarianty(false)
     }).catch(() => { if (zhiv) setPlanErr(true) })
@@ -104,35 +97,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
     setPlan(p => (p ? { ...p, osnova: { ...(p.osnova || {}), bol: fraza } } as PlanDannye : p))
     setGotovo({ segodnya: j.segodnya, dalshe: j.dalshe || [] })
   }
-  const nastroit = async (body: Record<string, unknown>, otkat: () => void): Promise<any> => {
-    setNastrOsh(false)
-    const r = await post(body)
-    if (!r || !r.ok) { otkat(); setNastrOsh(true); return null }
-    return r.json().catch(() => ({}))
-  }
-  const vybratZapis = (kak: Zapis['kak']) => {
-    const bylo = zapis
-    const nov: Zapis = kak === 'tg' ? { kak, ...(tg.trim() ? { adres: tg.trim() } : {}) } : { kak }
-    setZapis(nov)
-    nastroit({ action: 'zapis', ...nov }, () => setZapis(bylo))
-  }
-  const sohranitTg = async () => {
-    if (zapis?.kak !== 'tg') return
-    setTgOsh(false)
-    const r = await post({ action: 'zapis', kak: 'tg', adres: tg.trim() })
-    const j = r && r.ok ? await r.json().catch(() => null) : null
-    if (r && r.status === 400) { setTgOsh(true); return }
-    if (!j?.ok) { setNastrOsh(true); return }
-    if (j.adres) { setTg(j.adres); setZapis({ kak: 'tg', adres: j.adres }) }
-  }
-  const pereklPrigl = () => {
-    const v = !prigl
-    setPrigl(v)
-    nastroit({ action: 'prigl', on: v }, () => setPrigl(!v))
-  }
-
   const os = plan?.osnova
-  const estZapis = !!zapis && zapis.kak !== 'net'
   const mozhnoSohranit = tekst.trim().length >= 8 && vybor !== null
 
   // экран успеха (из «Сегодня»: назад к тексту; из Плана и Профиля: остаемся, ниже настройки)
@@ -174,9 +139,9 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
             <button type="button" onClick={() => location.reload()} className={`mt-3 ${BTN_S}`}>{OSNOVA_T.eshche}</button>
           </div>
         )}
-        {plan && !plan.vse.length && !plan.nezabran && !os?.bol && <p className="mt-5 text-[15px] text-brand-text">{OSNOVA_T.pusto}</p>}
+        {plan && !plan.vse.length && !plan.nezabran && !os?.bol && <p className="mt-5 text-[15px] text-brand-text">{OSNOVA_T.pusto}{' '}<Link href="/dashboard/edit-profile" className="font-semibold text-brand-accent">{PLAN_T.pustoKnopka}</Link></p>}
 
-        {plan && (plan.vse.length > 0 || !!plan.nezabran || !!os?.bol) && (
+        {plan && (
           <div className="mt-5 space-y-2" role="radiogroup" aria-label={OSNOVA_T.zag}>
             {vZagr && !varianty && (
               <div aria-live="polite">
@@ -229,7 +194,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
 
       {/* кнопка сохранения фразы: липкая на телефоне, под контентом на компьютере */}
       {plan && (varianty || vybor === 'svoya') && (
-        <div className="sticky bottom-0 z-10 bg-brand-bg/95 backdrop-blur border-t border-brand-border px-4 py-3 lg:static lg:border-0 lg:bg-transparent lg:px-12 lg:pt-0 xl:max-w-[752px]">
+        <div className="sticky bottom-0 max-lg:bottom-[calc(56px+env(safe-area-inset-bottom))] z-10 bg-brand-bg/95 backdrop-blur border-t border-brand-border px-4 py-3 lg:static lg:border-0 lg:bg-transparent lg:px-12 lg:pt-0 xl:max-w-[752px]">
           <button type="button" onClick={sohranit} disabled={!mozhnoSohranit || save === 'idet' || (tekst.trim() === os?.bol && !gotovo && !!os?.bol)}
             className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>
             {save === 'idet' ? <><Loader2 className="w-4 h-4 animate-spin" />{OSNOVA_T.sohranyayu}</> : gotovo && !izSegodnya ? <><Check className="w-4 h-4" />{OSNOVA_T.gotovo}</> : OSNOVA_T.sohranit}

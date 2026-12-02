@@ -38,7 +38,7 @@ function osnovaDlyaEkrana(d: Awaited<ReturnType<typeof dannyePlana>>) {
   const profil = { sobrano: !!up.krugi?.terapiya?.length, gotovo: SHAGI.filter(k => up.gotovo?.[k]).length }
   // одна полоска за заход под «Сегодня» (дизайнер 02.12): для кого, потом профиль (после 3 взятых, «Позже» на 3 текста),
   // потом рубрика; ни одной в самый первый заход
-  const profilPolosa = !!os.bol && !profil.sobrano && d.vzyato >= 3 && (os.profilPozzhe === undefined || n - os.profilPozzhe >= 3)
+  const profilPolosa = !!os.bol && !profil.sobrano && d.vzyato >= 3 && (os.profilRaz || 0) < OSNOVA.pokazovMax && (os.profilPozzhe === undefined || n - os.profilPozzhe >= 3)
   const polosa = bolKartochka ? 'bol' : profilPolosa ? 'profil' : rubrikaPredlozhenie ? 'rubrika' : null
   return {
     osnova: {
@@ -198,7 +198,7 @@ export async function POST(req: NextRequest) {
       if (ok) serverTrack(user.id, 'rubrika_pick', { kod: predl.kod })
       return NextResponse.json({ ok, rubrika: predl })
     }
-    if (body?.action === 'profil_later') return NextResponse.json({ ok: await obnovitOsnovu(db, user.id, o => ({ ...o, profilPozzhe: d.vhod.nTekstov })) })
+    if (body?.action === 'profil_later') return NextResponse.json({ ok: await obnovitOsnovu(db, user.id, o => ({ ...o, profilPozzhe: d.vhod.nTekstov, profilRaz: (o.profilRaz || 0) + 1 })) })
     if (body?.action === 'rubrika_ubrat') return NextResponse.json({ ok: await obnovitOsnovu(db, user.id, o => ({ ...o, rubrika: null })) })
     return NextResponse.json({ error: 'bad_request' }, { status: 400 })
   } catch (e) {

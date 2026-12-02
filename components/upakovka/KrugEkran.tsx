@@ -116,7 +116,7 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
         {/* крупное превью выбранной сторис */}
         <div className="mt-3 flex flex-col items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img key={`${i}-${v}`} src={pngUrl(krug, i + 1, v)} alt={`Сторис ${i + 1}: ${s.zag || ''}`} width={1080} height={1920} className="w-full max-w-[320px] h-auto rounded-2xl border border-brand-border bg-brand-card" />
+          <img key={`${i}-${v}`} src={pngUrl(krug, i + 1, v)} alt={`Сторис ${i + 1}: ${s.zag || ''}`} width={1080} height={1920} className="max-h-[52dvh] w-auto max-w-full h-auto rounded-2xl border border-brand-border bg-brand-card" />
           <div className="mt-2 flex flex-wrap justify-center gap-x-3">
             <button type="button" onClick={() => { setPravka({ ...s }); setOsh(false) }} className={TIHO}>{UPAK_T.pravit}</button>
             {st.length > 2 && i > 0 && <button type="button" disabled={busy} onClick={() => deystvie('ubrat')} className={TIHO}>{UPAK_T.ubrat}</button>}
@@ -132,7 +132,7 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
         </div>
       </div>
 
-      <div className="sticky bottom-0 z-10 bg-brand-bg/95 backdrop-blur border-t border-brand-border px-4 py-3 lg:static lg:border-0 lg:bg-transparent lg:px-12 xl:max-w-[752px]">
+      <div className="sticky bottom-0 max-lg:bottom-[calc(56px+env(safe-area-inset-bottom))] z-10 bg-brand-bg/95 backdrop-blur border-t border-brand-border px-4 py-3 lg:static lg:border-0 lg:bg-transparent lg:px-12 xl:max-w-[752px]">
         {sohraneno ? (
           <button type="button" onClick={gotovoVylozheno} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{UPAK_T.gotovoVylozheno}</button>
         ) : share ? (

@@ -31,7 +31,8 @@ const SHADOW = 'shadow-[0_1px_2px_rgba(59,42,34,.05)]'
 const TIHO = 'h-11 -ml-2 px-2 rounded-xl text-[15px] font-semibold text-brand-text-secondary inline-flex items-center hover:bg-brand-soft-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
 const GRUPPY = [{ vid: 'reels', imya: 'Рилсы' }, { vid: 'carousel', imya: 'Карусели' }, { vid: 'post', imya: 'Посты' }] as const
 
-export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, busy, zanyat, oshibka, netTem, spend, onWrite, onOpen, onNext, onTema, onFormat, onSkip }: {
+export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMaterials, busy, zanyat, oshibka, netTem, spend, onWrite, onOpen, onNext, onTema, onFormat, onSkip }: {
+  polosa?: React.ReactNode            // одна полоска-предложение: между карточкой и «Дальше»
   plan: PlanDannye
   slot: PlanSlot | null               // текущий слот (после «Другая тема» и «Другой формат» уже замененный)
   nezabranSkryt: boolean              // «Написать следующий»: невзятый текст отложен до следующего захода
@@ -142,6 +143,7 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
         )}
       </section>
 
+      {polosa}
       {/* «Весь план» видно всегда (дизайнер 02.12): там ритм и очередь */}
       {(
         <div className="mt-5">

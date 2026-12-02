@@ -57,6 +57,8 @@ export default function ProfilUpakovka() {
   const [zapis, setZapis] = useState<{ kak: string; adres?: string } | null>(null)
   const [tg, setTg] = useState('')
   const [tgOsh, setTgOsh] = useState(false)
+  const [zapisOsh, setZapisOsh] = useState(false)
+  const [otmOsh, setOtmOsh] = useState(false)
   const [zakrepOpen, setZakrepOpen] = useState(false)
   const [stilOpen, setStilOpen] = useState(false)
   const [gotovo, setGotovo] = useState<Partial<Record<'shapka' | 'terapiya' | 'obomne' | 'zakrep', boolean>>>({})
@@ -72,7 +74,9 @@ export default function ProfilUpakovka() {
       setZapis(j.zapis || null); setTg(j.zapis?.kak === 'tg' ? j.zapis.adres || '' : '')
       setF(j.fakty || { imya: j.imyaProfilya || '' })
       if (j.shapka) setShapka(j.shapka)
-      setShag(j.sobrano ? null : 0)
+      // ?shag=2: сразу шаг «Запись» (из «Блога»: «Указать, как записаться»)
+      const sh = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('shag') : null
+      setShag(sh === '2' ? 2 : j.sobrano ? null : 0)
     }
   }).catch(() => setErr(true))
   useEffect(() => { zagruzit() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -83,7 +87,8 @@ export default function ProfilUpakovka() {
     const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'zapis', kak, ...(adres ? { adres } : {}) }) }).catch(() => null)
     if (r && r.status === 400) { setTgOsh(true); return }
     const j = r && r.ok ? await r.json().catch(() => null) : null
-    if (j?.ok) { setZapis({ kak, ...(j.adres ? { adres: j.adres } : {}) }); if (j.adres) setTg(j.adres) }
+    if (j?.ok) { setZapis({ kak, ...(j.adres ? { adres: j.adres } : {}) }); if (j.adres) setTg(j.adres); setZapisOsh(false) }
+    else setZapisOsh(true)
   }
   const sobrat = async () => {
     setTochno(false)
@@ -99,8 +104,9 @@ export default function ProfilUpakovka() {
   }
   const otmetit = async (shag: 'shapka' | 'terapiya' | 'obomne' | 'zakrep', v: boolean) => {
     setGotovo(g => ({ ...g, [shag]: v }))
+    setOtmOsh(false)
     const r = await post({ action: 'otmetka', shag, v })
-    if (!r || !r.ok) setGotovo(g => ({ ...g, [shag]: !v }))
+    if (!r || !r.ok) { setGotovo(g => ({ ...g, [shag]: !v })); setOtmOsh(true) }
   }
   const kopirovat = async (pole: 'imya' | 'bio') => {
     const t = shapka[pole]
@@ -125,6 +131,8 @@ export default function ProfilUpakovka() {
   }
 
   const PAD = 'px-4 pt-3 lg:px-12 lg:pt-11 pb-10 xl:max-w-[752px]'
+  // назад туда, откуда пришли: с полоски на «Написать» к тексту, иначе в «Блог» (дизайнер 02.12)
+  const nazadHref = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('iz') === 'segodnya' ? '/dashboard/make' : '/dashboard/content-plan'
   if (err) return <div className={PAD}><p className="text-[15px] text-brand-text">{UPAK_T.neVyshlo}</p><button type="button" onClick={() => zagruzit()} className={`mt-3 ${BTN_S}`}>{UPAK_T.eshche}</button></div>
   if (!d) return <div className={PAD}><Loader2 className="w-5 h-5 animate-spin text-brand-muted" /></div>
   if (!d.bol) return <div className={PAD}><p className="text-[15px] text-brand-text">{UPAK_T.netBoli}</p><Link href="/dashboard/osnova" className={`mt-3 ${BTN_P}`}>{UPAK_T.vybrat}</Link></div>
@@ -133,9 +141,9 @@ export default function ProfilUpakovka() {
   if (shag !== null) {
     const posled = shag === 2
     return (
-      <div className="min-h-[calc(100dvh-64px)] lg:min-h-0 flex flex-col overflow-x-clip">
+      <div className="flex flex-col overflow-x-clip">
         <div className={`${PAD} flex-1`}>
-          <button type="button" onClick={() => (shag === 0 ? (d.sobrano ? setShag(null) : router.push('/dashboard/osnova')) : setShag((shag - 1) as 0 | 1))} aria-label={UPAK_T.nazad}
+          <button type="button" onClick={() => (shag === 0 ? (d.sobrano ? setShag(null) : router.push(nazadHref)) : setShag((shag - 1) as 0 | 1))} aria-label={UPAK_T.nazad}
             className="-ml-2 inline-flex w-11 h-11 items-center justify-center rounded-xl text-brand-text-secondary hover:bg-brand-soft-2 cursor-pointer"><ArrowLeft className="w-5 h-5" /></button>
           <p className="mt-1 text-[13px] text-brand-muted">{UPAK_T.zag} · {shag + 1} из 3</p>
           <h1 className="mt-0.5 text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">{UPAK_T.shagi[shag]}</h1>
@@ -171,6 +179,7 @@ export default function ProfilUpakovka() {
                 <Chips id="u-zapis" label={OSNOVA_T.zapisZag} var={OSNOVA_T.zapisVar} value={zapis?.kak as 'direct' | undefined} onChange={v => { setZapis({ kak: v }); if (v !== 'tg') sohranitZapis(v) }} />
                 {zapis?.kak === 'tg' && <input id="u-tg" value={tg} onChange={e => setTg(e.target.value)} onBlur={() => sohranitZapis('tg', tg.trim())} placeholder={OSNOVA_T.tgPlaceholder} aria-label={OSNOVA_T.tgPlaceholder} className={`mt-2 h-12 ${POLE}`} />}
                 {zapis?.kak === 'tg' && tgOsh && <p role="status" className="mt-1.5 text-[14px] text-brand-text">{OSNOVA_T.tgOsh}</p>}
+                {zapisOsh && <p role="status" className="mt-1.5 text-[14px] text-brand-text">{OSNOVA_T.neSohranilos}</p>}
                 <p className="mt-1.5 text-[13px] text-brand-muted">{OSNOVA_T.zapisPod}</p>
               </div>
               <Chips id="u-otmena" label={UPAK_T.otmena} var={UPAK_T.otmenaVar} value={f.otmena} onChange={v => set({ otmena: v || undefined })} />
@@ -180,7 +189,7 @@ export default function ProfilUpakovka() {
           </div>
           {sbor && sbor !== 'idet' && <p role="status" className="mt-4 text-[15px] text-brand-text">{UPAK_T[sbor === 'osh' ? 'oshibka' : sbor]}</p>}
         </div>
-        <div className="sticky bottom-0 z-10 bg-brand-bg/95 backdrop-blur border-t border-brand-border px-4 py-3 lg:static lg:border-0 lg:bg-transparent lg:px-12 xl:max-w-[752px] flex flex-col lg:flex-row lg:items-center gap-1">
+        <div className="sticky bottom-0 max-lg:bottom-[calc(56px+env(safe-area-inset-bottom))] z-10 bg-brand-bg/95 backdrop-blur border-t border-brand-border px-4 py-3 lg:static lg:border-0 lg:bg-transparent lg:px-12 xl:max-w-[752px] flex flex-col lg:flex-row lg:items-center gap-1">
           <button type="button" disabled={sbor === 'idet'} onClick={() => (posled ? sobrat() : setShag((shag + 1) as 1 | 2))} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>
             {sbor === 'idet' ? <><Loader2 className="w-4 h-4 animate-spin" />{UPAK_T.sobirayu}</> : posled ? UPAK_T.sobrat : UPAK_T.dalshe}
           </button>
@@ -195,7 +204,7 @@ export default function ProfilUpakovka() {
   const gotovoN = (['shapka', 'terapiya', 'obomne', 'zakrep'] as const).filter(k => gotovo[k]).length
   return (
     <div className={PAD}>
-      <Link href="/dashboard/osnova" aria-label="Назад" className="-ml-2 inline-flex w-11 h-11 items-center justify-center rounded-xl text-brand-text-secondary hover:bg-brand-soft-2"><ArrowLeft className="w-5 h-5" /></Link>
+      <Link href={nazadHref} aria-label="Назад" className="-ml-2 inline-flex w-11 h-11 items-center justify-center rounded-xl text-brand-text-secondary hover:bg-brand-soft-2"><ArrowLeft className="w-5 h-5" /></Link>
       <h1 className="mt-1 text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">{UPAK_T.zag}</h1>
       <Squiggle variant={0} width="90px" />
       <p className="mt-3 text-[15px] leading-[22px] text-brand-text-secondary">{UPAK_T.pod}</p>
@@ -224,13 +233,9 @@ export default function ProfilUpakovka() {
               </Link>
             ))}
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-1">
-            {[0, 1, 2].map(i => (
-              <button key={i} type="button" onClick={() => setZakrepOpen(x => !x)} aria-expanded={zakrepOpen}
-                className="aspect-[4/5] rounded-md bg-brand-soft-2 border border-dashed border-brand-border-soft flex items-center justify-center text-[12px] text-brand-muted cursor-pointer">{UPAK_T.zakrepMesto}</button>
-            ))}
-          </div>
-          {zakrepOpen && <p className="mt-2 text-[14px] leading-5 text-brand-text-secondary">{UPAK_T.zakrepTekst}</p>}
+          {/* закрепы одной строкой, ведет к шагу (дизайнер 02.12: сетка дублировала чек-лист и сдвигала его вниз) */}
+          <button type="button" onClick={() => document.getElementById('u-shag-zakrep')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            className="mt-3 w-full min-h-11 rounded-lg border border-dashed border-brand-border-soft bg-brand-soft-2 text-[13px] text-brand-muted cursor-pointer">{UPAK_T.zakrepMesta}</button>
         </div>
         {!d.foto && <p className="mt-2 text-[14px] leading-5 text-brand-muted">{UPAK_T.foto} · <Link href="/dashboard/settings#carousel" className="font-semibold text-brand-text-secondary underline-offset-2 hover:underline">{UPAK_T.fotoKnopka}</Link></p>}
       </section>
@@ -282,11 +287,12 @@ export default function ProfilUpakovka() {
               </Link>
             </Shag>
           ))}
-          <Shag n={krugi.length + 2} gotov={!!gotovo.zakrep} zag={UPAK_T.zakrep} onToggle={() => otmetit('zakrep', !gotovo.zakrep)}>
+          <Shag id="u-shag-zakrep" n={krugi.length + 2} gotov={!!gotovo.zakrep} zag={UPAK_T.zakrep} onToggle={() => otmetit('zakrep', !gotovo.zakrep)}>
             <p className="text-[14px] leading-5 text-brand-text-secondary">{UPAK_T.zakrepTekst}</p>
             {!gotovo.zakrep && <button type="button" onClick={() => otmetit('zakrep', true)} className={TIHO}>{UPAK_T.ponyatno}</button>}
           </Shag>
         </ol>
+        {otmOsh && <p role="status" className="mt-2 text-[14px] text-brand-text">{OSNOVA_T.neSohranilos}</p>}
       </section>
 
       <div className="mt-6 flex flex-wrap gap-x-4">
@@ -321,17 +327,17 @@ export default function ProfilUpakovka() {
               </div>
             )
           })}
+          <p role="status" className="min-h-5 text-[13px] text-brand-muted">{shSave === 'ok' ? UPAK_T.sohraneno : shSave === 'osh' ? UPAK_T.neVyshlo : ''}</p>
         </div>
       </BottomSheet>
-      <p role="status" className="mt-2 min-h-5 text-[13px] text-brand-muted">{shSave === 'ok' ? UPAK_T.sohraneno : shSave === 'osh' ? UPAK_T.neVyshlo : ''}</p>
     </div>
   )
 }
 
 // шаг чек-листа: кружок-отметка, номер, заголовок, содержимое
-function Shag({ n, gotov, zag, onToggle, children }: { n: number; gotov: boolean; zag: string; onToggle: () => void; children: React.ReactNode }) {
+function Shag({ id, n, gotov, zag, onToggle, children }: { id?: string; n: number; gotov: boolean; zag: string; onToggle: () => void; children: React.ReactNode }) {
   return (
-    <li className={`rounded-2xl border p-4 ${gotov ? 'bg-brand-card border-brand-accent' : 'bg-brand-card border-brand-border'}`}>
+    <li id={id} className={`rounded-2xl border p-4 ${gotov ? 'bg-brand-card border-brand-accent' : 'bg-brand-card border-brand-border'}`}>
       <div className="flex items-center gap-3">
         <button type="button" role="checkbox" aria-checked={gotov} aria-label={zag} onClick={onToggle}
           className={`shrink-0 w-11 h-11 -m-1.5 flex items-center justify-center cursor-pointer`}>

@@ -401,16 +401,17 @@ export default function ContentPlanPage() {
   // сбой /api/plan не открывает старый план на 30 дней (дизайнер 01.12): только «выключено» (v2: false) ведет туда
   const zagruzit = () => {
     setOsh(false)
-    fetch('/api/plan').then(r => (r.ok ? r.json() : Promise.reject(r.status))).then(d => setPlan(d?.v2 ? d : null)).catch(() => { setOsh(true); setPlan(undefined) })
+    // сбой перезагрузки после правки: прошлый план остается, ошибка только строкой (дизайнер 02.12)
+    fetch('/api/plan').then(r => (r.ok ? r.json() : Promise.reject(r.status))).then(d => setPlan(d?.v2 ? d : null)).catch(() => { setOsh(true) })
   }
   useEffect(() => { zagruzit() }, [])
-  if (osh) return (
+  if (osh && !plan) return (
     <div className="px-4 pt-6 lg:px-12 lg:pt-11 text-[15px] text-brand-text">
       {PLAN_T.oshibka}{' '}<button type="button" onClick={zagruzit} className="min-h-11 font-semibold text-brand-accent cursor-pointer">{PLAN_T.eshche}</button>
     </div>
   )
   if (plan === undefined) return <div className="px-4 pt-6 lg:px-12 lg:pt-11"><Loader2 className="w-5 h-5 animate-spin text-brand-muted" /></div>
-  if (plan) return <PlanVse plan={plan} onReload={zagruzit} />
+  if (plan) return <PlanVse plan={plan} onReload={zagruzit} sboy={osh} />
   return <ContentPlan />
 }
 

@@ -33,7 +33,7 @@ function Stroka({ href, onClick, zag, sost, deystvie }: { href?: string; onClick
   return href ? <Link href={href} className={cls}>{vnutri}</Link> : <button type="button" onClick={onClick} className={cls}>{vnutri}</button>
 }
 
-export default function PlanVse({ plan, onReload }: { plan: PlanDannye; onReload: () => void }) {
+export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; onReload: () => void; sboy?: boolean }) {
   const router = useRouter()
   const [ritm, setRitm] = useState(plan.ritm)
   const [busy, setBusy] = useState(false)
@@ -128,7 +128,7 @@ export default function PlanVse({ plan, onReload }: { plan: PlanDannye; onReload
           <Stroka onClick={() => setList('rub')} zag={OSNOVA_T.rubZag} sost={rubSost} deystvie={os?.rubrika ? OSNOVA_T.pomenyat : plan.rubrikaPredlozhenie ? OSNOVA_T.polosaRubK : OSNOVA_T.podrobnee} />
         </div>
       </section>
-      {osh && <p role="status" className="mt-3 text-[14px] text-brand-text">{PLAN_T.neVyshlo}</p>}
+      {(osh || sboy) && <p role="status" className="mt-3 text-[14px] text-brand-text">{PLAN_T.neVyshlo}</p>}
 
       {/* ритм */}
       <BottomSheet open={list === 'ritm'} onClose={() => setList('')} title={PLAN_T.ritmZag}>
@@ -150,16 +150,15 @@ export default function PlanVse({ plan, onReload }: { plan: PlanDannye; onReload
       {/* приглашение */}
       <BottomSheet open={list === 'prigl'} onClose={() => setList('')} title={OSNOVA_T.priglZag}>
         <div className="pb-2">
-          <div className="flex items-start gap-3">
-            <p className="min-w-0 flex-1 text-[15px] leading-[22px] text-brand-text-secondary">{OSNOVA_T.priglPod}</p>
-            <button type="button" role="switch" aria-checked={prigl} aria-label={OSNOVA_T.priglZag} onClick={pereklPrigl}
-              className={`shrink-0 mt-0.5 relative w-[52px] h-8 rounded-full transition cursor-pointer ${prigl ? 'bg-brand-accent' : 'bg-brand-border'}`}>
+          <button type="button" role="switch" aria-checked={prigl} onClick={pereklPrigl} className="w-full min-h-11 flex items-start gap-3 text-left cursor-pointer">
+            <span className="min-w-0 flex-1 text-[15px] leading-[22px] text-brand-text-secondary">{OSNOVA_T.priglPod}</span>
+            <span aria-hidden className={`shrink-0 mt-0.5 relative w-[52px] h-8 rounded-full transition ${prigl ? 'bg-brand-accent' : 'bg-brand-border'}`}>
               <span className={`absolute top-1 w-6 h-6 rounded-full bg-white transition-all ${prigl ? 'left-[24px]' : 'left-1'}`} />
-            </button>
-          </div>
+            </span>
+          </button>
           {prigl && !estZapis && (
             <p className="mt-3 text-[15px] leading-[22px] text-brand-text">{OSNOVA_T.priglNetZapisi}{' '}
-              <Link href="/dashboard/osnova/profil" className="font-semibold text-brand-accent">{OSNOVA_T.ukazatZapis}</Link></p>
+              <Link href="/dashboard/osnova/profil?shag=2" className="font-semibold text-brand-accent">{OSNOVA_T.ukazatZapis}</Link></p>
           )}
           {prigl && estZapis && !!os?.priglasheniya?.length && (
             <div className="mt-3">

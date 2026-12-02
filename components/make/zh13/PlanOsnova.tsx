@@ -22,11 +22,11 @@ export function Polosa({ vid, rubrika, onGone }: { vid: 'bol' | 'profil' | 'rubr
   const zakryt = () => { if (vid !== 'rubrika') post({ action: vid === 'bol' ? 'bol_later' : 'profil_later' }); onGone() }
   const tekst = vid === 'bol' ? OSNOVA_T.polosaBol : vid === 'profil' ? OSNOVA_T.polosaProfil : OSNOVA_T.polosaRub(rubrika?.imya || '')
   const knopka = vid === 'bol' ? OSNOVA_T.polosaBolK : vid === 'profil' ? OSNOVA_T.polosaProfilK : OSNOVA_T.polosaRubK
-  const href = vid === 'bol' ? '/dashboard/osnova?iz=segodnya' : '/dashboard/osnova/profil'
+  const href = vid === 'bol' ? '/dashboard/osnova?iz=segodnya' : '/dashboard/osnova/profil?iz=segodnya'
   return (
     <>
-      <div className="mt-4 rounded-2xl bg-brand-soft-2 border border-brand-border-soft pl-4 pr-1 py-2 flex items-center gap-2">
-        <p className="min-w-0 flex-1 text-[14px] leading-5 text-brand-text">{tekst}</p>
+      <div className="mt-4 rounded-2xl bg-brand-soft-2 border border-brand-border-soft pl-4 pr-1 py-2 flex flex-wrap items-center gap-x-2">
+        <p className="min-w-[180px] flex-1 py-1.5 text-[14px] leading-5 text-brand-text">{tekst}</p>
         {vid === 'rubrika'
           ? <button type="button" onClick={() => setRubOpen(true)} className="shrink-0 h-11 px-2 text-[14px] font-semibold text-brand-accent cursor-pointer">{knopka}</button>
           : <Link href={href} className="shrink-0 h-11 px-2 inline-flex items-center text-[14px] font-semibold text-brand-accent">{knopka}</Link>}
