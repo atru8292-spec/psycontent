@@ -64,6 +64,7 @@ ok('грани главной темы в 8 из 10, первый текст н�
   const gl = o.vse.filter(s => g.grani.includes(s.tema)).length
   assert.ok(gl >= 8 || !g.drugie.length, `грани ${gl} из ${o.vse.length}`)
   assert.equal(formatPo(sobrat(vhod({ nTekstov: 0 })).segodnya!.kod)!.vid, 'post', 'первый постом')
+  for (let i = 0; i < 30; i++) assert.equal(formatPo(sobrat(vhod({ userId: `f${i}`, niches: peremeshat(sTemami, i).slice(0, 6), nTekstov: 0 })).segodnya!.kod)!.cel, 'uznavanie', 'первый пост не спор')
   assert.ok(krugFormatov('v_kadre', {}, 0).length <= 4)
   const k = krugFormatov('v_kadre', {}, 0)
   assert.ok(k.some(x => formatPo(x)!.vid === 'reels') && k.some(x => formatPo(x)!.vid === 'post'), `новичку и рилс, и пост: ${k}`)

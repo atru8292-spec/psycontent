@@ -136,7 +136,8 @@ function podobratKod(o: { krug: string[]; mozhno: string[]; vid: Vid; k: number;
     return true
   }
   // самый первый текст человека постом (как в zh13: сценарий рилса надо снимать, пост можно взять сразу)
-  if (o.pervyy) return { kod: POSTY.find(ok) || 'p_portret', vid: 'uznat' }
+  // первый пост только «узнать себя» (02.12: брался первый из списка, это был спор «Разбор расхожей фразы»)
+  if (o.pervyy) return { kod: POSTY.find(k => ok(k) && formatPo(k)?.cel === 'uznavanie') || 'p_portret', vid: 'uznat' }
   if (o.vid === 'rubrika' && o.rubrika && o.mozhno.includes(o.rubrika.kod) && ok(o.rubrika.kod)) return { kod: o.rubrika.kod, vid: 'rubrika' }
   const vid: Vid = o.vid === 'rubrika' ? 'uznat' : o.vid
   if (o.legkiy && vid !== 'terapiya') {
