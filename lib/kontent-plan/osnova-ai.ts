@@ -30,7 +30,13 @@ function znakomstvo(profile: any, temy: string[]): string {
 
 // примеры устройства фразы в промпте; их слова в ответе не берем (критик 01.12: иначе у всех одна фраза)
 const PRIMERY = ['для взрослых из деструктивных семей', 'для хороших девочек, которые устали быть удобными', 'для тех, у кого было холодное детство', 'для женщин, уставших бороться с жизнью, телом, едой']
-const KOPIYA = /(деструктивн\p{L}*\s+сем|хорош\p{L}*\s+девоч|холодн\p{L}*\s+детств|бороться\s+с\s+жизнью|устал\p{L}*\s+быть\s+сильн|устал\p{L}*\s+быть\s+удобн)/iu
+// копия примера: фраза на 70% и больше из слов одной фразы PRIMERY. Ниша из примера своими словами проходит
+// («для взрослых из деструктивных семей, которые боятся крика»): это настоящие ниши (живые шапки 02.12, ярлык из жизни)
+const slovaF = (t: string) => t.toLowerCase().replace(/[^а-я\s]/g, ' ').split(/\s+/).filter(w => w.length > 2)
+export function kopiyaPrimera(fraza: string): boolean {
+  const f = slovaF(fraza)
+  return !!f.length && PRIMERY.some(p => { const w = new Set(slovaF(p)); return f.filter(x => w.has(x)).length / f.length >= 0.7 })
+}
 // «не X, а Y» в короткой фразе строже, чем estNeA для текстов (там узко, чтобы не ловить живую речь)
 const NE_A = (s: string) => estNeA(s) || /(?<!\p{L})не\s+(?:\p{L}+\s+){0,3}?\p{L}+,?\s+а\s+\p{L}/iu.test(s)
 // оборванная фраза («злятся на любое «мам»): кавычки без пары
@@ -45,7 +51,7 @@ export function proverenyeVarianty(raw: unknown, temy: string[]): Variant[] {
     let fraza = chistit(String((v as any)?.fraza || '')).replace(/[.!]+$/, '').replace(/^[«"]|[»"]$/g, '')
     if (!/^для\s/iu.test(fraza)) continue
     fraza = fraza[0].toUpperCase() + fraza.slice(1)
-    if (fraza.split(' ').length > 16 || fraza.length > OSNOVA.frazaMax || NE_A(fraza) || TERMINY.test(fraza) || KOPIYA.test(fraza) || !kavychkiParnye(fraza)) continue
+    if (fraza.split(' ').length > 16 || fraza.length > OSNOVA.frazaMax || NE_A(fraza) || TERMINY.test(fraza) || kopiyaPrimera(fraza) || !kavychkiParnye(fraza)) continue
     if (out.some(x => x.fraza.toLowerCase() === fraza.toLowerCase())) continue
     const g = [...new Set((Array.isArray((v as any)?.grani) ? (v as any).grani : []).map((t: unknown) => String(t).trim()).filter((t: string) => est.has(t)))].slice(0, OSNOVA.granMax) as string[]
     out.push({ fraza, grani: g.length >= OSNOVA.granMin ? g : temy.slice(0, OSNOVA.granMax) })
@@ -62,6 +68,7 @@ export async function predlozhitBol(o: { profile: any; temy: string[]; userId: s
     `Сформулируй 4 варианта, для кого блог этого психолога. Блог растет, когда бьет в одну боль одного человека, а не перечисляет темы. Так устроены фразы у живых психологов (бери только устройство, их слова не повторяй): ${PRIMERY.map(x => `«${x}»`).join(', ')}.`,
     [
       'Фраза начинается со слова «для»: кто человек и что с ним происходит.',
+      'Живые психологи говорят это двумя способами, дай оба. Ярлык из жизни: кто человек по роли или опыту, как он сам себя назовет («для взрослых дочерей тревожных мам», «для невесток», «для тех, кто вырос с пьющим отцом»), это один вариант. Поведение или мысль: что человек делает и думает («для тех, кто все понимает головой, но сделать ничего не может»), это остальные варианты. Диагнозом и термином не говорит никто.',
       'Что происходит, говори поведением и словами самого человека, как он сказал бы о себе подруге. Опирайся на ситуации и фразы выше, чтобы фраза была про клиентов именно этого психолога.',
       'Нельзя: диагнозы и термины («расстройство», «созависимость», «травма», «нарцисс»), «гармония», «ресурс», «путь к себе», «внутренняя опора», «проработка», обещания результата.',
       'Без конструкции «не X, а Y». До 14 слов. Без тире и без буквы ё.',
