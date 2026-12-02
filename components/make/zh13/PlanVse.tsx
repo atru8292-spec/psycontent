@@ -93,7 +93,8 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
           {ritmImya}<span className="font-semibold text-brand-accent">{' · '}{OSNOVA_T.pomenyat}</span>
         </button>
 
-        {plan.nezabran && (
+        {/* готовый текст недели и так стоит в карточке «Эта неделя» с «Текст готов, открыть»: второй раз не показываем */}
+        {plan.nezabran && !(plan.napisanoNedeli || []).some(x => x.postId === plan.nezabran!.postId) && (
           <div className="mt-3 rounded-2xl bg-brand-card border border-brand-border p-4">
             <p className="text-[13px] text-brand-muted">{PLAN_T.nezabranMetka}</p>
             <p className="mt-1 text-[16px] leading-[22px] font-semibold text-brand-text">{sZaglavnoy(plan.nezabran.stroka)}</p>
@@ -107,7 +108,7 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
             <Link href="/dashboard/edit-profile" className="mt-2 inline-flex h-11 items-center font-semibold text-brand-accent">{PLAN_T.pustoKnopka}</Link>
           </div>
         )}
-        <Nedeli plan={plan} ritm={ritm} napisat={napisat} />
+        <Nedeli plan={plan} ritm={ritm} napisat={napisat} onReload={onReload} />
         <p className="mt-3 text-[13px] text-brand-muted">{PLAN_T.podozhdet}</p>
       </section>
 

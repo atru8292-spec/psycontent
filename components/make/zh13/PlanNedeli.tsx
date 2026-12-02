@@ -1,14 +1,18 @@
 'use client'
 // План по неделям (просьба Арины 02.12: «сплошной список непонятно, как календарь»; спецификация designer-psycont).
-// «Эта неделя» карточкой: счетчик сегментами по ритму, взятое с галочкой (тап открывает текст), темы недели.
-// Дальше недели подзаголовком с датой начала («Следующая неделя · с 7 декабря»), у тем дат нет: что не выложено,
-// переезжает дальше, просроченного не бывает. Нумерации и «Взять на сегодня» у каждой строки нет: нажимается вся
-// строка, зеленое «Написать» только у темы на сегодня. Показываем эту неделю и еще три, остальное за «Еще N тем».
-import { useState } from 'react'
+// «Эта неделя» карточкой: счетчик сегментами по ритму, взятое с галочкой, готовые тексты («Текст готов, открыть»),
+// темы недели. Дальше недели подзаголовком с датой начала («Следующая неделя · с 7 декабря»), у тем дат нет: что не
+// выложено, переезжает дальше, просроченного не бывает. Нумерации и «Взять на сегодня» у каждой строки нет: нажимается
+// вся строка, зеленое «Написать» только у темы на сегодня. Показываем эту неделю и еще три, остальное за «Еще N тем».
+// «Написать всю неделю» (02.12): кнопка внизу карточки пишет все оставшиеся темы недели в фоне (/api/plan/nedelya),
+// пока пишется, экран раз в 8 с перечитывает план, у тем «Пишется» и «В очереди».
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Check, ChevronRight } from 'lucide-react'
+import { Check, ChevronRight, Loader2 } from 'lucide-react'
 import { sTipom, sZaglavnoy, tipPo } from '@/lib/generation/zh13/formaty'
 import { OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
+import { NEDELYA, isMaterials } from '@/lib/limit-texts'
+import { useDashboardMe } from '@/lib/dashboard-me'
 import type { PlanDannye, PlanSlot } from './PlanSegodnya'
 
 const NEDEL_VIDNO = 3
@@ -17,10 +21,11 @@ const DEN = 86400000
 // «3 или 4» набрана с трех, как на «Сегодня» (дизайнер 01.12)
 export const izRitma = (ritm: 1 | 2 | 4) => (ritm === 4 ? 3 : ritm)
 
-// раскладка по неделям: на этой неделе остаток до ритма, дальше по ритму в неделю
-export function razlozhit(vse: PlanSlot[], ritm: 1 | 2 | 4, nedelya: number): { eta: PlanSlot[]; dalee: PlanSlot[][] } {
+// раскладка по неделям: на этой неделе остаток до ритма за вычетом взятого и уже написанного (так же считает сервер,
+// lib/kontent-plan/plan.ts ostalosNaNedelyu), дальше по ритму в неделю
+export function razlozhit(vse: PlanSlot[], ritm: 1 | 2 | 4, nedelya: number, napisano = 0): { eta: PlanSlot[]; dalee: PlanSlot[][] } {
   const iz = izRitma(ritm)
-  const ost = Math.max(iz - nedelya, 0)
+  const ost = Math.max(iz - nedelya - napisano, 0)
   const eta = vse.slice(0, ost)
   const dalee: PlanSlot[][] = []
   for (let i = ost; i < vse.length; i += iz) dalee.push(vse.slice(i, i + iz))
@@ -28,17 +33,22 @@ export function razlozhit(vse: PlanSlot[], ritm: 1 | 2 | 4, nedelya: number): { 
 }
 
 const dataNedeli = (nachalo: number) => new Date(nachalo).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })
+const STROKA = 'min-h-14 -mx-2 px-2 py-2.5 rounded-xl flex items-center gap-3'
+
+function Podpis({ s }: { s: PlanSlot }) {
+  // у рубрики название формата и есть название рубрики: тип без повтора имени
+  return <span className="mt-0.5 block text-[13px] text-brand-muted">{s.rubrika ? [OSNOVA_T.metkaRubrika(s.rubrika), tipPo(s.kod)].filter(Boolean).join(' · ') : sTipom(s.kod)}{s.metka ? ` · ${PLAN_T.metki[s.metka]}` : ''}{s.prigl ? ` · ${OSNOVA_T.sPrigl}` : ''}</span>
+}
 
 function Tema({ s, segodnya, onClick }: { s: PlanSlot; segodnya: boolean; onClick: () => void }) {
   return (
     <li>
       <button type="button" onClick={onClick} aria-label={`${segodnya ? PLAN_T.napisatKor : PLAN_T.vybrat}: ${s.stroka}`}
-        className="min-h-14 -mx-2 px-2 py-2.5 rounded-xl flex items-center gap-3 text-left cursor-pointer hover:bg-brand-soft-2">
+        className={`${STROKA} text-left cursor-pointer hover:bg-brand-soft-2`}>
         <span className="min-w-0 flex-1">
           {segodnya && <span className="block text-[13px] font-semibold text-brand-text">{PLAN_T.metka}</span>}
           <span className="block text-[16px] leading-[22px] text-brand-text break-words">{sZaglavnoy(s.stroka)}</span>
-          {/* у рубрики название формата и есть название рубрики: тип без повтора имени */}
-          <span className="mt-0.5 block text-[13px] text-brand-muted">{s.rubrika ? [OSNOVA_T.metkaRubrika(s.rubrika), tipPo(s.kod)].filter(Boolean).join(' · ') : sTipom(s.kod)}{s.metka ? ` · ${PLAN_T.metki[s.metka]}` : ''}{s.prigl ? ` · ${OSNOVA_T.sPrigl}` : ''}</span>
+          <Podpis s={s} />
         </span>
         {segodnya
           ? <span className="shrink-0 text-[14px] font-semibold text-brand-accent">{PLAN_T.napisatKor}</span>
@@ -48,21 +58,66 @@ function Tema({ s, segodnya, onClick }: { s: PlanSlot; segodnya: boolean; onClic
   )
 }
 
-export default function Nedeli({ plan, ritm, napisat }: { plan: PlanDannye; ritm: 1 | 2 | 4; napisat: (s: PlanSlot) => void }) {
+// тема, которая пишется в фоне: без нажатия, вместо стрелки статус
+function TemaVPishu({ s, seychas }: { s: PlanSlot; seychas: boolean }) {
+  return (
+    <li className={STROKA}>
+      <span className="min-w-0 flex-1">
+        <span className={`block text-[13px] font-semibold ${seychas ? 'text-brand-accent' : 'text-brand-muted'}`}>{seychas ? NEDELYA.pishetsya : NEDELYA.vOcheredi}</span>
+        <span className="block text-[16px] leading-[22px] text-brand-text break-words">{sZaglavnoy(s.stroka)}</span>
+        <Podpis s={s} />
+      </span>
+      {seychas && <Loader2 className="w-4 h-4 text-brand-accent animate-spin shrink-0" aria-hidden="true" />}
+    </li>
+  )
+}
+
+export default function Nedeli({ plan, ritm, napisat, onReload }: { plan: PlanDannye; ritm: 1 | 2 | 4; napisat: (s: PlanSlot) => void; onReload?: () => void }) {
+  const { me, refresh } = useDashboardMe()
   const [vse, setVse] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [osh, setOsh] = useState('')
   const iz = izRitma(ritm)
   const n = plan.nedelya
-  const nabrana = n >= iz
   const vzyato = plan.nedelyaSpisok || []
-  const { eta, dalee } = razlozhit(plan.vse, ritm, n)
+  const napisano = plan.napisanoNedeli || []
+  const pishu = plan.pishu || []
+  const nabrana = n >= iz
+  // темы в фоновой записи берем из всего плана, а не из недели: после первого текста план пересобирается, и они могут
+  // уехать ниже (ревью 02.12). Они стоят в карточке недели первыми, остальное раскладывается без них
+  const vPishu = plan.vse.filter(s => pishu.includes(s.id))
+  const { eta, dalee } = razlozhit(plan.vse.filter(s => !pishu.includes(s.id)), ritm, n, napisano.length + vPishu.length)
   const vidno = vse ? dalee : dalee.slice(0, NEDEL_VIDNO)
   const skryto = dalee.slice(vidno.length).reduce((a, x) => a + x.length, 0)
-  // начало этой недели по Москве с сервера; без него считаем от сегодняшнего понедельника
   const nachalo = plan.nedelyaNachalo ?? (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() - ((d.getDay() + 6) % 7) * DEN })()
   // «Сегодня» только пока неделя не набрана: иначе спорит с «На эту неделю хватит» (дизайнер 02.12)
-  const segodnyaId = !nabrana ? plan.segodnya?.id : undefined
+  // и пока пишется неделя: зеленое «Написать» рядом с записью сбивает
+  const segodnyaId = !nabrana && !pishu.length ? plan.segodnya?.id : undefined
+  const materials = isMaterials(me?.materials) ? me.materials : null
+  // первый слот из пишущихся, который еще в плане, пишется сейчас; остальные ждут
+  const seychasId = plan.vse.find(s => pishu.includes(s.id))?.id
 
-  if (!plan.vse.length && !vzyato.length) return null
+  // пока пишется: перечитываем план раз в 8 с; когда кончилось, обновляем остаток текстов в меню
+  const bylo = useRef(pishu.length > 0)
+  useEffect(() => {
+    if (pishu.length && onReload) { const t = setInterval(onReload, 8000); bylo.current = true; return () => clearInterval(t) }
+    if (bylo.current) { bylo.current = false; refresh?.() }
+  }, [pishu.length]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const zapustit = async () => {
+    setBusy(true); setOsh('')
+    try {
+      const r = await fetch('/api/plan/nedelya', { method: 'POST' })
+      const d = await r.json().catch(() => ({}))
+      if (r.status === 429) setOsh(NEDELYA.otkaz(Number(d?.n) || eta.length, materials))
+      else if (!r.ok && d?.error !== 'uzhe') setOsh(NEDELYA.sboy)
+      onReload?.()
+    } catch { setOsh(NEDELYA.sboy) }
+    setBusy(false)
+  }
+
+  if (!plan.vse.length && !vzyato.length && !napisano.length) return null
+  const pishetsya = pishu.length > 0
   return (
     <div className="mt-2">
       <div className="rounded-2xl bg-brand-card border border-brand-border px-3.5 py-2">
@@ -73,21 +128,48 @@ export default function Nedeli({ plan, ritm, napisat }: { plan: PlanDannye; ritm
             {Array.from({ length: iz }, (_, i) => <span key={i} className={`w-4 h-1.5 rounded-full ${i < n ? 'bg-brand-accent' : 'bg-brand-border'}`} />)}
           </span>
         </div>
-        {(vzyato.length > 0 || eta.length > 0) && (
+        {(vzyato.length > 0 || napisano.length > 0 || vPishu.length > 0 || eta.length > 0) && (
           <ul className="divide-y divide-brand-border">
             {vzyato.map(v => (
               <li key={v.postId}>
-                <Link href={`/dashboard/make?post=${encodeURIComponent(v.postId)}`} className="min-h-14 -mx-2 px-2 py-2.5 rounded-xl flex items-center gap-3 hover:bg-brand-soft-2">
+                <Link href={`/dashboard/make?post=${encodeURIComponent(v.postId)}`} className={`${STROKA} hover:bg-brand-soft-2`}>
                   <span className="w-6 h-6 rounded-full bg-brand-soft flex items-center justify-center shrink-0"><Check className="w-4 h-4 text-brand-accent" aria-label={PLAN_T.sdelano} /></span>
                   <span className="min-w-0 flex-1 text-[15px] leading-[22px] text-brand-text-secondary break-words">{v.stroka ? sZaglavnoy(v.stroka) : PLAN_T.izMysli}</span>
                   <ChevronRight className="w-4 h-4 text-brand-muted shrink-0" aria-hidden="true" />
                 </Link>
               </li>
             ))}
+            {napisano.map(v => (
+              <li key={v.postId}>
+                <Link href={`/dashboard/make?post=${encodeURIComponent(v.postId)}`} className={`${STROKA} hover:bg-brand-soft-2`}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-semibold text-brand-accent">{NEDELYA.gotov}</span>
+                    <span className="block text-[16px] leading-[22px] text-brand-text break-words">{v.stroka ? sZaglavnoy(v.stroka) : PLAN_T.izMysli}</span>
+                    {v.kod && <span className="mt-0.5 block text-[13px] text-brand-muted">{sTipom(v.kod)}</span>}
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-brand-accent shrink-0" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+            {vPishu.map(s => <TemaVPishu key={s.id} s={s} seychas={s.id === seychasId} />)}
             {eta.map(s => <Tema key={s.id} s={s} segodnya={s.id === segodnyaId} onClick={() => napisat(s)} />)}
           </ul>
         )}
-        {nabrana && <p className="py-2 text-[14px] leading-5 text-brand-text-secondary">{PLAN_T.nedelyaNabranaPod}</p>}
+        {nabrana && !napisano.length && <p className="py-2 text-[14px] leading-5 text-brand-text-secondary">{PLAN_T.nedelyaNabranaPod}</p>}
+        {pishetsya ? (
+          <p className="py-3 text-[14px] leading-5 text-brand-text-secondary" role="status">{NEDELYA.pishutsya(Math.max(vPishu.length, 1))}</p>
+        ) : eta.length > 0 && (
+          <div className="pt-2 pb-2">
+            {/* одна понятная кнопка (Арина 02.12): что напишется и сколько текстов спишется, видно до нажатия */}
+            <button type="button" onClick={zapustit} disabled={busy}
+              className="w-full min-h-12 px-4 rounded-xl border-[1.5px] border-brand-accent bg-brand-card text-[15px] font-semibold text-brand-accent inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-brand-soft-2 disabled:opacity-60">
+              {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}{NEDELYA.knopka(eta.length)}
+            </button>
+            <p className="mt-1.5 text-[13px] leading-[18px] text-brand-muted">{NEDELYA.pod(eta.length, materials)}</p>
+          </div>
+        )}
+        {osh && <p className="pb-2 text-[14px] leading-5 text-brand-text" role="alert">{osh}</p>}
+        {!pishetsya && !osh && (plan.pishuOshibki || 0) > 0 && <p className="pb-2 text-[14px] leading-5 text-brand-text" role="status">{NEDELYA.neVyshlo(plan.pishuOshibki!)}</p>}
       </div>
 
       {vidno.map((nd, k) => (

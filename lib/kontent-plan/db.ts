@@ -19,7 +19,9 @@ export function planV2(email?: string | null): boolean {
 // vzyato: сколько текстов zh13 человек взял всего (карточка «Для кого твой блог» после первого взятого, критик 01.12)
 // nedelyaSpisok: что взято на этой неделе (план по неделям, 02.12): строка темы и id текста, без самого текста
 export type VzyatoNedeli = { stroka: string; postId: string; kod: string }
-export type Dannye = { vhod: Vhod; hran: Hranimoe; nedelya: number; vzyato: number; nedelyaSpisok: VzyatoNedeli[]; nedelyaNachalo: number }
+// napisanoNedeli: тексты по плану, написанные на этой неделе и еще не взятые (готовы, ждут выкладки)
+export type NapisanoNedeli = { stroka: string; postId: string; kod: string; slot: string }
+export type Dannye = { vhod: Vhod; hran: Hranimoe; nedelya: number; vzyato: number; nedelyaSpisok: VzyatoNedeli[]; nedelyaNachalo: number; napisanoNedeli: NapisanoNedeli[] }
 
 export async function dannyePlana(db: SupabaseClient, userId: string, profile: any): Promise<Dannye> {
   const [cnt, last, plan] = await Promise.all([
@@ -70,6 +72,8 @@ export async function dannyePlana(db: SupabaseClient, userId: string, profile: a
       priglashat: os.priglashat !== false && estKudaZapis(os.zapis), ritm: hran.ritm,
     },
     hran, nedelya, vzyato: rows.filter(vzyat).length, nedelyaSpisok, nedelyaNachalo: nn,
+    napisanoNedeli: napisany.filter(x => !x.vzyat && Date.parse(x.created) >= nn).sort((a, b) => Date.parse(a.created) - Date.parse(b.created))
+      .map(x => ({ stroka: x.stroka || x.tema, postId: x.postId, kod: x.kod, slot: x.slot })),
   }
 }
 

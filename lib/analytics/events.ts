@@ -44,6 +44,8 @@ export const EVENTS = {
   // контент-план v2 (01.12): карточка «Сегодня» на «Написать»
   plan_today_view: ['state'],                        // клиент: карточка показана (state slot|nezabran|pusto)
   plan_slot_write: ['kod'],                          // сервер: текст написан по слоту плана
+  plan_week_start: ['n'],                            // сервер: «Написать всю неделю», n тем (02.12)
+  plan_week_done: ['n', 'n_ok'],                     // сервер: фон недели кончился, сколько получилось
   plan_slot_skip: [],                                // сервер: слот ушел в конец
   plan_slot_swap: ['what'],                          // сервер/клиент: «Другая тема» (tema) или «Другой формат» (format)
   plan_kak_snyat: [],                                // клиент: раскрыла «Как снять» в карточке
@@ -114,7 +116,7 @@ export const EVENTS = {
 export const isLandingEvent = (e: string) => e.startsWith('land_')
 // События, которые пишет только сервер (serverTrack): из браузера через /api/ev не принимаются, иначе человек
 // мог бы подделать свои счетчики «показали» и «ответили» в опросе
-export const SERVER_ONLY = new Set(['exit_survey_shown', 'exit_survey_sent'])
+export const SERVER_ONLY = new Set(['exit_survey_shown', 'exit_survey_sent', 'plan_week_start', 'plan_week_done'])
 
 export type EventName = keyof typeof EVENTS
 export const EVENT_NAMES = Object.keys(EVENTS) as EventName[]

@@ -16,7 +16,7 @@ import { zh13Dlya } from '@/lib/generation/zh13/flag'
 import { napisat, VERSIYA, KodOshibki, sleduyushchayaTema, triTemy } from '@/lib/generation/zh13/pishi'
 import { formatPo } from '@/lib/generation/zh13/formaty'
 import { dannyePlana, planV2, proveritSlot } from '@/lib/kontent-plan/db'
-import { sobrat } from '@/lib/kontent-plan/plan'
+import { sobrat, nedelyaPishetsya } from '@/lib/kontent-plan/plan'
 import { strokaPriglasheniya, vstavitPriglashenie } from '@/lib/kontent-plan/osnova'
 import { vstavitKachestvo, doschitatKachestvo, zapisatDeystvie } from '@/lib/generation/zh13/kachestvo-db'
 import { savePost } from '../new-pipeline'
@@ -71,6 +71,10 @@ export async function POST(req: NextRequest) {
   if (slot) {
     try {
       const d = await dannyePlana(db, userId, profile)
+      // тема уже пишется кнопкой «Написать всю неделю»: второй текст на ту же строку не пишем (ревью 02.12)
+      if (nedelyaPishetsya(d.hran.nedelyaPishu) && d.hran.nedelyaPishu!.slots.includes(slot.id)) {
+        return NextResponse.json({ error: 'pishetsya', message: 'Эта тема уже пишется. Текст появится в «Блоге» и в «Моих текстах»' }, { status: 409 })
+      }
       const o = sobrat(d.vhod)
       // iz (слот очереди до «Другой темы») берем, только если присланного слота в очереди нет: иначе экран мог бы
       // присвоить себе приглашение чужого слота (ревью 01.12)

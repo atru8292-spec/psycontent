@@ -6,7 +6,7 @@ import { getSessionUser } from '@/lib/auth'
 import { errTag } from '@/lib/safe-error'
 import { serverTrack } from '@/lib/track-server'
 import { dannyePlana, izmenitPlan, planV2 } from '@/lib/kontent-plan/db'
-import { drugayaStroka, sobrat, strokiTemy, dozvoleny, temyIzProfilya, type Hranimoe } from '@/lib/kontent-plan/plan'
+import { drugayaStroka, sobrat, strokiTemy, dozvoleny, temyIzProfilya, nedelyaPishetsya, type Hranimoe } from '@/lib/kontent-plan/plan'
 import { formatPo } from '@/lib/generation/zh13/formaty'
 import { OSNOVA, PRAVILA_OSNOVY, chistit, estKudaZapis, predlozhitRubriku, osnovaIz, strokaPriglasheniya, type Osnova } from '@/lib/kontent-plan/osnova'
 import { napisatPriglasheniya, podobratGrani, predlozhitBol } from '@/lib/kontent-plan/osnova-ai'
@@ -67,6 +67,13 @@ function mozhnoPodbirat(userId: string): boolean {
 // вариант для экрана: фраза, ширина и сколько тем под нее (сами грани на экран не идут, критик 01.12)
 const dlyaEkrana = (v: { fraza: string; grani: string[]; shirina?: string }) => ({ fraza: v.fraza, shirina: v.shirina || null, n: v.grani.length })
 const temyIz = (p: any) => temyIzProfilya(p)
+// «Написать всю неделю»: какие слоты сейчас пишутся и сколько не получилось в последнем запуске (показываем час)
+function nedelyaPishuDlyaEkrana(h: Hranimoe) {
+  const n = h.nedelyaPishu
+  if (!n) return {}
+  if (nedelyaPishetsya(n)) return { pishu: n.slots }
+  return n.konec && Date.now() - n.konec < 3600000 && n.oshibki.length ? { pishuOshibki: n.oshibki.length } : {}
+}
 
 export async function GET() {
   const user = await getSessionUser()
@@ -79,7 +86,7 @@ export async function GET() {
     if (!p) return NextResponse.json({ v2: true, segodnya: null, nezabran: null, dalshe: [], vse: [], nedelya: 0, ritm: 2, semka: 'bez_lica' })
     const d = await dannyePlana(db, user.id, p)
     const o = sobrat(d.vhod)
-    return NextResponse.json({ v2: true, segodnya: o.segodnya, nezabran: o.nezabran, dalshe: o.dalshe, vse: o.vse, nedelya: d.nedelya, nedelyaSpisok: d.nedelyaSpisok, nedelyaNachalo: d.nedelyaNachalo, ritm: d.hran.ritm, semka: d.vhod.semka, ...osnovaDlyaEkrana(d) })
+    return NextResponse.json({ v2: true, segodnya: o.segodnya, nezabran: o.nezabran, dalshe: o.dalshe, vse: o.vse, nedelya: d.nedelya, nedelyaSpisok: d.nedelyaSpisok, nedelyaNachalo: d.nedelyaNachalo, napisanoNedeli: d.napisanoNedeli, ...nedelyaPishuDlyaEkrana(d.hran), ritm: d.hran.ritm, semka: d.vhod.semka, ...osnovaDlyaEkrana(d) })
   } catch (e) {
     console.error('plan v2 get:', errTag(e))
     return NextResponse.json({ error: 'server_error' }, { status: 500 })

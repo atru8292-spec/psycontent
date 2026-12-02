@@ -114,6 +114,7 @@ class H(BaseHTTPRequestHandler):
         if u.path.startswith('/auth/v1/user'): return self.send(200, USER)
         if u.path.startswith('/auth/v1/'): return self.send(200, {})
         if u.path.startswith('/storage/'): return self.send(404, {'error': 'not_found'})
+        if u.path.startswith('/rest/v1/rpc/reserve_text_usage'): return self.send(200, {'ok': True, 'used': 3, 'id': 'r1'})
         if u.path.startswith('/rest/v1/rpc/'): return self.send(200, None if self.command != 'POST' else 0)
         if not u.path.startswith('/rest/v1/'): return self.send(404, {})
         t = u.path[len('/rest/v1/'):]

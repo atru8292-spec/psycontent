@@ -4,12 +4,13 @@
 // «Другая тема», «Другой формат», «Пропустить» ничего не тратят. Счетчик недели только после первого взятого текста.
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Check, ChevronDown, ChevronRight } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Loader2 } from 'lucide-react'
 import FormatList from './FormatList'
 import { BTN_P } from './knopki'
 import { FORMATY, SUT, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { dozvoleny, type Semka } from '@/lib/kontent-plan/semka'
 import { OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
+import { NEDELYA } from '@/lib/limit-texts'
 import { track } from '@/lib/track'
 
 export type PlanSlot = { id: string; tema: string; stroka: string; kod: string; metka: string | null; zapret?: string[]; vid?: string; rubrika?: string; prigl?: boolean }
@@ -19,6 +20,8 @@ export type PlanDannye = {
   nedelya: number; ritm: 1 | 2 | 4; semka: Semka
   // план по неделям (02.12): что взято на этой неделе и начало недели по Москве (мс)
   nedelyaSpisok?: { stroka: string; postId: string; kod: string }[]; nedelyaNachalo?: number
+  // «Написать всю неделю»: готовые и не взятые тексты этой недели, какие слоты пишутся, сколько не вышло в прошлый раз
+  napisanoNedeli?: { stroka: string; postId: string; kod: string; slot: string }[]; pishu?: string[]; pishuOshibki?: number
   // v3 «Основа блога» (01.12)
   osnova?: { bol: string | null; zapis: { kak: string; adres?: string } | null; priglashat: boolean; rubrika: { imya: string; kak: string; kod: string } | null; priglasheniya: string[] }
   bolKartochka?: boolean
@@ -119,6 +122,11 @@ export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMate
         <div className="mt-4 lg:flex lg:items-center lg:gap-4">
           {nez ? (
             <button type="button" onClick={() => onOpen(nez.postId)} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{PLAN_T.otkryt}</button>
+          ) : (plan.pishu || []).includes(s.id) ? (
+            // тема уже пишется кнопкой «Написать всю неделю» в «Блоге»: второй раз не запускаем (02.12)
+            <p className="w-full lg:w-auto min-h-12 px-4 rounded-xl bg-brand-soft-2 border border-brand-border-soft inline-flex items-center justify-center gap-2 text-[15px] font-semibold text-brand-text" role="status">
+              <Loader2 className="w-4 h-4 animate-spin text-brand-accent" aria-hidden="true" />{NEDELYA.pishetsya}
+            </p>
           ) : (
             <button type="button" onClick={() => onWrite(s, bezPrigl)} disabled={busy} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{PLAN_T.napisat}</button>
           )}

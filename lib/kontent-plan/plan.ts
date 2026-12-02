@@ -278,7 +278,19 @@ export function nachaloNedeli(now = Date.now()): number {
 // хранимое: {versiya: 'v2', propuski, ritm, staryy, osnova}; старый план (массив 30 дней) кладется в staryy, чтобы
 // откат флага его вернул (ревью 01.12: без этого старый экран падал на объекте, а план и отметки пропадали)
 // upakovka: упаковка профиля (шапка, круги «Актуального»; lib/upakovka/sborka.ts)
-export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[]; osnova?: Osnova; upakovka?: Upakovka }
+// «Написать всю неделю» (02.12): какие слоты пишутся в фоне, когда начали, когда кончили и какие не получились
+export type NedelyaPishu = { slots: string[]; nachalo: number; konec?: number; oshibki: string[] }
+export const NEDELYA_PISHU_MAX_MS = 20 * 60000 // дольше фон не живет (pm2 перезапустился): метку считаем мертвой
+export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[]; osnova?: Osnova; upakovka?: Upakovka; nedelyaPishu?: NedelyaPishu }
+export function nedelyaPishuIz(x: any): NedelyaPishu | null {
+  if (!x || typeof x !== 'object' || !Array.isArray(x.slots) || !Number.isFinite(x.nachalo)) return null
+  const id = (v: unknown) => typeof v === 'string' && /^s[a-z0-9]{1,14}$/.test(v)
+  return { slots: x.slots.filter(id).slice(0, 4), nachalo: x.nachalo, ...(Number.isFinite(x.konec) ? { konec: x.konec } : {}), oshibki: Array.isArray(x.oshibki) ? x.oshibki.filter(id).slice(0, 4) : [] }
+}
+// сколько тем этой недели осталось написать: ритм (набрано с трех у «3 или 4») минус взятое и уже написанное
+export const ostalosNaNedelyu = (ritm: 1 | 2 | 4, vzyato: number, napisano: number) => Math.max((ritm === 4 ? 3 : ritm) - vzyato - napisano, 0)
+// идет ли сейчас: не кончилось и не старше предела
+export const nedelyaPishetsya = (n: NedelyaPishu | null | undefined, now = Date.now()) => !!n && !n.konec && now - n.nachalo < NEDELYA_PISHU_MAX_MS
 export function hranimoeIz(raw: unknown): Hranimoe {
   const o = raw && !Array.isArray(raw) && typeof raw === 'object' ? (raw as any) : {}
   const ritm = [1, 2, 4].includes(o.ritm) ? o.ritm : PRAVILA.ritm_po_umolchaniyu
@@ -287,7 +299,8 @@ export function hranimoeIz(raw: unknown): Hranimoe {
   const staryy = Array.isArray(raw) ? raw : Array.isArray(o.staryy) ? o.staryy : undefined
   const osnova = o.osnova && typeof o.osnova === 'object' ? osnovaIz(o.osnova) : null
   const upakovka = o.upakovka && typeof o.upakovka === 'object' ? upakovkaIz(o.upakovka) : null
-  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}), ...(osnova && Object.keys(osnova).length ? { osnova } : {}), ...(upakovka && Object.keys(upakovka).length ? { upakovka } : {}) }
+  const nedelyaPishu = nedelyaPishuIz(o.nedelyaPishu)
+  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}), ...(osnova && Object.keys(osnova).length ? { osnova } : {}), ...(upakovka && Object.keys(upakovka).length ? { upakovka } : {}), ...(nedelyaPishu ? { nedelyaPishu } : {}) }
 }
 
 export { staryyPlan } from './staryy'

@@ -31,7 +31,7 @@ import { useVoiceRecorder } from '@/lib/use-voice-recorder'
 import { useDashboardMe } from '@/lib/dashboard-me'
 import { track } from '@/lib/track'
 import { goalFirst, prepareFirsts } from '@/lib/metrika'
-import { isMaterials, spendLine, shagov, END, TARIFF_HREF, TRIAL_SPEND, type Materials } from '@/lib/limit-texts'
+import { isMaterials, spendLine, shagov, END, NEDELYA, TARIFF_HREF, TRIAL_SPEND, type Materials } from '@/lib/limit-texts'
 import { dateRu } from '@/lib/billing/pay-texts'
 import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { readMakeParam, takeMakeOnce } from '@/lib/make-handoff'
@@ -305,6 +305,16 @@ export default function Zh13Flow() {
     }).catch(e => { setPlan(null); setPlanErr(e === 500) }) // «не загрузился» только у тех, у кого план включен (сервер ответил 500)
   }, [])
   useEffect(() => { zagruzitPlan() }, [zagruzitPlan])
+  // «Написать всю неделю» идет в фоне: тихо перечитываем план раз в 8 с (только данные, без сброса выбранной темы и без
+  // события просмотра), чтобы «Пишется» на карточке сменилось готовым текстом (ревью 02.12)
+  const pishuN = plan?.pishu?.length || 0
+  useEffect(() => {
+    if (!pishuN) return
+    const t = setInterval(() => {
+      fetch('/api/plan').then(r => (r.ok ? r.json() : null)).then((d: PlanDannye | null) => { if (d?.v2) setPlan(d) }).catch(() => {})
+    }, 8000)
+    return () => clearInterval(t)
+  }, [pishuN])
   // вернулись к вводу после текста: план перечитываем (слот написан или взят, счетчик недели), своя мысль снова план
   const bylView = useRef<'compose' | 'result' | null>(null)
   useEffect(() => {
@@ -452,6 +462,14 @@ export default function Zh13Flow() {
         return
       }
       // слот устарел (план поменялся, пока вкладка была открыта): перечитываем план, ничего не списано
+      // тема уже пишется кнопкой «Написать всю неделю» (вкладка открыта до запуска): второй текст не пишем
+      if (r.status === 409 && d?.error === 'pishetsya') {
+        zagruzitPlan()
+        const t = typeof d?.message === 'string' ? d.message : NEDELYA.pishetsya
+        if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: t }) }
+        else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: t } : v)))
+        return
+      }
       if (r.status === 409 && d?.error === 'slot_stale') {
         zagruzitPlan()
         if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: 'План обновился. Нажми «Написать» еще раз' }) }
