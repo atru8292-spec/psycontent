@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
       // той же фразы иначе звал модель без конца)
       if ((novaya || !d.hran.osnova?.priglasheniya?.length) && mozhnoPodbirat(user.id)) after(async () => {
         try {
-          const stroki = await napisatPriglasheniya({ bol: fraza, vy: /на вы/i.test(String(p.reader_address || '')), muzhskoy: p.author_gender === 'male', userId: user.id, knownNames })
+          const stroki = await napisatPriglasheniya({ bol: fraza, vy: p.reader_address === 'vy' || /на вы/i.test(String(p.reader_address || '')), muzhskoy: p.author_gender === 'male', userId: user.id, knownNames, auditoriya: (p.klienty as any)?.gender || null })
           if (stroki.length) await obnovitOsnovu(db, user.id, o => (o.bol === fraza ? { ...o, priglasheniya: stroki } : o))
         } catch (e) { console.error('osnova prigl:', errTag(e)) }
       })
