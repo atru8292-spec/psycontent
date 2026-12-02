@@ -25,7 +25,7 @@ export default function CaptionBlock({ caption, title = 'Описание', mark
     setTimeout(() => setCopied(false), 2000)
   }
   return (
-    <div className="rounded-2xl bg-brand-soft-2 px-4 py-3 space-y-1.5 min-w-0">
+    <div className="rounded-2xl bg-brand-soft-2 border border-brand-border-soft px-4 py-3 space-y-1.5 min-w-0">
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 text-[14px] font-semibold text-brand-text">{title}</p>
         <button type="button" onClick={copy}
@@ -33,6 +33,8 @@ export default function CaptionBlock({ caption, title = 'Описание', mark
           {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {copied ? 'Скопировано' : 'Скопировать'}
         </button>
       </div>
+      {/* куда его вставлять (02.12, Арина: не было понятно, что это подпись под публикацией) */}
+      <p className="-mt-1 text-[13px] leading-[18px] text-brand-muted">Это подпись под публикацией: вставь ее в Instagram, когда выкладываешь</p>
       <p className="text-[15px] leading-relaxed text-brand-text-secondary whitespace-pre-wrap break-words">{mark ? mark(caption) : caption}</p>
     </div>
   )

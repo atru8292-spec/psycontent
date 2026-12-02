@@ -84,7 +84,26 @@ async function zhdatTekst(run: Run, signal?: AbortSignal): Promise<any | null> {
 const SHADOW = 'shadow-[0_1px_2px_rgba(59,42,34,.05)]'
 const PAD = 'px-4 pt-3 lg:px-12 lg:pt-11 pb-8'
 const VID: Record<string, string> = { reels: 'Рилс', carousel: 'Карусель', post: 'Пост' }
-const GOING: Record<string, string> = { reels: 'Рилс пишется', carousel: 'Карусель собирается', post: 'Пост пишется' }
+// что пишется (02.12, Арина: «Рилс пишется» неточно, пишется сценарий)
+const GOING: Record<string, string> = { reels: 'Пишется сценарий рилса', carousel: 'Собираются слайды карусели', post: 'Пишется пост' }
+// этапы ожидания по времени (сервер так и идет: тема и ситуация, текст, проверка и чистка); полоса заполняется к
+// обычному времени генерации и не доходит до конца, пока текст не пришел
+const ETAPY: { s: number; t: string }[] = [{ s: 0, t: 'Подбираем живую ситуацию' }, { s: 7, t: 'Пишем' }, { s: 32, t: 'Проверяем текст и убираем лишнее' }]
+function Ozhidanie() {
+  const [sek, setSek] = useState(0)
+  useEffect(() => { const t0 = Date.now(); const id = setInterval(() => setSek((Date.now() - t0) / 1000), 500); return () => clearInterval(id) }, [])
+  const dolya = Math.min(0.95, 1 - Math.exp(-sek / 22))
+  const etap = [...ETAPY].reverse().find(e => sek >= e.s)!.t
+  return (
+    <div className="mt-5 max-w-[360px]">
+      <div role="progressbar" aria-label={etap} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(dolya * 100)} aria-valuetext={etap}
+        className="h-2 rounded-full bg-brand-soft-2 border border-brand-border-soft overflow-hidden">
+        <div className="h-full rounded-full bg-brand-accent transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${Math.round(dolya * 100)}%` }} />
+      </div>
+      <p className="mt-2 text-[14px] text-brand-text" aria-live="polite">{etap}</p>
+    </div>
+  )
+}
 const GRUPPY = [{ vid: 'reels', imya: 'Рилсы' }, { vid: 'carousel', imya: 'Карусели' }, { vid: 'post', imya: 'Посты' }] as const
 const AUTO = { imya: 'Под тему', korotko: 'PsyCont выберет формат под тему' }
 const imyaFormata = (kod: string | null) => (kod ? imyaNaEkrane(kod) : AUTO.imya)
@@ -765,11 +784,9 @@ export default function Zh13Flow() {
         <div className="xl:max-w-[704px]">
           <p className="text-[14px] text-brand-muted truncate">{podzagolovok}</p>
           <div className={`mt-3 rounded-[20px] bg-brand-card ${SHADOW} p-6 lg:p-8`}>
-            <p className="text-[20px] leading-7 font-semibold text-brand-text">{cur.kod ? GOING[vidFormata(cur.kod) || 'reels'] : 'Подбираю формат и пишу'}</p>
+            <p className="text-[20px] leading-7 font-semibold text-brand-text">{cur.kod ? GOING[vidFormata(cur.kod) || 'reels'] : 'Подбираем формат и пишем'}</p>
             {cur.kod && <p className="mt-1 text-[15px] text-brand-text-secondary">{imyaFormata(cur.kod)}</p>}
-            <svg viewBox="0 0 240 24" className="mt-5 w-full max-w-[320px] h-6 text-brand-sage" aria-hidden>
-              <path d="M0 12 C 20 2, 40 22, 60 12 S 100 2, 120 12 S 160 22, 180 12 S 220 2, 240 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="motion-safe:animate-pulse" />
-            </svg>
+            <Ozhidanie key={idx} />
             <p className="mt-4 text-[15px] leading-[22px] text-brand-text-secondary">
               {slow ? 'Пишется дольше обычного. Текст не потеряется, он появится здесь или в «Моих текстах»' : 'Обычно 20-60 секунд. Можно закрыть вкладку, текст сохранится в «Моих текстах»'}
             </p>
