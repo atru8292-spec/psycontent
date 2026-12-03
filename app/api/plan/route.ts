@@ -6,7 +6,7 @@ import { getSessionUser } from '@/lib/auth'
 import { errTag } from '@/lib/safe-error'
 import { serverTrack } from '@/lib/track-server'
 import { dannyePlana, izmenitPlan, planV2 } from '@/lib/kontent-plan/db'
-import { drugayaStroka, sobrat, strokiTemy, dozvoleny, temyIzProfilya, nedelyaPishetsya, type Hranimoe } from '@/lib/kontent-plan/plan'
+import { drugayaStroka, sobrat, strokiTemy, dozvoleny, temyIzProfilya, nedelyaPishetsya, slotyVRabote, type Hranimoe } from '@/lib/kontent-plan/plan'
 import { formatPo } from '@/lib/generation/zh13/formaty'
 import { OSNOVA, PRAVILA_OSNOVY, chistit, estKudaZapis, predlozhitRubriku, osnovaIz, strokaPriglasheniya, type Osnova } from '@/lib/kontent-plan/osnova'
 import { napisatPriglasheniya, podobratGrani, predlozhitBol } from '@/lib/kontent-plan/osnova-ai'
@@ -68,11 +68,13 @@ function mozhnoPodbirat(userId: string): boolean {
 const dlyaEkrana = (v: { fraza: string; grani: string[]; shirina?: string }) => ({ fraza: v.fraza, shirina: v.shirina || null, n: v.grani.length })
 const temyIz = (p: any) => temyIzProfilya(p)
 // «Написать всю неделю»: какие слоты сейчас пишутся и сколько не получилось в последнем запуске (показываем час)
-function nedelyaPishuDlyaEkrana(h: Hranimoe) {
+function nedelyaPishuDlyaEkrana(h: Hranimoe): { pishu?: string[]; pishuOshibki?: number } {
+  // pishu: и неделя, и отдельные темы в работе (окно темы, «Написать» в другой вкладке), чтобы экран показал «Пишется»
   const n = h.nedelyaPishu
-  if (!n) return {}
-  if (nedelyaPishetsya(n)) return { pishu: n.slots }
-  return n.konec && Date.now() - n.konec < 3600000 && n.oshibki.length ? { pishuOshibki: n.oshibki.length } : {}
+  const vRabote = slotyVRabote(h)
+  const pishu = [...new Set([...(n && nedelyaPishetsya(n) ? n.slots : []), ...vRabote])]
+  const oshibki = n && !nedelyaPishetsya(n) && n.konec && Date.now() - n.konec < 3600000 && n.oshibki.length ? { pishuOshibki: n.oshibki.length } : {}
+  return { ...(pishu.length ? { pishu } : {}), ...oshibki }
 }
 
 export async function GET() {

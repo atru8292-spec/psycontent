@@ -7,7 +7,6 @@
 // «Написать всю неделю» (02.12): кнопка внизу карточки пишет все оставшиеся темы недели в фоне (/api/plan/nedelya),
 // пока пишется, экран раз в 8 с перечитывает план, у тем «Пишется» и «В очереди».
 import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
 import { Check, ChevronRight, Loader2 } from 'lucide-react'
 import { sTipom, sZaglavnoy, tipPo } from '@/lib/generation/zh13/formaty'
 import { OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
@@ -43,7 +42,7 @@ function Podpis({ s }: { s: PlanSlot }) {
 function Tema({ s, segodnya, onClick }: { s: PlanSlot; segodnya: boolean; onClick: () => void }) {
   return (
     <li>
-      <button type="button" onClick={onClick} aria-label={`${segodnya ? PLAN_T.napisatKor : PLAN_T.vybrat}: ${s.stroka}`}
+      <button type="button" onClick={onClick} aria-label={`${segodnya ? `${PLAN_T.metka}, ` : ''}${sTipom(s.kod)}, ${s.stroka}`}
         className={`${STROKA} text-left cursor-pointer hover:bg-brand-soft-2`}>
         <span className="min-w-0 flex-1">
           {segodnya && <span className="block text-[13px] font-semibold text-brand-text">{PLAN_T.metka}</span>}
@@ -122,7 +121,7 @@ export function useNedelya(plan: PlanDannye, ritm: 1 | 2 | 4, onReload?: () => v
   return { iz, n, nabrana, vzyato, napisano, pishu, vPishu, ochered, eta, dalee, nachalo, segodnyaId, materials, seychasId, pishetsya, busy, osh, zapustit }
 }
 
-export default function Nedeli({ plan, ritm, napisat, onReload }: { plan: PlanDannye; ritm: 1 | 2 | 4; napisat: (s: PlanSlot) => void; onReload?: () => void }) {
+export default function Nedeli({ plan, ritm, napisat, otkrytTekst, onReload }: { plan: PlanDannye; ritm: 1 | 2 | 4; napisat: (s: PlanSlot, o?: { segodnya?: boolean }) => void; otkrytTekst: (postId: string) => void; onReload?: () => void }) {
   const [vse, setVse] = useState(false)
   const { iz, n, nabrana, vzyato, napisano, vPishu, eta, dalee, nachalo, segodnyaId, materials, seychasId, pishetsya, busy, osh, zapustit } = useNedelya(plan, ritm, onReload)
   const pishu = plan.pishu || []
@@ -144,27 +143,27 @@ export default function Nedeli({ plan, ritm, napisat, onReload }: { plan: PlanDa
           <ul className="divide-y divide-brand-border">
             {vzyato.map(v => (
               <li key={v.postId}>
-                <Link href={`/dashboard/make?post=${encodeURIComponent(v.postId)}`} className={`${STROKA} hover:bg-brand-soft-2`}>
+                <button type="button" onClick={() => otkrytTekst(v.postId)} className={`${STROKA} w-[calc(100%+16px)] text-left cursor-pointer hover:bg-brand-soft-2`}>
                   <span className="w-6 h-6 rounded-full bg-brand-soft flex items-center justify-center shrink-0"><Check className="w-4 h-4 text-brand-accent" aria-label={PLAN_T.sdelano} /></span>
                   <span className="min-w-0 flex-1 text-[15px] leading-[22px] text-brand-text-secondary break-words">{v.stroka ? sZaglavnoy(v.stroka) : PLAN_T.izMysli}</span>
                   <ChevronRight className="w-4 h-4 text-brand-muted shrink-0" aria-hidden="true" />
-                </Link>
+                </button>
               </li>
             ))}
             {napisano.map(v => (
               <li key={v.postId}>
-                <Link href={`/dashboard/make?post=${encodeURIComponent(v.postId)}`} className={`${STROKA} hover:bg-brand-soft-2`}>
+                <button type="button" onClick={() => otkrytTekst(v.postId)} className={`${STROKA} w-[calc(100%+16px)] text-left cursor-pointer hover:bg-brand-soft-2`}>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-semibold text-brand-accent">{NEDELYA.gotov}</span>
                     <span className="block text-[16px] leading-[22px] text-brand-text break-words">{v.stroka ? sZaglavnoy(v.stroka) : PLAN_T.izMysli}</span>
                     {v.kod && <span className="mt-0.5 block text-[13px] text-brand-muted">{sTipom(v.kod)}</span>}
                   </span>
                   <ChevronRight className="w-4 h-4 text-brand-accent shrink-0" aria-hidden="true" />
-                </Link>
+                </button>
               </li>
             ))}
             {vPishu.map(s => <TemaVPishu key={s.id} s={s} seychas={s.id === seychasId} />)}
-            {eta.map(s => <Tema key={s.id} s={s} segodnya={s.id === segodnyaId} onClick={() => napisat(s)} />)}
+            {eta.map(s => <Tema key={s.id} s={s} segodnya={s.id === segodnyaId} onClick={() => napisat(s, { segodnya: s.id === segodnyaId })} />)}
           </ul>
         )}
         {nabrana && !napisano.length && <p className="py-2 text-[14px] leading-5 text-brand-text-secondary">{PLAN_T.nedelyaNabranaPod}</p>}
@@ -190,7 +189,7 @@ export default function Nedeli({ plan, ritm, napisat, onReload }: { plan: PlanDa
             {k === 0 ? PLAN_T.nedelyaSled(dataNedeli(nachalo + 7 * DEN)) : PLAN_T.nedelyaS(dataNedeli(nachalo + (k + 1) * 7 * DEN))}
           </h3>
           <ul className="divide-y divide-brand-border">
-            {nd.map(s => <Tema key={s.id} s={s} segodnya={s.id === segodnyaId} onClick={() => napisat(s)} />)}
+            {nd.map(s => <Tema key={s.id} s={s} segodnya={s.id === segodnyaId} onClick={() => napisat(s, { segodnya: s.id === segodnyaId })} />)}
           </ul>
         </section>
       ))}

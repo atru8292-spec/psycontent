@@ -32,6 +32,7 @@ import { useDashboardMe } from '@/lib/dashboard-me'
 import { track } from '@/lib/track'
 import { goalFirst, prepareFirsts } from '@/lib/metrika'
 import { isMaterials, spendLine, shagov, END, NEDELYA, TARIFF_HREF, TRIAL_SPEND, type Materials } from '@/lib/limit-texts'
+import { GOING, RUN_WAIT_MS, newRunId, sleepMs, zhdatTekst, type Run } from '@/lib/zh13-zapusk'
 import { dateRu } from '@/lib/billing/pay-texts'
 import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { readMakeParam, takeMakeOnce } from '@/lib/make-handoff'
@@ -58,34 +59,13 @@ type Variant = Ready | { status: 'pending'; kod: string | null } | { status: 'fa
 // списал, экран до 4 минут спрашивает GET ?run=<номер> и показывает ровно этот текст, вместо «сбоя» и второго
 // потраченного пробного. Наш собственный ответ об ошибке (JSON с error) ждать не заставляет: сразу сбой.
 const RUN_KEY = 'psy_zh13_run'
-const RUN_WAIT_MS = 4 * 60000
-type Run = { t: number; id: string }
 const readRun = (): Run | null => { try { const r = JSON.parse(sessionStorage.getItem(RUN_KEY) || 'null'); return r && typeof r.t === 'number' && typeof r.id === 'string' && Date.now() - r.t < RUN_WAIT_MS ? r : null } catch { return null } }
 const markRun = (r: Run) => { try { sessionStorage.setItem(RUN_KEY, JSON.stringify(r)) } catch {} }
 // стираем только свою отметку: старый опрос не должен стереть отметку нового запуска
 const clearRun = (id: string) => { try { if (readRun()?.id === id || !readRun()) sessionStorage.removeItem(RUN_KEY) } catch {} }
-const newRunId = (): string => {
-  try { if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID() } catch {}
-  return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16))
-}
-const sleepMs = (ms: number, signal?: AbortSignal) => new Promise<void>(res => { const h = setTimeout(res, ms); signal?.addEventListener('abort', () => { clearTimeout(h); res() }, { once: true }) })
-// текст запуска или null: прошло 4 минуты от t, сессии нет (401/403) или экран ушел (signal)
-async function zhdatTekst(run: Run, signal?: AbortSignal): Promise<any | null> {
-  while (Date.now() - run.t < RUN_WAIT_MS && !signal?.aborted) {
-    try {
-      const r = await fetch(`/api/generate-post/zh13?run=${run.id}`, { cache: 'no-store', signal })
-      if (r.status === 401 || r.status === 403) return null
-      if (r.ok) { const d = await r.json(); if (typeof d?.glavnoe === 'string') return d }
-    } catch { /* связи нет или ушли: проверим условие цикла */ }
-    await sleepMs(5000, signal)
-  }
-  return null
-}
 
 const SHADOW = 'shadow-[0_1px_2px_rgba(59,42,34,.05)]'
 const PAD = 'px-4 pt-3 lg:px-12 lg:pt-11 pb-8'
-// что пишется (02.12, Арина: «Рилс пишется» неточно, пишется сценарий)
-const GOING: Record<string, string> = { reels: 'Пишется сценарий рилса', carousel: 'Собираются слайды карусели', post: 'Пишется пост' }
 // этапы ожидания по времени (сервер так и идет: тема и ситуация, текст, проверка и чистка); полоса заполняется к
 // обычному времени генерации и не доходит до конца, пока текст не пришел
 const ETAPY: { s: number; t: string }[] = [{ s: 0, t: 'Подбираем живую ситуацию' }, { s: 7, t: 'Пишем' }, { s: 32, t: 'Проверяем текст и убираем лишнее' }]

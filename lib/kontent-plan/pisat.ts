@@ -11,7 +11,7 @@ import { formatPo } from '@/lib/generation/zh13/formaty'
 import { vstavitKachestvo, doschitatKachestvo } from '@/lib/generation/zh13/kachestvo-db'
 import { savePost } from '@/app/api/generate-post/new-pipeline'
 import { dannyePlana, izmenitPlan } from './db'
-import { sobrat, NEDELYA_PISHU_MAX_MS, type Slot } from './plan'
+import { sobrat, slotyVRabote, NEDELYA_PISHU_MAX_MS, type Slot } from './plan'
 import { strokaPriglasheniya, vstavitPriglashenie } from './osnova'
 
 const OP = 'generate_post'
@@ -21,7 +21,8 @@ export async function pisatSlot(db: SupabaseClient, userId: string, profile: any
   // слот берем из свежего плана: после прошлого текста приглашения и рубрики могли сдвинуться
   const d = await dannyePlana(db, userId, profile)
   const s: Slot | undefined = sobrat(d.vhod).vse.find(x => x.id === slotId)
-  if (!s) return { ok: false, kod: 'slot_stale' }
+  // нет в плане или уже пишется в другом месте (окно темы, «Написать»): пропускаем, второй текст не пишем
+  if (!s || slotyVRabote(d.hran).includes(slotId)) return { ok: false, kod: 'slot_stale' }
   const rubrika = s.rubrika || null
   const prigl = s.prigl ? strokaPriglasheniya(d.hran.osnova || {}, d.vhod.napisany.filter(x => x.prigl).length) : null
 

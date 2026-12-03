@@ -6,13 +6,14 @@
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 
-export default function BottomSheet({ open, onClose, title, children, footer, labelledBy }: {
+export default function BottomSheet({ open, onClose, title, children, footer, labelledBy, shirokiy }: {
   open: boolean
   onClose: () => void
   title?: string
   children: React.ReactNode
   footer?: React.ReactNode
   labelledBy?: string
+  shirokiy?: boolean   // окно темы плана (02.12): на компьютере шире, там читают готовый текст
 }) {
   const panel = useRef<HTMLDivElement>(null)
   // onClose в ref: родитель передает новую функцию каждый рендер (таймер записи, поток), а фокус
@@ -38,7 +39,7 @@ export default function BottomSheet({ open, onClose, title, children, footer, la
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <button type="button" aria-label="Закрыть" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/30 cursor-default" />
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={labelledBy ? undefined : title} aria-labelledby={labelledBy}
-        className="relative w-full sm:max-w-[480px] max-h-[85dvh] flex flex-col bg-brand-card rounded-t-3xl sm:rounded-3xl shadow-xl outline-none pb-[env(safe-area-inset-bottom)]">
+        className={`relative w-full ${shirokiy ? 'sm:max-w-[640px]' : 'sm:max-w-[480px]'} max-h-[85dvh] flex flex-col bg-brand-card rounded-t-3xl sm:rounded-3xl shadow-xl outline-none pb-[env(safe-area-inset-bottom)]`}>
         <div className="flex items-center justify-between gap-2 pl-5 pr-2 pt-2 shrink-0">
           <p className="min-w-0 text-[17px] font-semibold text-brand-text">{title}</p>
           <button type="button" onClick={onClose} aria-label="Закрыть" className="w-11 h-11 flex items-center justify-center rounded-full text-brand-muted hover:text-brand-text hover:bg-brand-soft cursor-pointer">

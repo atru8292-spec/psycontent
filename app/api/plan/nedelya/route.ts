@@ -10,7 +10,7 @@ import { serverTrack } from '@/lib/track-server'
 import { canConsume, releaseConsume } from '@/lib/energy'
 import { zh13Dlya } from '@/lib/generation/zh13/flag'
 import { dannyePlana, izmenitPlan, planV2 } from '@/lib/kontent-plan/db'
-import { sobrat, ostalosNaNedelyu, nedelyaPishetsya } from '@/lib/kontent-plan/plan'
+import { sobrat, ostalosNaNedelyu, nedelyaPishetsya, slotyVRabote } from '@/lib/kontent-plan/plan'
 import { pisatNedelyu } from '@/lib/kontent-plan/pisat'
 
 export const maxDuration = 120
@@ -33,7 +33,9 @@ export async function POST() {
     const d = await dannyePlana(db, user.id, profile)
     if (nedelyaPishetsya(d.hran.nedelyaPishu)) return NextResponse.json({ error: 'uzhe' }, { status: 409 })
     const o = sobrat(d.vhod)
-    const slots = o.vse.slice(0, ostalosNaNedelyu(d.hran.ritm, d.nedelya, d.napisanoNedeli.length)).map(s => s.id)
+    // темы в работе (пишутся из окна или «Написать») не берем и считаем как уже занятые места недели
+    const vRabote = slotyVRabote(d.hran)
+    const slots = o.vse.filter(s => !vRabote.includes(s.id)).slice(0, ostalosNaNedelyu(d.hran.ritm, d.nedelya, d.napisanoNedeli.length + vRabote.length)).map(s => s.id)
     if (!slots.length) return NextResponse.json({ error: 'nechego' }, { status: 400 })
 
     // хватит ли материалов на всю неделю: бронь на все сразу и тут же отпускаем (сами тексты бронируют по одному)

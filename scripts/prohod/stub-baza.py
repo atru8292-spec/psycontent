@@ -23,7 +23,7 @@ if scen == 'new':
 def post(i, d, pub, tema, kod, slot=None):
     return {'id': str(uuid.UUID(int=1000 + i)), 'user_id': UID, 'created_at': iso(d), 'published_at': iso(d) if pub else None,
             'is_favorite': False, 'feedback': None, 'pipeline_version': 'zh13', 'format': 'post', 'group_id': None,
-            'content': 'Текст ' + str(i), 'check_result': {'zh13': {'slot': slot, 'tema': tema, 'kod': kod, 'primery': []}}}
+            'content': 'Текст ' + str(i), 'check_result': {'zh13': {'slot': slot, 'tema': tema, 'kod': kod, 'primery': [], 'vid': 'post', 'glavnoe': 'Ты опять проверяешь почту в одиннадцать вечера.\n\nИ кажется, что если не ответить сейчас, утром все рухнет.', 'podpis': 'Узнали себя? Напишите в комментариях.', 'nadpis': ''}}}
 posts = [] if scen == 'new' else [
     post(1, 6, True, 'Тревога и накручивание', 'r_monolog'),
     post(2, 4, True, 'Работа на износ', 'p_portret'),

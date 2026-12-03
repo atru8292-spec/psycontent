@@ -15,7 +15,7 @@ import { errTag } from '@/lib/safe-error'
 import { zh13Dlya } from '@/lib/generation/zh13/flag'
 import { napisat, VERSIYA, KodOshibki, sleduyushchayaTema, triTemy } from '@/lib/generation/zh13/pishi'
 import { formatPo } from '@/lib/generation/zh13/formaty'
-import { dannyePlana, planV2, proveritSlot } from '@/lib/kontent-plan/db'
+import { dannyePlana, planV2, proveritSlot, zanyatSlot, osvoboditSlot } from '@/lib/kontent-plan/db'
 import { sobrat, nedelyaPishetsya } from '@/lib/kontent-plan/plan'
 import { strokaPriglasheniya, vstavitPriglashenie } from '@/lib/kontent-plan/osnova'
 import { vstavitKachestvo, doschitatKachestvo, zapisatDeystvie } from '@/lib/generation/zh13/kachestvo-db'
@@ -92,8 +92,18 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // слот в работе: второй текст на ту же строку не пишем (окно темы, вторая вкладка, «Написать всю неделю»)
+  let zanyal = false
+  if (slot) {
+    const z = await zanyatSlot(db, userId, slot.id)
+    if (z === 'busy') return NextResponse.json({ error: 'pishetsya', message: 'Эта тема уже пишется. Текст появится в «Блоге» и в «Моих текстах»' }, { status: 409 })
+    zanyal = z === 'ok'
+  }
+  const osvobodit = () => (zanyal && slot ? osvoboditSlot(db, userId, slot.id) : Promise.resolve())
+
   const decision = await canConsume(userId, OP, 1)
   if (!decision.ok) {
+    await osvobodit()
     await recordRefusal(userId, OP)
     return fail(decision.reason || 'limit', 429, { message: decision.message })
   }
@@ -156,6 +166,7 @@ export async function POST(req: NextRequest) {
     return fail(money ? 'ai_unavailable' : 'format_failed', 500, { message: 'Этот текст не получился. Попробуй еще раз' })
   } finally {
     await releaseConsume(decision)
+    await osvobodit()
   }
 }
 
@@ -181,14 +192,14 @@ export async function GET(req: NextRequest) {
   // телефона подсовывали чужой текст). Нет текста: 404 not_yet
   const run = req.nextUrl.searchParams.get('run') || ''
   if (!id && UUID_RE.test(run)) {
-    const q = await admin().from('generated_posts').select('id, group_id, content, check_result, pipeline_version').eq('user_id', user.id)
+    const q = await admin().from('generated_posts').select('id, group_id, content, check_result, pipeline_version, published_at').eq('user_id', user.id)
       .eq('pipeline_version', VERSIYA).eq('check_result->>run_id', run).gte('created_at', new Date(Date.now() - 15 * 60000).toISOString()).limit(1).maybeSingle()
     if (q.error) return NextResponse.json({ error: 'server_error' }, { status: 500 })
     if (!q.data || typeof q.data.check_result?.zh13?.glavnoe !== 'string') return NextResponse.json({ error: 'not_yet' }, { status: 404 })
     return NextResponse.json(otvet(q.data))
   }
   if (!id) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
-  const r = await admin().from('generated_posts').select('id, group_id, content, check_result, pipeline_version').eq('id', id).eq('user_id', user.id).maybeSingle()
+  const r = await admin().from('generated_posts').select('id, group_id, content, check_result, pipeline_version, published_at').eq('id', id).eq('user_id', user.id).maybeSingle()
   // сбой чтения не выдаем за «нет такого текста»: 404 значит «текст не от zh13», экран тогда открывает прежний
   if (r.error) return NextResponse.json({ error: 'server_error' }, { status: 500 })
   const m = r.data?.check_result?.zh13
@@ -200,7 +211,7 @@ function otvet(row: any) {
   const m = row.check_result.zh13
   const f = formatPo(m.kod)
   return {
-    postId: row.id, groupId: row.group_id, kod: m.kod, vid: m.vid, imya: f?.imya || m.kod,
+    postId: row.id, groupId: row.group_id, kod: m.kod, vid: m.vid, imya: f?.imya || m.kod, opublikovan: !!row.published_at,
     glavnoe: m.glavnoe, podpis: m.podpis || '', nadpis: m.nadpis || '', kakSnyat: m.kakSnyat || [],
     podoydet: (m.podoydet || []).map((p: any) => ({ ...p, imya: formatPo(p.kod)?.imya || p.kod })),
     tema: m.tema || null, mysl: m.mysl || null, text: row.content, zamenaS: m.zamenaS || null,

@@ -5,7 +5,6 @@
 // «Текст готов» в день написания, в записи «Пишется» и «В очереди» на сегодня. Прошедший день без текста пустой:
 // просроченного нет. Цвет типа только фоном плашки: пост сирень, рилс шалфей, карусель белая с рамкой. Где что
 // стоит, считает lib/kontent-plan/kalendar.ts. На телефоне вместо календаря список по неделям (PlanNedeli.tsx).
-import Link from 'next/link'
 import { Check, Loader2 } from 'lucide-react'
 import { formatPo, imyaNaEkrane, sTipom, sZaglavnoy, TIP } from '@/lib/generation/zh13/formaty'
 import { OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
@@ -40,7 +39,7 @@ function TemaPlashka({ s, segodnya, onClick }: { s: PlanSlot; segodnya: boolean;
   const m = metki(s)
   return (
     <button type="button" onClick={onClick} title={`${sTipom(s.kod)}: ${s.stroka}`}
-      aria-label={`${segodnya ? `${PLAN_T.metka}, ${PLAN_T.napisatKor}` : PLAN_T.vybrat}: ${sTipom(s.kod)}, ${s.stroka}${m ? `, ${m}` : ''}`}
+      aria-label={`${segodnya ? `${PLAN_T.metka}, ` : ''}${sTipom(s.kod)}, ${s.stroka}${m ? `, ${m}` : ''}`}
       className={`w-full text-left rounded-lg p-1.5 cursor-pointer hover:brightness-[0.97] ${FON[vid]}`}>
       {segodnya && <span className="block text-[12px] leading-4 font-semibold text-brand-text">{PLAN_T.metka}</span>}
       <Tip kod={s.kod} bezImeni={!!s.rubrika} />
@@ -51,8 +50,8 @@ function TemaPlashka({ s, segodnya, onClick }: { s: PlanSlot; segodnya: boolean;
   )
 }
 
-export default function PlanKalendar({ plan, ritm, napisat, onReload, onRitm, ritmImya }: {
-  plan: PlanDannye; ritm: 1 | 2 | 4; napisat: (s: PlanSlot) => void; onReload?: () => void; onRitm: () => void; ritmImya: string
+export default function PlanKalendar({ plan, ritm, napisat, otkrytTekst, onReload, onRitm, ritmImya }: {
+  plan: PlanDannye; ritm: 1 | 2 | 4; napisat: (s: PlanSlot, o?: { den?: number; segodnya?: boolean }) => void; otkrytTekst: (postId: string) => void; onReload?: () => void; onRitm: () => void; ritmImya: string
 }) {
   const w = useNedelya(plan, ritm, onReload)
   // пустой план: сетку не рисуем, как список (под плашкой «заполни профиль» пустые 4 недели сбивают)
@@ -114,18 +113,18 @@ export default function PlanKalendar({ plan, ritm, napisat, onReload, onRitm, ri
                     {n === 1 && <span className="ml-1">{mesyacKor(c.data)}</span>}
                   </span>
                   {c.vzyato.map(v => (
-                    <Link key={v.postId} href={`/dashboard/make?post=${encodeURIComponent(v.postId)}`} title={v.stroka || PLAN_T.izMysli}
-                      className="rounded-lg p-1.5 border border-brand-border flex items-start gap-1.5 hover:bg-brand-soft-2">
+                    <button type="button" key={v.postId} onClick={() => otkrytTekst(v.postId)} title={v.stroka || PLAN_T.izMysli}
+                      className="w-full text-left cursor-pointer rounded-lg p-1.5 border border-brand-border flex items-start gap-1.5 hover:bg-brand-soft-2">
                       <span className="w-[18px] h-[18px] rounded-full bg-brand-soft flex items-center justify-center shrink-0"><Check className="w-3 h-3 text-brand-accent" aria-label={PLAN_T.sdelano} /></span>
                       <span className="min-w-0 text-[13px] leading-[17px] text-brand-text-secondary line-clamp-2 break-words">{v.stroka ? sZaglavnoy(v.stroka) : PLAN_T.izMysli}</span>
-                    </Link>
+                    </button>
                   ))}
                   {c.gotovo.map(g => (
-                    <Link key={g.postId} href={`/dashboard/make?post=${encodeURIComponent(g.postId)}`} title={g.stroka}
-                      className="rounded-lg p-1.5 bg-brand-card border-[1.5px] border-brand-accent hover:bg-brand-soft-2">
+                    <button type="button" key={g.postId} onClick={() => otkrytTekst(g.postId)} title={g.stroka}
+                      className="w-full text-left cursor-pointer rounded-lg p-1.5 bg-brand-card border-[1.5px] border-brand-accent hover:bg-brand-soft-2">
                       <span className="block text-[12px] leading-4 font-semibold text-brand-accent">{NEDELYA.gotov}</span>
                       <span className="mt-0.5 block text-[13px] leading-[17px] text-brand-text line-clamp-2 break-words">{g.stroka ? sZaglavnoy(g.stroka) : PLAN_T.izMysli}</span>
-                    </Link>
+                    </button>
                   ))}
                   {c.pishu.map(s => (
                     <div key={s.id} className="rounded-lg p-1.5 bg-brand-soft-2" title={s.stroka}>
@@ -135,7 +134,7 @@ export default function PlanKalendar({ plan, ritm, napisat, onReload, onRitm, ri
                       <span className="mt-0.5 block text-[13px] leading-[17px] text-brand-text line-clamp-2 break-words">{sZaglavnoy(s.stroka)}</span>
                     </div>
                   ))}
-                  {c.temy.map(s => <TemaPlashka key={s.id} s={s} segodnya={s.id === w.segodnyaId} onClick={() => napisat(s)} />)}
+                  {c.temy.map(s => <TemaPlashka key={s.id} s={s} segodnya={s.id === w.segodnyaId} onClick={() => napisat(s, { den: c.data, segodnya: s.id === w.segodnyaId })} />)}
                 </li>
               )
             })}

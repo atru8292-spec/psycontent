@@ -2,17 +2,19 @@
 // Раздел «Блог» (контент-план v3, спецификация designer-psycont 02.12): у каждой вещи один дом. Сверху «Для кого твой блог»
 // и «Профиль в Instagram» со своим состоянием, ниже «План» (ритм одной строкой с листом, очередь тем), внизу «В текстах
 // плана»: приглашение на консультацию и рубрика, каждое строкой с листом. План собирает код, тут смотреть и менять.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { Check, ChevronRight, Loader2 } from 'lucide-react'
 import Nedeli from './PlanNedeli'
 import PlanKalendar from './PlanKalendar'
+import TemaOkno, { type Okno } from './TemaOkno'
 import Squiggle from '@/components/Squiggle'
 import BottomSheet from '../BottomSheet'
 import { BTN_P } from './knopki'
 import { sZaglavnoy } from '@/lib/generation/zh13/formaty'
-import { OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
+import { OKNO, OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
+import { newRunId, zhdatTekst } from '@/lib/zh13-zapusk'
+import { useDashboardMe } from '@/lib/dashboard-me'
 import { track } from '@/lib/track'
 import { RubrikaList } from './PlanOsnova'
 import type { PlanDannye, PlanSlot } from './PlanSegodnya'
@@ -50,7 +52,6 @@ function useShirokiy() {
 }
 
 export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; onReload: () => void; sboy?: boolean }) {
-  const router = useRouter()
   const [ritm, setRitm] = useState(plan.ritm)
   const [busy, setBusy] = useState(false)
   const [osh, setOsh] = useState(false)
@@ -79,10 +80,50 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
     setBusy(false)
     if (r && r.ok) { setList(''); onReload() } else setOsh(true)
   }
-  const napisat = (s: PlanSlot) => {
-    try { sessionStorage.setItem(PLAN_SLOT_KEY, s.id) } catch {}
-    router.push('/dashboard/make')
+  // нажатие на тему или готовый текст открывает окно поверх плана, а не уводит на «Написать» (Арина 02.12)
+  const [okno, setOkno] = useState<Okno>(null)
+  const oknoRef = useRef<Okno>(null)
+  oknoRef.current = okno
+  const napisat = (s: PlanSlot, o?: { den?: number; segodnya?: boolean }) => setOkno({ slot: s, den: o?.den, segodnya: o?.segodnya ?? s.id === plan.segodnya?.id })
+  const otkrytTekst = (postId: string) => setOkno({ postId })
+
+  // Запись темы из окна ведет «Блог», а не окно (ревью 03.12): окно можно закрыть и открыть другое, запуск не
+  // теряется и не попадает в чужое окно. Пишущиеся отсюда темы добавляются в plan.pishu, поэтому список и
+  // календарь показывают «Пишется», а «Написать всю неделю» ждет. Сервер свою отметку ставит сам (vRabote)
+  const { refresh } = useDashboardMe()
+  const [pishuLok, setPishuLok] = useState<string[]>([])
+  const [oshSlot, setOshSlot] = useState<Record<string, string>>({})
+  const napisatVOkne = async (slot: PlanSlot) => {
+    if (pishuLok.includes(slot.id)) return
+    setPishuLok(p => [...p, slot.id])
+    setOshSlot(o => { const n = { ...o }; delete n[slot.id]; return n })
+    const run = { t: Date.now(), id: newRunId() }
+    let d: any = null, status = 0
+    try {
+      const r = await fetch('/api/generate-post/zh13', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ runId: run.id, format: slot.kod, slot: { ...slot, iz: slot.id } }),
+      })
+      status = r.status
+      d = await r.json().catch(() => null)
+    } catch { status = 0 }
+    // ответ оборвался (связь, предел прокси): сервер мог дописать, ищем текст этого запуска до 4 минут
+    if (!status || (status >= 502 && status <= 504 && !(d && ('error' in d || 'glavnoe' in d)))) {
+      d = await zhdatTekst(run)
+      status = d ? 200 : 0
+    }
+    setPishuLok(p => p.filter(x => x !== slot.id))
+    onReload(); refresh?.()
+    if (status === 200 && d?.glavnoe && d.postId) {
+      const cur = oknoRef.current
+      // окно этой темы еще открыто: показываем готовый текст; закрыто или открыто другое: текст ждет в плане
+      if (cur && 'slot' in cur && cur.slot.id === slot.id) setOkno({ postId: d.postId })
+      return
+    }
+    const msg = status === 409 && d?.error === 'slot_stale' ? OKNO.ustarel : !status ? OKNO.obryv : typeof d?.message === 'string' && d.message ? d.message : OKNO.neVyshlo
+    setOshSlot(o => ({ ...o, [slot.id]: msg }))
   }
+  const planDlya: PlanDannye = pishuLok.length ? { ...plan, pishu: [...new Set([...(plan.pishu || []), ...pishuLok])] } : plan
 
   const os = plan.osnova
   const estZapis = !!os?.zapis && os.zapis.kak !== 'net'
@@ -117,7 +158,7 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
           <div className="mt-3 max-w-[656px] rounded-2xl bg-brand-card border border-brand-border p-4">
             <p className="text-[13px] text-brand-muted">{PLAN_T.nezabranMetka}</p>
             <p className="mt-1 text-[16px] leading-[22px] font-semibold text-brand-text">{sZaglavnoy(plan.nezabran.stroka)}</p>
-            <Link href={`/dashboard/make?post=${encodeURIComponent(plan.nezabran.postId)}`} className="mt-2 inline-flex h-11 items-center font-semibold text-brand-accent">{PLAN_T.otkryt}</Link>
+            <button type="button" onClick={() => otkrytTekst(plan.nezabran!.postId)} className="mt-2 inline-flex h-11 items-center font-semibold text-brand-accent cursor-pointer">{PLAN_T.otkryt}</button>
           </div>
         )}
 
@@ -129,8 +170,8 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
         )}
         {/* один из двух по ширине экрана (не скрытием стилями): у обоих опрос плана, пока пишется неделя */}
         {shirokiy
-          ? <PlanKalendar plan={plan} ritm={ritm} napisat={napisat} onReload={onReload} onRitm={() => setList('ritm')} ritmImya={ritmImya} />
-          : <Nedeli plan={plan} ritm={ritm} napisat={napisat} onReload={onReload} />}
+          ? <PlanKalendar plan={planDlya} ritm={ritm} napisat={napisat} otkrytTekst={otkrytTekst} onReload={onReload} onRitm={() => setList('ritm')} ritmImya={ritmImya} />
+          : <Nedeli plan={planDlya} ritm={ritm} napisat={napisat} otkrytTekst={otkrytTekst} onReload={onReload} />}
         <p className="mt-3 text-[13px] text-brand-muted">{PLAN_T.podozhdet}</p>
       </section>
 
@@ -142,6 +183,11 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
         </div>
       </section>
       {(osh || sboy) && <p role="status" className="mt-3 text-[14px] text-brand-text">{PLAN_T.neVyshlo}</p>}
+
+      <TemaOkno key={okno ? ('postId' in okno ? `t${okno.postId}` : `s${okno.slot.id}`) : 'net'} okno={okno}
+        pishetsya={!!okno && 'slot' in okno && (planDlya.pishu || []).includes(okno.slot.id)}
+        oshibka={okno && 'slot' in okno ? oshSlot[okno.slot.id] : undefined}
+        onNapisat={napisatVOkne} onClose={() => setOkno(null)} onIzmenilos={onReload} />
 
       {/* ритм */}
       <BottomSheet open={list === 'ritm'} onClose={() => setList('')} title={PLAN_T.ritmZag}>

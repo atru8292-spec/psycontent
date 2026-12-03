@@ -281,7 +281,12 @@ export function nachaloNedeli(now = Date.now()): number {
 // «Написать всю неделю» (02.12): какие слоты пишутся в фоне, когда начали, когда кончили и какие не получились
 export type NedelyaPishu = { slots: string[]; nachalo: number; konec?: number; oshibki: string[] }
 export const NEDELYA_PISHU_MAX_MS = 20 * 60000 // дольше фон не живет (pm2 перезапустился): метку считаем мертвой
-export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[]; osnova?: Osnova; upakovka?: Upakovka; nedelyaPishu?: NedelyaPishu }
+// тема в работе (03.12, ревью окна темы): пока текст по слоту пишется, второй раз его не берут ни «Написать», ни окно,
+// ни «Написать всю неделю». Живет V_RABOTE_MS (роут генерации укладывается в 2 минуты), потом считается мертвой
+export type VRabote = { id: string; t: number }
+export const V_RABOTE_MS = 4 * 60000
+export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[]; osnova?: Osnova; upakovka?: Upakovka; nedelyaPishu?: NedelyaPishu; vRabote?: VRabote[] }
+export const slotyVRabote = (h: Hranimoe, now = Date.now()) => (h.vRabote || []).filter(x => now - x.t < V_RABOTE_MS).map(x => x.id)
 export function nedelyaPishuIz(x: any): NedelyaPishu | null {
   if (!x || typeof x !== 'object' || !Array.isArray(x.slots) || !Number.isFinite(x.nachalo)) return null
   const id = (v: unknown) => typeof v === 'string' && /^s[a-z0-9]{1,14}$/.test(v)
@@ -300,7 +305,9 @@ export function hranimoeIz(raw: unknown): Hranimoe {
   const osnova = o.osnova && typeof o.osnova === 'object' ? osnovaIz(o.osnova) : null
   const upakovka = o.upakovka && typeof o.upakovka === 'object' ? upakovkaIz(o.upakovka) : null
   const nedelyaPishu = nedelyaPishuIz(o.nedelyaPishu)
-  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}), ...(osnova && Object.keys(osnova).length ? { osnova } : {}), ...(upakovka && Object.keys(upakovka).length ? { upakovka } : {}), ...(nedelyaPishu ? { nedelyaPishu } : {}) }
+  const vRabote: VRabote[] = Array.isArray(o.vRabote)
+    ? o.vRabote.filter((x: any) => x && id(x.id) && Number.isFinite(x.t) && Date.now() - x.t < V_RABOTE_MS).slice(-8).map((x: any) => ({ id: x.id, t: x.t })) : []
+  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}), ...(osnova && Object.keys(osnova).length ? { osnova } : {}), ...(upakovka && Object.keys(upakovka).length ? { upakovka } : {}), ...(nedelyaPishu ? { nedelyaPishu } : {}), ...(vRabote.length ? { vRabote } : {}) }
 }
 
 export { staryyPlan } from './staryy'

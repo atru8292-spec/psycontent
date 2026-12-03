@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { VERSIYA } from '../generation/zh13/pishi'
 import { lichnyeFormaty } from '../generation/zh13/smes'
 import { errTag } from '../safe-error'
-import { hranimoeIz, nachaloNedeli, PRAVILA, semkaIz, slotId, strokiTemy, temyIzProfilya, type Hranimoe, type Napisan, type Vhod } from './plan'
+import { hranimoeIz, nachaloNedeli, nedelyaPishetsya, slotyVRabote, PRAVILA, semkaIz, slotId, strokiTemy, temyIzProfilya, type Hranimoe, type Napisan, type Vhod } from './plan'
 import { formatPo } from '../generation/zh13/formaty'
 import { zh13Dlya } from '../generation/zh13/flag'
 import { estKudaZapis } from './osnova'
@@ -100,6 +100,21 @@ export async function izmenitPlan(db: SupabaseClient, userId: string, f: (h: Hra
   }
   console.error('plan v2 save: гонка не разрешилась')
   return false
+}
+
+// занять слот на время генерации: 'busy', если он уже пишется (окно, другая вкладка, «Написать всю неделю»);
+// 'fail', если план не записался (тогда пишем без отметки, генерацию из-за отметки не останавливаем)
+export async function zanyatSlot(db: SupabaseClient, userId: string, slotId: string): Promise<'ok' | 'busy' | 'fail'> {
+  let busy = false
+  const ok = await izmenitPlan(db, userId, h => {
+    const vNedele = nedelyaPishetsya(h.nedelyaPishu) && h.nedelyaPishu!.slots.includes(slotId)
+    busy = vNedele || slotyVRabote(h).includes(slotId)
+    return busy ? h : { ...h, vRabote: [...(h.vRabote || []), { id: slotId, t: Date.now() }] }
+  })
+  return busy ? 'busy' : ok ? 'ok' : 'fail'
+}
+export async function osvoboditSlot(db: SupabaseClient, userId: string, slotId: string): Promise<void> {
+  await izmenitPlan(db, userId, h => (h.vRabote?.some(x => x.id === slotId) ? { ...h, vRabote: h.vRabote.filter(x => x.id !== slotId) } : h)).catch(() => false)
 }
 
 export async function sohranit(db: SupabaseClient, userId: string, hran: Hranimoe): Promise<boolean> {
