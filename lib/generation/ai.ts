@@ -30,6 +30,7 @@ export type CallOpts = {
   model?: string   // явная модель (например, дешевая для выбора черновика); иначе modelFor(writer)
   temperature?: number // только вместе с effort 'none' (гипотеза h5): с рассуждением temperature не принимают
   images?: string[]    // картинки (data URL) к пользовательскому сообщению: скрины чужого поста для «Сделать так же»
+  imageDetail?: 'low' | 'high' // low для крупных надписей (обложки рилсов при разборе блога), по умолчанию high
 }
 
 // Модель новой цепочки (посты, карусели, Reels, сторис, слепок голоса): gpt-6.1-sol (решение 30.09).
@@ -57,7 +58,7 @@ export async function callModel(o: CallOpts): Promise<string> {
     messages: [
       { role: 'system', content: o.system },
       // скрины не обезличить (это картинки чужого публичного поста), текст рядом обезличен как обычно
-      { role: 'user', content: o.images?.length ? [{ type: 'text', text: masked }, ...o.images.map(url => ({ type: 'image_url', image_url: { url, detail: 'high' } }))] : masked },
+      { role: 'user', content: o.images?.length ? [{ type: 'text', text: masked }, ...o.images.map(url => ({ type: 'image_url', image_url: { url, detail: o.imageDetail || 'high' } }))] : masked },
     ],
     reasoning_effort: o.effort || 'low',
     verbosity: o.verbosity || 'low',
