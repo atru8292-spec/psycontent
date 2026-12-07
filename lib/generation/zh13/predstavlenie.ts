@@ -7,7 +7,8 @@ import { parseKlienty } from '@/lib/anketa'
 const PRO: Record<string, string> = {
   trevoga: 'тревогу и стресс', samoocenka: 'самооценку и отношение к себе', otnosheniya: 'отношения',
   travma: 'травму и жизнь после нее', roditeli: 'отношения с родителями', deti: 'детей и подростков',
-  rabota: 'работу и деньги', telo: 'тело и еду',
+  // у группы «Работа и деньги» в подсказке и выгорание; «про работу и деньги» у психолога о выгорании звучит странно (07.12)
+  rabota: 'работу и выгорание', telo: 'тело и еду',
 }
 
 export function imyaAvtora(fullName: unknown): string | null {

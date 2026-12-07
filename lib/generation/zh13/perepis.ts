@@ -4,7 +4,7 @@
 // попадает под ту же пометку, пустая, с метками или «ё»/тире. «Неудобные вопросы» не человеку переписываются
 // целиком один раз (это делает pishi.ts новым вызовом писателя). Все в общем бюджете: нет времени, текст как есть.
 import { callModel } from '../ai'
-import { pometit, pometitRod, pometitShtamp, nachinaetsyaObrashcheniem, estNeA, DETSTVO, type Pometka } from './pometki'
+import { pometit, pometitRod, pometitShtamp, nachinaetsyaObrashcheniem, estNeA, DETSTVO, TEHNIKA, type Pometka } from './pometki'
 import { aforizm, estGlagol, obshieCepochki } from './tekst'
 import { podpisPerevertysh, kontrast } from './proverka'
 import { ochistit13, slova, frazy } from './tekst'
@@ -74,9 +74,12 @@ export async function perepisatFrazy(o: {
       else if (est('detstvo') && DETSTVO.test(nov)) pochemu = 'снова схема детства'
       else if (est('kopiya_zhizni') && (o.primery || []).some(x => obshieCepochki(nov, x, 5).length)) pochemu = 'снова копия'
       else if (est('rod') && pometitRod(nov, o.auditoriya || '', o.kod, o.rodAvtora || '').length) pochemu = 'снова род'
+      else if (est('tehnika') && TEHNIKA.test(nov)) pochemu = 'снова техника'
+      // новая фраза без глагола там, где он был, висит обрывком (07.12: «Хоть ненадолго дать кому-то позаботиться о тебе.»)
+      else if (estGlagol(p.fraza) && !frazy(nov).some(estGlagol)) pochemu = 'обрывок без глагола'
       else if (est('giperbola') && GIPERBOLA_RE.test(nov)) pochemu = 'снова преувеличение'
       else if (est('sovet_konec') && frazy(nov).some(x => SOVET_RE.test(x))) pochemu = 'снова совет'
-      else if (pometitShtamp(nov).length) pochemu = 'снова дежурная поддержка'
+      else if (pometitShtamp(nov, o.kod).length) pochemu = 'снова дежурная поддержка'
       // в тексте о мыслях о смерти новая фраза без способа (у любой пометки, и если о смерти заговорила сама новая фраза)
       else if ((o.smert || estSmert(o.text) || estSmert(nov)) && estSposob(nov)) pochemu = 'снова способ'
       // фраза о том, что с такими мыслями идут к специалисту, при переписи не теряется
