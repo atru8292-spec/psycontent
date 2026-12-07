@@ -9,6 +9,7 @@ import { aforizm, estGlagol, obshieCepochki } from './tekst'
 import { podpisPerevertysh, kontrast } from './proverka'
 import { ochistit13, slova, frazy } from './tekst'
 import { PEREPIS_PODSKAZKA } from './pravki'
+import { GIPERBOLA_RE, SOVET_RE } from './redaktor'
 import { estSmert, estSposob, estPomosh } from '@/lib/mysli-o-smerti'
 
 export type Perepis = { kod: string; do: string; posle: string; vzyato: boolean; pochemu?: string }
@@ -27,27 +28,34 @@ export async function perepisatFrazy(o: {
   primery?: string[]   // живые строки темы: новая фраза на месте копии не должна снова совпадать с ними (27.11)
   auditoriya?: string  // пол аудитории из анкеты: новая фраза на месте пометки рода не должна снова быть с родом
   smert?: boolean      // писателю дано правило о мыслях о смерти: новая фраза без способа даже без слов о смерти
+  rodAvtora?: 'm' | 'f' | ''  // для повторной проверки рода, как в pishi.ts (ревью 07.12)
+  strogoDlina?: boolean       // карусель: новая фраза не длиннее старой больше чем на 2 слова, слайд должен влезть
+  zapasMs?: number            // сколько оставить после переписи (на подпись), по умолчанию 0
 }): Promise<{ text: string; perepis: Perepis[] }> {
-  const zadachi = o.pometki.filter((p, i, a) => p.kod !== 'adresat' && o.text.includes(p.fraza) && a.findIndex(q => q.fraza === p.fraza) === i).slice(0, 4)
+  const zadachi = o.pometki.filter((p, i, a) => p.kod !== 'adresat' && o.text.includes(p.fraza) && a.findIndex(q => q.fraza === p.fraza) === i).slice(0, 5)
   const perepis: Perepis[] = []
-  const ostatok = o.deadline - Date.now()
+  const zapas = o.zapasMs || 0
+  const ostatok = o.deadline - Date.now() - zapas
   if (!zadachi.length || ostatok < 8000) {
     for (const p of zadachi) perepis.push({ kod: p.kod, do: p.fraza, posle: '', vzyato: false, pochemu: 'нет времени' })
     return { text: o.text, perepis }
   }
   const res = await Promise.all(zadachi.map(async p => {
+    // одна фраза бывает помечена несколькими кодами (редактор и код): новая проверяется по всем (ревью 07.12)
+    const kody = [...new Set(o.pometki.filter(q => q.fraza === p.fraza).map(q => q.kod))]
+    const est = (k: string) => kody.includes(k)
     try {
-      const pd = PEREPIS_PODSKAZKA[p.kod]
+      const podskazki = kody.map(k => PEREPIS_PODSKAZKA[k]).filter(Boolean)
       const user = [
         // способ: смысл как раз меняем, убираем «как и чем» (ревью 28.11: «смысл не меняй» спорило с подсказкой)
-        p.kod === 'sposob' ? 'Перепиши эту фразу без способа и подробностей, мысль и чувство оставь.' : 'Скажи эту фразу проще и живее, смысл не меняй.',
+        est('sposob') ? 'Перепиши эту фразу без способа и подробностей, мысль и чувство оставь.' : 'Скажи эту фразу проще и живее, смысл не меняй.',
         `<фраза>\n${p.fraza}\n</фраза>`,
-        pd ? `${pd.chto}${pd.para ? ` Например, было: «${pd.para.bylo}», живо: «${pd.para.zhivo}». Слова примера не бери.` : ''}` : '',
+        podskazki.map(pd => `${pd.chto}${pd.para ? ` Например, было: «${pd.para.bylo}», живо: «${pd.para.zhivo}». Слова примера не бери.` : ''}`).join(' '),
         `Рядом в тексте (для смысла, это не трогай):\n${sosedi(o.text, p.fraza)}`,
         `Так звучит живая речь (ее слова не бери):\n${o.kusok}`,
         `Как сказал бы живой человек другу, понятно с первого раза. ${o.matPravilo ? `${o.matPravilo} ` : o.mat ? '' : 'Без мата. '}Буква «е» вместо «ё», без длинных тире.`,
       ].filter(Boolean).join('\n\n')
-      const raw = await callModel({ system: SYSTEM, user, effort: 'low', verbosity: 'low', maxTokens: 600, timeoutMs: Math.min(20000, o.deadline - Date.now()), writer: true, userId: o.userId, operation: 'generate_post_zh13_fraza', knownNames: o.knownNames })
+      const raw = await callModel({ system: SYSTEM, user, effort: 'low', verbosity: 'low', maxTokens: 600, timeoutMs: Math.min(20000, o.deadline - Date.now() - zapas), writer: true, userId: o.userId, operation: 'generate_post_zh13_fraza', knownNames: o.knownNames })
       let nov = ochistit13(raw).replace(/^[«"]|[»"]$/g, '').replace(/\n+/g, ' ').trim()
       // открытая кавычка без закрытой (модель обрывает реплику): закрываем
       if ((nov.match(/«/g) || []).length > (nov.match(/»/g) || []).length) nov += '»'
@@ -55,16 +63,19 @@ export async function perepisatFrazy(o: {
       let pochemu = ''
       if (!nov) pochemu = 'пусто'
       else if (b > a * 1.5 && b > a + 6) pochemu = 'длиннее'
-      else if (pometit(nov, o.kod).some(x => x.kod === p.kod)) pochemu = 'та же пометка'
+      else if (o.strogoDlina && b > a + 2) pochemu = 'длиннее'
+      else if (pometit(nov, o.kod).some(x => est(x.kod))) pochemu = 'та же пометка'
       else if (pometit(nov, o.kod).length) pochemu = 'новая пометка'
       // обрывки: вместо трех коротких фраз нужна одна мысль, а не те же обрывки другими словами
-      else if ((p.kod === 'obryvki' || p.kod === 'rvano') && frazy(nov).length >= 3) pochemu = 'опять обрывки'
-      else if (p.kod === 'obrashchenie' && frazy(nov).some(nachinaetsyaObrashcheniem)) pochemu = 'та же пометка'
-      else if (p.kod === 'moral_konec' && (frazy(nov).some(aforizm) || /не\s+в\s+том/iu.test(nov))) pochemu = 'снова мораль'
+      else if ((est('obryvki') || est('rvano')) && frazy(nov).length >= 3) pochemu = 'опять обрывки'
+      else if (est('obrashchenie') && frazy(nov).some(nachinaetsyaObrashcheniem)) pochemu = 'та же пометка'
+      else if (est('moral_konec') && (frazy(nov).some(aforizm) || /не\s+в\s+том/iu.test(nov))) pochemu = 'снова мораль'
       else if (estNeA(nov)) pochemu = 'снова противопоставление'
-      else if (p.kod === 'detstvo' && DETSTVO.test(nov)) pochemu = 'снова схема детства'
-      else if (p.kod === 'kopiya_zhizni' && (o.primery || []).some(x => obshieCepochki(nov, x, 5).length)) pochemu = 'снова копия'
-      else if (p.kod === 'rod' && pometitRod(nov, o.auditoriya || '', o.kod).length) pochemu = 'снова род'
+      else if (est('detstvo') && DETSTVO.test(nov)) pochemu = 'снова схема детства'
+      else if (est('kopiya_zhizni') && (o.primery || []).some(x => obshieCepochki(nov, x, 5).length)) pochemu = 'снова копия'
+      else if (est('rod') && pometitRod(nov, o.auditoriya || '', o.kod, o.rodAvtora || '').length) pochemu = 'снова род'
+      else if (est('giperbola') && GIPERBOLA_RE.test(nov)) pochemu = 'снова преувеличение'
+      else if (est('sovet_konec') && frazy(nov).some(x => SOVET_RE.test(x))) pochemu = 'снова совет'
       else if (pometitShtamp(nov).length) pochemu = 'снова дежурная поддержка'
       // в тексте о мыслях о смерти новая фраза без способа (у любой пометки, и если о смерти заговорила сама новая фраза)
       else if ((o.smert || estSmert(o.text) || estSmert(nov)) && estSposob(nov)) pochemu = 'снова способ'
@@ -80,7 +91,7 @@ export async function perepisatFrazy(o: {
   for (const r of res) {
     perepis.push(r)
     // заменяем только первое вхождение помеченной фразы, остальной текст как был
-    if (r.vzyato) text = text.replace(r.do, r.posle)
+    if (r.vzyato) text = text.replace(r.do, () => r.posle)
   }
   return { text, perepis }
 }
@@ -88,7 +99,7 @@ export async function perepisatFrazy(o: {
 // подпись с моралью (или у карусели zh6 с вопросом подписчикам): переписываем только подпись одним коротким вызовом
 // по живым подписям-образцам. Новая тоже с моралью, с вопросом, длинная или с пометкой: оставляем старую.
 export async function perepisatPodpis(o: {
-  podpis: string; glavnoe: string; prichina: 'moral' | 'vopros' | 'perevertysh' | 'pereskaz'; obrazcy: string[]; mat: boolean; matPravilo?: string
+  podpis: string; glavnoe: string; prichina: 'moral' | 'vopros' | 'perevertysh' | 'pereskaz' | 'spor'; obrazcy: string[]; mat: boolean; matPravilo?: string
   pereskaz?: (p: string) => boolean
   blok?: string        // задание подписи того же варианта, что у писателя (podpis.ts podpisBlok), вместо образцов
   auditoriya?: string  // пол аудитории: новая подпись тоже без чужого рода (28.11, «чего хочешь сама» при аудитории «Все»)
@@ -98,7 +109,7 @@ export async function perepisatPodpis(o: {
   if (o.deadline - Date.now() < 8000) return { ...base, posle: '', vzyato: false, pochemu: 'нет времени' }
   try {
     const user = [
-      `Перепиши подпись под публикацией. Сейчас она ${o.prichina === 'pereskaz' ? 'пересказывает то, что зритель уже увидел' : o.prichina === 'moral' ? 'кончается выводом, как мораль' : o.prichina === 'perevertysh' ? 'из коротких фраз с противопоставлением, как афоризм-перевертыш, это режет глаз' : 'кончается дежурным вопросом подписчикам'}.`,
+      `Перепиши подпись под публикацией. Сейчас она ${o.prichina === 'spor' ? 'спорит с текстом: говорит о человеке то, что противоречит тексту. Новая подпись не противоречит ни одной детали текста' : o.prichina === 'pereskaz' ? 'пересказывает то, что зритель уже увидел' : o.prichina === 'moral' ? 'кончается выводом, как мораль' : o.prichina === 'perevertysh' ? 'из коротких фраз с противопоставлением, как афоризм-перевертыш, это режет глаз' : 'кончается дежурным вопросом подписчикам'}.`,
       o.blok ? o.blok : `Так звучат живые подписи (их слова не бери):\n${o.obrazcy.map(x => `- ${x}`).join('\n')}`,
       `Текст, под которым подпись:\n<текст>\n${o.glavnoe.slice(0, 1500)}\n</текст>`,
       `<подпись>\n${o.podpis}\n</подпись>`,

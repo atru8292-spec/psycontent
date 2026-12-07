@@ -55,11 +55,21 @@ const ROL = /^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?:,\s*[^:\n]{1,40})?\
 export const estNeA = (s: string) => NE_A_ODNA.test(s) || frazy(s).some((f, i, F) => (NE_A_NACH.test(f) && /^[«"\s]*А\s/u.test(F[i + 1] || '')) || (() => { const a = f.match(/^[«"\s]*(ты|вы)\s+не\s+(\p{L}+)/iu), b = (F[i + 1] || '').match(/^[«"\s]*(ты|вы)\s+(\p{L}+)/iu); return !!a && !!b && a[1].toLowerCase() === b[1].toLowerCase() && a[2].toLowerCase() === b[2].toLowerCase() })())
 // строка с ролью («Мама:», «Я:», «Сестра с ключами:»): до четырех слов перед двоеточием в начале строки
 export const bezRoley = (text: string) => text.split('\n').filter(l => !/^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?: \d)?(?:,\s*[^:\n]{1,40})?\s*:/u.test(l)).join('\n')
-export function pometitRod(text: string, auditoriya: string, kod = ''): Pometka[] {
+// «я» с глаголом мужского рода (сравнение с Trendy 07.12: читательница думает «вдруг я что-то не так сделал»)
+// глагол первым словом после «я», между ними только частицы, наречия и местоимения (ревью 07.12: «я иду на вокзал»,
+// «я знаю, что он устал», «я купила новый материал» не помечаем)
+const YA_VSTAVKI = 'что-то|что|не|так|уже|все|всё|сам|тоже|же|ведь|опять|снова|просто|зря|вообще|еще|ещё|вот|только|правда|даже|наверное|точно|его|ее|её|ему|ей|их|им|тебе|тебя|ничего|никогда|всегда|тогда|сейчас|вчера|сегодня|бы|и|ж|долго|раньше|давно|когда-то|часто|нарочно|специально|первый|первым'
+const YA_M = new RegExp(`(?<!\\p{L})я\\s+(?:(?:${YA_VSTAVKI})[,\\s]+){0,3}\\p{L}{1,}(?:(?:ал|ял|ел|ил|ыл|ул|ол|ёл)(?:ся)?|шибся)(?!\\p{L})`, 'iu')
+// цитата до закрывающей кавычки или до конца фразы (деление на фразы отрезает «»» после «?»)
+const vKavychkah = (f: string) => (f.match(/«[^«»]*(?:»|$)/gu) || [])
+export function pometitRod(text: string, auditoriya: string, kod = '', rodAvtora: 'm' | 'f' | '' = ''): Pometka[] {
   if (kod === 'voprosy') return []
   const zh = /женщин/i.test(auditoriya), m = /мужчин/i.test(auditoriya)
+  // внутренний голос читательницы мужским родом: у автора-женщины с женской аудиторией в любой фразе (свое «я» она
+  // тоже пишет в женском), у автора-мужчины только в кавычках (вне кавычек «я сам так делал» это он сам)
+  const yaM = (f: string) => zh && (rodAvtora === 'f' ? YA_M.test(f) : vKavychkah(f).some(q => YA_M.test(q)))
   // средний род к читателю («ты не обязано») не по-русски при любой аудитории (28.11, прогон zhivoy: так модель обходила род)
-  const ploho = (f: string) => ROD_SR.test(f) || (!zh && ROD_Z.test(f)) || (!m && ROD_M.test(f))
+  const ploho = (f: string) => ROD_SR.test(f) || (!zh && ROD_Z.test(f)) || (!m && ROD_M.test(f)) || yaM(f)
   return [...new Set(frazy(bezRoley(text)).filter(ploho))].map(fraza => ({ kod: 'rod', fraza }))
 }
 

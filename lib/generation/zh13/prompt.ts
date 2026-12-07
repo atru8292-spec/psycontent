@@ -8,7 +8,7 @@
 // в том же вызове. Две строки против повторов из отчета zh13: подпись не с «Можно»/«Иногда», у неудобных вопросов
 // первый вопрос не с «Подожди». Своя мысль психолога: текст из нее, смысл не меняем, ситуацию и опору только если подходят.
 import { FORMATY, type Format13 } from './formaty'
-import { PONYATNO, nahodka, paryDlya, paryBlok, opyt } from './pravki'
+import { PONYATNO, SCENY, nahodka, paryDlya, paryBlok, opyt } from './pravki'
 import { podpisBlok, type PodpisZadanie } from './podpis'
 import { PRAVILO_SMERT } from '@/lib/mysli-o-smerti'
 import type { Hod } from './hody'
@@ -213,7 +213,7 @@ export function prompt13(a: Avtor13, z: Zadanie13): { system: string; user: stri
     psiholog,
     [opyt('korotko') ? '' : ritm, f.vyvod === 'reels' && !SO_SCENOY.has(f.kod) && !['rol', 'film_bez', 'malysh'].includes(f.kod) ? RECH(a.rod) : '', podpisi, podpisRol, podozhdi, rod].filter(Boolean).join('\n\n'),
     // понятность (ZH13-PRAVKI-ARINY.md): одна строка дословно и 3-4 пары «было / живо» под формат
-    opyt('korotko') ? `${PONYATNO}\n\n${nahodka(f.kod)}` : `${PONYATNO}\n\n${nahodka(f.kod)}\n\n${paryBlok(pary)}`,
+    opyt('korotko') ? `${PONYATNO} ${SCENY}\n\n${nahodka(f.kod)}` : `${PONYATNO} ${SCENY}\n\n${nahodka(f.kod)}\n\n${paryBlok(pary)}`,
     'Образцы нужны, чтобы понять устройство. Фразы, истории и примеры из них не бери, все свое.',
     VYVOD[f.vyvod],
     hvost(z),

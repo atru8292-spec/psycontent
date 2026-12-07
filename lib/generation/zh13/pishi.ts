@@ -34,6 +34,7 @@ export class KodOshibki extends Error { constructor(public kod: 'net_faktov' | '
 import { PODPISI } from './prompt'
 import { buildContext } from '../context'
 import { zh6Write } from '../zh6/write'
+import { redaktirovat, type Redaktura } from './redaktor'
 import { SOBIR_LINE, SOBIR_RE } from '../zh6/text'
 import { errTag } from '@/lib/safe-error'
 import { cleanAds } from '../group'
@@ -375,14 +376,16 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // подпись: мораль переписываем всегда; вопрос подписчикам у карусели zh6 (vopros=true) и как запасной повод у остальных
   // подпись: вариант и тип (podpis.ts), один на текст, тот же в промпте писателя и в переписи
   const podpisZ = podpisZadanie(f.kod, n + sdvig, userId)
-  const podpisBezMorali = async (rez: Rezultat13, a: Avtor13, _mysl: string | null, _povod: string | null, voprosToje: boolean): Promise<Perepis | null> => {
+  const podpisBezMorali = async (rez: Rezultat13, a: Avtor13, _mysl: string | null, _povod: string | null, voprosToje: boolean, red?: Redaktura['podpis']): Promise<Perepis | null> => {
     if (!rez.podpis) return null
     // подпись с фразой о специалисте в тексте о мыслях о смерти моралью не переписываем: фраза могла бы пропасть
     const moral = podpisMoral(rez.podpis) && !estPomosh(rez.podpis), perev = podpisPerevertysh(rez.podpis), vopros = voprosToje && podpisVoprosPloho(rez.podpis)
     const rolik = `${rez.nadpis || ''}\n${rez.glavnoe}`
-    const peresk = f.vid !== 'post' && podpisPereskaz(rez.podpis, rolik)
-    if (!moral && !perev && !vopros && !peresk) return null
-    const x = await perepisatPodpis({ podpis: rez.podpis, glavnoe: rez.glavnoe, prichina: peresk ? 'pereskaz' : moral ? 'moral' : perev ? 'perevertysh' : 'vopros', pereskaz: (p: string) => podpisPereskaz(p, rolik), auditoriya: a.gender || '', blok: podpisBlok(podpisZ, a.vy, f.vid), obrazcy: PODPISI, mat: a.mat === 'tochechno' || a.mat === 'mozhno', matPravilo: a.mat === 'strogo' ? matStroka(a) : undefined, deadline, userId: uchet, knownNames, moral: podpisMoral, vopros: podpisVoprosPloho })
+    // спор с текстом и пересказ видит еще редактор (redaktor.ts): кодом пересказ ловится не всегда, спор никогда
+    const spor = red === 'spor' && !estPomosh(rez.podpis)
+    const peresk = f.vid !== 'post' && (podpisPereskaz(rez.podpis, rolik) || red === 'pereskaz')
+    if (!moral && !perev && !vopros && !peresk && !spor) return null
+    const x = await perepisatPodpis({ podpis: rez.podpis, glavnoe: rez.glavnoe, prichina: spor ? 'spor' : peresk ? 'pereskaz' : moral ? 'moral' : perev ? 'perevertysh' : 'vopros', pereskaz: (p: string) => podpisPereskaz(p, rolik), auditoriya: a.gender || '', blok: podpisBlok(podpisZ, a.vy, f.vid), obrazcy: PODPISI, mat: a.mat === 'tochechno' || a.mat === 'mozhno', matPravilo: a.mat === 'strogo' ? matStroka(a) : undefined, deadline, userId: uchet, knownNames, moral: podpisMoral, vopros: podpisVoprosPloho })
     if (x.vzyato) { rez.tekst = rez.tekst.replace(rez.podpis, () => x.posle); rez.podpis = x.posle }
     return x
   }
@@ -446,6 +449,26 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     return true
   }
 
+  // редактор-проверяльщик (redaktor.ts); выключается ZH13_REDAKTOR=0. Реплики сцен из фильма не трогаем: они по записи
+  const redaktor = async (r: Rezultat13): Promise<Redaktura> => {
+    if (process.env.ZH13_REDAKTOR === '0') return { mesta: [], podpis: 'ok', pochemu: 'выключен' }
+    return redaktirovat({ glavnoe: r.glavnoe, podpis: r.podpis, nadpis: r.nadpis, kod: f.kod, vid: f.vid, roli: SO_SCEN.has(f.vyvod), tolkoPodpis: f.trebuet === 'scena', deadline, userId: uchet, knownNames })
+  }
+  // замена переписанной фразы (ревью 07.12): внутри основного текста или подписи, потом весь блок в материале. Иначе
+  // replace по первому вхождению мог поменять надпись на видео, если она повторяет фразу речи; функция вместо строки,
+  // чтобы «$&» в ответе модели не испортил текст
+  const zamenitFrazu = (r: Rezultat13, d: string, p: string) => {
+    if (r.glavnoe.includes(d)) {
+      const g = r.glavnoe.replace(d, () => p)
+      r.tekst = r.tekst.includes(r.glavnoe) ? r.tekst.replace(r.glavnoe, () => g) : r.tekst.replace(d, () => p)
+      r.glavnoe = g
+    } else if (r.podpis && r.podpis.includes(d)) {
+      const n = r.podpis.replace(d, () => p)
+      r.tekst = r.tekst.includes(r.podpis) ? r.tekst.replace(r.podpis, () => n) : r.tekst.replace(d, () => p)
+      r.podpis = n
+    }
+  }
+
   // карусель: рецепт zh6, как на проде (оценки Арины 19.11: карусели zh13 слабые во всех вариантах)
   if (f.zh6) {
     const ctx = await buildContext(db, userId, profile)
@@ -468,16 +491,25 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     const syroe = await cleanAds(ctx, 'carousel', r.text)
     const rez = razobrat(kirillica(syroe), f)
     podoydetIzRanga(rez)
-    const pp = await podpisBezMorali(rez, avtor, mysl, null, true)
+    // редактор (07.12): места, где читатель споткнется, переписываются по одной фразе; подпись, которая спорит со
+    // слайдами, пишется заново
+    const red = await redaktor(rez)
+    // места редактора только в слайдах, подпись отдельно: переписываются одновременно
+    const [prK, pp] = await Promise.all([
+      (red.mesta.length ? perepisatFrazy({ text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: red.mesta, kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, auditoriya: avtor.gender || '', smert: smertK, rodAvtora: avtor.rod, strogoDlina: true }) : Promise.resolve({ text: '', perepis: [] as Perepis[] }))
+        .then(r => { for (const x of r.perepis) if (x.vzyato) zamenitFrazu(rez, x.do, x.posle); return r }),
+      podpisBezMorali(rez, avtor, mysl, null, true, red.podpis),
+    ])
     const sposobVyrezano = vyrezatSposobIz(rez, smertK)
     pomoshVKonceIz(rez)
     const podpisDoPred = rez.podpis
     const predK = dobavitPredstavlenie(rez)
     const proverka = proverit({ f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [], kusok: '', opora: '', poslednyayaOpora: null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || ''), mysl, proshlyy, smert: smertK })
-    if (pp) proverka.detali.perepis = [pp]
+    if (pp || prK.perepis.length) proverka.detali.perepis = [...prK.perepis, ...(pp ? [pp] : [])]
+    proverka.detali.redaktor = red
     const meta: Meta13 = {
       ...(z.slot ? { slot: z.slot, slotStroka: z.stroka || null } : {}), kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery: z.stroka ? [z.stroka] : [], opora: '', huk: null, hukVid: 'net', cel: vybor.cel, rang, vyborPochemu: vybor.pochemu, obrazcy: [], kusok: '', dvizhok: 'zh6', zh4: (r as any).zh4 || null, predstavlenie: predK,
-      kakSnyat: [], podoydet: rez.podoydet, nadpis: '', podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki: 1, pometki: [], perepis: pp ? [pp] : [],
+      kakSnyat: [], podoydet: rez.podoydet, nadpis: '', podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki: 1, pometki: red.mesta, perepis: [...prK.perepis, ...(pp ? [pp] : [])],
       ...(smertK ? { smert: smertK } : {}), ...(sposobVyrezano.length ? { sposobVyrezano } : {}),
     }
     return { f, rez, meta, proverka, syroe, groupId: origin?.group_id || null, avtor }
@@ -531,21 +563,28 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   }
   // остальные пометки: перепись только помеченной фразы, текст вокруг не трогаем
   // плюс повтор обращения («Слушай,») в тексте или подряд с прошлым текстом (место может быть в подписи) и мораль
-  // в конце текста: переписываются так же, одной фразой; копия живой строки темы первой (переписей не больше четырех)
-  const pometki2 = [...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`), ...pometitSposob(`${rez.nadpis || ''}\n${rez.glavnoe}\n${rez.podpis}`, smert), ...(perepisCelikom?.vzyato ? pometit(rez.glavnoe, f.kod, rez.nadpis) : pometki), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy)]
+  // в конце текста: переписываются так же, одной фразой; копия живой строки темы первой (переписей не больше пяти)
+  const red = await redaktor(rez)
+  const pometki2 = [...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod, avtor.rod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`), ...pometitSposob(`${rez.nadpis || ''}\n${rez.glavnoe}\n${rez.podpis}`, smert), ...(perepisCelikom?.vzyato ? pometit(rez.glavnoe, f.kod, rez.nadpis) : pometki), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy)]
   // фраза о том, что с такими мыслями идут к специалисту, моралью не считается: перепись могла бы ее убрать
   const mk0 = moralKonca(f, rez.tekst, rez.glavnoe, mysl)
   const mk = mk0 && !estPomosh(mk0) ? mk0 : null
   if (mk) pometki2.push({ kod: 'moral_konec', fraza: mk })
-  // очередь переписи (не больше четырех): копия и мораль в конце раньше рода и дежурной поддержки (ревью 28.11)
+  pometki2.push(...red.mesta)
+  // очередь переписи (не больше пяти): копия и мораль в конце раньше рода и дежурной поддержки (ревью 28.11);
+  // места редактора после пометок кода, но раньше рода и дежурной поддержки (ревью 07.12)
   // способ в тексте о мыслях о смерти раньше всего
-  const VAZHNOST: Record<string, number> = { sposob: -1, kopiya_zhizni: 0, moral_konec: 1, ne_a: 1 }
+  const VAZHNOST: Record<string, number> = { sposob: -1, kopiya_zhizni: 0, moral_konec: 1, ne_a: 1, giperbola: 2.5, neponyatno: 2.5, sovet_konec: 2.5, shutka: 2.5 }
   pometki2.sort((x, y) => (VAZHNOST[x.kod] ?? (x.kod === 'rod' || x.kod === 'shtamp' ? 3 : 2)) - (VAZHNOST[y.kod] ?? (y.kod === 'rod' || y.kod === 'shtamp' ? 3 : 2)))
   for (const x of pometki2) if (!pometki.some(y => y.kod === x.kod && y.fraza === x.fraza)) pometki.push(x)
-  const pr = await perepisatFrazy({ text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: pometki2, kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '', smert })
-  for (const x of pr.perepis) if (x.vzyato) { rez.tekst = rez.tekst.replace(x.do, x.posle); rez.glavnoe = rez.glavnoe.replace(x.do, x.posle); rez.podpis = rez.podpis.replace(x.do, x.posle) }
+  // фразы и подпись переписываются одновременно, если ни одна помеченная фраза не стоит в подписи; иначе по очереди,
+  // и фразам оставляем запас времени на подпись (ревью 07.12: после редактора подпись чаще оставалась без времени)
+  const vPodpisi = !!rez.podpis && pometki2.some(x => rez.podpis.includes(x.fraza))
+  const frazyP = perepisatFrazy({ text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: pometki2, kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '', smert, rodAvtora: avtor.rod, zapasMs: vPodpisi ? 9000 : 0 })
+    .then(r => { for (const x of r.perepis) if (x.vzyato) zamenitFrazu(rez, x.do, x.posle); return r })
+  const podpisP = () => podpisBezMorali(rez, avtor, mysl, f.kod === 'voprosy' ? null : 'vopros', false, red.podpis)
+  const [pr, pp] = vPodpisi ? [await frazyP, await podpisP()] : await Promise.all([frazyP, podpisP()])
   // подпись с моралью: переписываем только подпись (своя мысль в конце текста моралью не считается, подпись проверяем всегда)
-  const pp = await podpisBezMorali(rez, avtor, mysl, f.kod === 'voprosy' ? null : 'vopros', false)
   if (pp) pr.perepis.push(pp)
   const sposobVyrezano = vyrezatSposobIz(rez, smert)
   pomoshVKonceIz(rez)
@@ -575,7 +614,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   proverka.detali.pometki = pometki
   if (pr.perepis.length) proverka.detali.perepis = pr.perepis
   if (perepisCelikom) proverka.detali.perepisCelikom = perepisCelikom
-  for (const x of [...pometit(rez.glavnoe, f.kod, rez.nadpis), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy), ...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`)]) if (!proverka.problemy.includes(`pometka_${x.kod}`)) proverka.problemy.push(`pometka_${x.kod}`)
+  proverka.detali.redaktor = red
+  for (const x of [...pometit(rez.glavnoe, f.kod, rez.nadpis), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy), ...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod, avtor.rod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`)]) if (!proverka.problemy.includes(`pometka_${x.kod}`)) proverka.problemy.push(`pometka_${x.kod}`)
   const meta: Meta13 = {
     ...(z.slot ? { slot: z.slot, slotStroka: z.stroka || null } : {}), ...(z.rubrika && z.formatKod === f.kod ? { rubrika: z.rubrika } : {}), kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery, opora, huk: huk || null, predstavlenie: pred, podpisVariant: podpisZ.variant, podpisTip: podpisZ.tip, obrazcy: obrazcy.map(x => x.id), kusok: kusok.id,
     kakSnyat: rez.kakSnyat, podoydet: rez.podoydet, nadpis: rez.nadpis, podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki,

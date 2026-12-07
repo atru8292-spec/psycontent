@@ -17,7 +17,7 @@ import { MODEL_PRICES, USD_TO_RUB_DRAFT } from '../lib/energy'
 const argv = process.argv.slice(2)
 const flag = (n: string) => (argv.find(a => a.startsWith(`--${n}=`)) || '').split('=').slice(1).join('=')
 const NABOR = flag('nabor') || 'zh13'
-const DIR = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', ...(NABOR === 'zh14' ? ['zh14'] : NABOR === 'zh14b' ? ['zh14b'] : NABOR === 'zhivye' ? ['zhivye'] : NABOR === 'zhivye2' ? ['zhivye2'] : NABOR === 'zhivye3' ? ['zhivye3'] : NABOR === 'podpisi' ? ['podpisi'] : NABOR === 'podpisi2' ? ['podpisi2'] : NABOR === 'podpisi3' ? ['podpisi3'] : NABOR === 'podpisA' ? ['podpisA'] : NABOR === 'podpisB' ? ['podpisB2'] : NABOR === 'mysl' ? [`mysl-${flag('papka') || 'novoe'}`] : NABOR === 'zhivoy' ? [`zhivoy-${flag('papka') || 'do'}`] : NABOR === 'rol' ? ['rol'] : NABOR === 'smert' ? ['smert'] : NABOR === 'rol-depr' ? ['rol-depr'] : NABOR === 'tri' ? ['tri'] : NABOR === 'malysh' ? ['malysh'] : NABOR === 'napaltsah' ? ['napaltsah'] : NABOR === 'napaltsah2' ? ['napaltsah2'] : NABOR === 'novye' ? ['novye'] : []))
+const DIR = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', ...(NABOR === 'zh14' ? ['zh14'] : NABOR === 'zh14b' ? ['zh14b'] : NABOR === 'zhivye' ? ['zhivye'] : NABOR === 'zhivye2' ? ['zhivye2'] : NABOR === 'zhivye3' ? ['zhivye3'] : NABOR === 'podpisi' ? ['podpisi'] : NABOR === 'podpisi2' ? ['podpisi2'] : NABOR === 'podpisi3' ? ['podpisi3'] : NABOR === 'podpisA' ? ['podpisA'] : NABOR === 'podpisB' ? ['podpisB2'] : NABOR === 'mysl' ? [`mysl-${flag('papka') || 'novoe'}`] : NABOR === 'zhivoy' ? [`zhivoy-${flag('papka') || 'do'}`] : NABOR === 'rol' ? ['rol'] : NABOR === 'smert' ? ['smert'] : NABOR === 'rol-depr' ? ['rol-depr'] : NABOR === 'tri' ? ['tri'] : NABOR === 'malysh' ? ['malysh'] : NABOR === 'napaltsah' ? ['napaltsah'] : NABOR === 'napaltsah2' ? ['napaltsah2'] : NABOR === 'novye' ? ['novye'] : NABOR === 'trendy' ? ['trendy'] : []))
 // zh14b: 5 текстов zh14 заново после правок 19.11; прошлый текст психолога (для «Слушай» и совета подряд) из zh14
 const ZH14 = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', 'zh14', 'rezultaty.json')
 const USAGE = join(DIR, 'usage.jsonl')
@@ -50,7 +50,18 @@ const PROFILI: Record<string, any> = {
     klienty: { groups: ['otnosheniya', 'samoocenka'], age: ['25-45'], gender: 'Все', format: ['Онлайн'] },
     tone_verbal: 'Ну классика. Сначала всех спас, потом лежишь и ненавидишь мир. Я сам так умею, кстати.' },
 }
-const ZADANIYA: { kod: string; mysl?: string; tema?: string; tolkoVybor?: boolean; n?: number; pred?: string; u?: string; prof?: string }[] = NABOR === 'novye' ? [
+// trendy (07.12): те же три задания, что Арина дала конкуренту Trendy (пост и карусель «тревожная привязанность у
+// взрослых», рилс «почему не могу отдохнуть даже в выходные»), профиль Ольги Севериной (etomath4, scripts/prohod/olga.json)
+if (NABOR === 'trendy') {
+  const o = JSON.parse(readFileSync(join(process.cwd(), 'scripts', 'prohod', 'olga.json'), 'utf8'))
+  PROFILI.etomath4 = { ...o.profile, full_name: 'Ольга Северина', author_gender: 'female',
+    tone_verbal: 'Слушай, давай без паники. Ты опять тащишь работу в кровать и думаешь, что если отпустишь, все рухнет. Не рухнет.' }
+}
+const ZADANIYA: { kod: string; mysl?: string; tema?: string; tolkoVybor?: boolean; n?: number; pred?: string; u?: string; prof?: string }[] = NABOR === 'trendy' ? [
+  { kod: 'p_portret', tema: 'Тревожная привязанность', u: 'etomath4', prof: 'etomath4' },
+  { kod: 'karusel', tema: 'Тревожная привязанность', u: 'etomath4', prof: 'etomath4' },
+  { kod: 'mysl', tema: 'Неумение отдыхать и вина за отдых', u: 'etomath4', prof: 'etomath4' },
+] : NABOR === 'novye' ? [
   { kod: 'kabinet', tema: 'Тревожная привязанность', u: 'olga', prof: 'pryamo' }, { kod: 'yarlyk', tema: 'Свекровь и родня', u: 'olga', prof: 'pryamo' },
   { kod: 'p_fraza', tema: 'Мамы и взрослые дочери', u: 'olga', prof: 'pryamo' }, { kod: 'doska', tema: 'Неумение отдыхать и вина за отдых', u: 'marina', prof: 'berezhno' },
   { kod: 'p_portret', tema: 'Перфекционизм', u: 'marina', prof: 'berezhno' }, { kod: 'p_povod', mysl: 'Листала ленту и увидела картинку «Сильные женщины не плачут». Разозлилась', u: 'marina', prof: 'berezhno' },
