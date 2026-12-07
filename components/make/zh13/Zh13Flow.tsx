@@ -494,7 +494,10 @@ export default function Zh13Flow() {
     if (!t || plan === undefined) return
     goRef.current = null
     // по слоту тема из финала больше не нужна: иначе карточка «Сегодня» не вернулась бы до конца сессии (ревью 01.12)
-    if (plan?.segodnya && !plan.nezabran) { setTopic(null); napisat({ kod: plan.segodnya.kod, first: true, slot: plan.segodnya }) }
+    // первый текст после разбора блога: формат ее сработавшего поста (fkod) на тему из разбора, без слота плана
+    const fkod = readMakeParam('fkod')
+    if (fkod && FORMATY.some(f => f.kod === fkod)) napisat({ kod: fkod, first: true, topic: t })
+    else if (plan?.segodnya && !plan.nezabran) { setTopic(null); napisat({ kod: plan.segodnya.kod, first: true, slot: plan.segodnya }) }
     else napisat({ kod: null, first: true, topic: t })
   }
   useEffect(() => { zapustitGo() }, [plan]) // eslint-disable-line react-hooks/exhaustive-deps

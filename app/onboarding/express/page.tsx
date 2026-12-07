@@ -121,6 +121,9 @@ export default function ExpressOnboarding() {
   const [newGen, setNewGen] = useState<boolean | null>(null)
   // zh13 (у всех с 19.11): «Сделать» пишет один текст за раз, финал обещает ровно это и передает только тему
   const [zh13, setZh13] = useState(false)
+  // разбор блога по нику (07.12, флаг SKAN_EMAILS): на входе ссылка «Уже ведешь Instagram?», первая тема из разбора
+  const [skan, setSkan] = useState(false)
+  const skanTema = useRef<{ tema: string; fkod: string } | null>(null)
 
   // сессия, «профиль уже есть» (анти-цикл, как было) и восстановление ответов после перезагрузки
   useEffect(() => {
@@ -138,7 +141,7 @@ export default function ExpressOnboarding() {
       if (!active) return
       if (!user) { router.replace('/'); return }
       uidRef.current = user.id
-      fetch('/api/me').then(r => (r.ok ? r.json() : null)).then(j => { if (active) { setNewGen(j?.newPipeline === true); setZh13(j?.zh13 === true) } }).catch(() => { if (active) setNewGen(false) })
+      fetch('/api/me').then(r => (r.ok ? r.json() : null)).then(j => { if (active) { setNewGen(j?.newPipeline === true); setZh13(j?.zh13 === true); setSkan(j?.skan === true) } }).catch(() => { if (active) setNewGen(false) })
       const { data, error: readErr } = await supabase
         .from('onboarding_profiles').select('user_id').eq('user_id', user.id).single()
       if (!active) return
@@ -146,6 +149,10 @@ export default function ExpressOnboarding() {
       // PGRST116 = строки нет, нормальный путь. Иной сбой чтения = не действуем вслепую (upsert перезатрет профиль)
       if (readErr && readErr.code !== 'PGRST116' && !isPreview()) { router.replace('/dashboard'); return }
       // ответы привязаны к пользователю: на общем устройстве второй не получит чужое имя и речь
+      try {
+        const t = JSON.parse(sessionStorage.getItem('psycont_skan_pervyy') || 'null')
+        if (t && t.uid === user.id && typeof t.tema === 'string' && t.tema) skanTema.current = { tema: t.tema, fkod: typeof t.fkod === 'string' ? t.fkod : '' }
+      } catch {}
       let restored: { uid?: string; a?: Answers; step?: number } | null = null
       try { restored = JSON.parse(sessionStorage.getItem(STORE) || 'null') } catch {}
       if (restored && restored.uid !== user.id) { restored = null; try { sessionStorage.removeItem(STORE) } catch {} }
@@ -283,11 +290,15 @@ export default function ExpressOnboarding() {
       return
     }
     try { sessionStorage.removeItem(STORE) } catch {}
+    // разбор блога: ее речь и подписи становятся образцами голоса, слепок в профиль (в фоне, без ожидания)
+    if (!isPreview() && skanTema.current) void fetch('/api/skan/primenit', { method: 'POST' }).catch(() => null)
     // имя для писем входа («{имя}, привет!»), в фоне, без ожидания
     if (!isPreview()) void syncEmailName(a.name)
     // первая тема без модели: ситуация из первой отмеченной темы (та же логика, что «Не знаю, о чем писать»)
     setTopic(firstTopic(topics[0], '', topics, uidRef.current || ''))
     track('onb_done')
+    // первый текст по разбору блога: тот же прием на новую тему (тема и формат из разбора), план тут не нужен
+    if (skanTema.current) { setTopic(skanTema.current.tema); setSaving(false); go(8); return }
     // контент-план v2: первый текст пишется по первому дню плана, значит и финал показывает его строку (ревью 01.12);
     // ждем ответа до 3 секунд, чтобы тема не сменилась на глазах
     const ac = new AbortController()
@@ -322,8 +333,10 @@ export default function ExpressOnboarding() {
     // Без флага старый экран как раньше: auto=1 сам пишет первый пост, теперь на этой теме (старый экран пишет только пост)
     // тема дня не в адресе, а через sessionStorage (lib/make-handoff.ts)
     // zh13: кнопка сразу запускает первый текст на этой теме (go, одноразовый признак, аудит 19.11 Б1)
+    const st = skanTema.current
+    if (st) { try { sessionStorage.removeItem('psycont_skan_pervyy') } catch {} }
     router.push(zh13
-      ? makeHref({ first: '1', topic, go: '1' })
+      ? makeHref({ first: '1', topic, go: '1', ...(st?.fkod ? { fkod: st.fkod } : {}) })
       : newGen === false
       ? makeHref({ first: '1', auto: '1', topic })
       : makeHref({ first: '1', topic, formats: 'post,carousel' }))
@@ -391,6 +404,7 @@ export default function ExpressOnboarding() {
           <p className="text-[16px] leading-[22px]">{SEMKA_T.vhod}</p>
         </Vera>
         <button type="button" onClick={() => { if (!moving) go(1) }} className={`mt-8 ${green}`}>Начать</button>
+        {skan && <button type="button" onClick={() => router.push('/onboarding/blog')} className="mt-3 w-full py-2.5 text-center text-[16px] font-semibold text-brand-accent underline underline-offset-2">Уже ведешь Instagram? Начнем с твоего блога</button>}
       </div>
     )
   } else if (step === 1) {

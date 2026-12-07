@@ -5,6 +5,7 @@
 // и формат zh13. Очередь не хранится: каждый раз собирается заново из анкеты, написанных по плану текстов (их
 // meta.slot) и пропусков; хранятся только пропуски и ритм (content_plans.plan = {versiya: 'v2', propuski, ritm}).
 // Чистые функции: без базы и без модели (тесты scripts/test-kontent-plan.ts).
+import { skanIz, type SkanHran } from '../skan/hran-tip'
 import { FORMATY, formatPo, KRUG_AUTO } from '../generation/zh13/formaty'
 import { NE_DLYA_SMERTI, estSmertVhod } from '../mysli-o-smerti'
 import { tyazhelayaTema } from '../generation/zh13/smes'
@@ -285,7 +286,7 @@ export const NEDELYA_PISHU_MAX_MS = 20 * 60000 // дольше фон не жи�
 // ни «Написать всю неделю». Живет V_RABOTE_MS (роут генерации укладывается в 2 минуты), потом считается мертвой
 export type VRabote = { id: string; t: number }
 export const V_RABOTE_MS = 4 * 60000
-export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[]; osnova?: Osnova; upakovka?: Upakovka; nedelyaPishu?: NedelyaPishu; vRabote?: VRabote[] }
+export type Hranimoe = { versiya: 'v2'; propuski: string[]; ritm: 1 | 2 | 4; staryy?: unknown[]; osnova?: Osnova; upakovka?: Upakovka; nedelyaPishu?: NedelyaPishu; vRabote?: VRabote[]; skan?: SkanHran }
 export const slotyVRabote = (h: Hranimoe, now = Date.now()) => (h.vRabote || []).filter(x => now - x.t < V_RABOTE_MS).map(x => x.id)
 export function nedelyaPishuIz(x: any): NedelyaPishu | null {
   if (!x || typeof x !== 'object' || !Array.isArray(x.slots) || !Number.isFinite(x.nachalo)) return null
@@ -307,7 +308,9 @@ export function hranimoeIz(raw: unknown): Hranimoe {
   const nedelyaPishu = nedelyaPishuIz(o.nedelyaPishu)
   const vRabote: VRabote[] = Array.isArray(o.vRabote)
     ? o.vRabote.filter((x: any) => x && id(x.id) && Number.isFinite(x.t) && Date.now() - x.t < V_RABOTE_MS).slice(-8).map((x: any) => ({ id: x.id, t: x.t })) : []
-  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}), ...(osnova && Object.keys(osnova).length ? { osnova } : {}), ...(upakovka && Object.keys(upakovka).length ? { upakovka } : {}), ...(nedelyaPishu ? { nedelyaPishu } : {}), ...(vRabote.length ? { vRabote } : {}) }
+  // разбор блога по нику (lib/skan/hranenie.ts, 07.12)
+  const skan = skanIz(o.skan)
+  return { versiya: 'v2', propuski, ritm, ...(staryy && staryy.length ? { staryy } : {}), ...(osnova && Object.keys(osnova).length ? { osnova } : {}), ...(upakovka && Object.keys(upakovka).length ? { upakovka } : {}), ...(nedelyaPishu ? { nedelyaPishu } : {}), ...(vRabote.length ? { vRabote } : {}), ...(skan ? { skan } : {}) }
 }
 
 export { staryyPlan } from './staryy'

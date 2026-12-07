@@ -25,6 +25,16 @@ export const EVENTS = {
   onb_done: [],                                      // профиль сохранен
   onb_first_click: [],                               // «Сделать пост и карусель» на финале
 
+  // ---- разбор блога по нику (07.12, app/onboarding/blog, lib/skan) ----
+  skan_open: [],                                     // клиент: открыла экран «Есть блог»
+  skan_profil: ['kod'],                              // сервер: скан профиля, kod ok или код ошибки (ne_nayden, zakryt, ogranichen, sboy, limit)
+  skan_eto_ya: [],                                   // сервер: подтвердила «Это я» и запустила разбор
+  skan_ne_ya: [],                                    // клиент: «Это не я»
+  skan_done: ['situaciya', 'istochnik', 'ms'],       // сервер: разбор готов (hit, rovno, malo, molchit; podpisi, rech, slaidy)
+  skan_error: ['kod'],                               // сервер: разбор не собрался
+  razbor_napisat: ['gde'],                           // клиент: «Написать первый текст» с экрана разбора (gde: onb, polnyy)
+  razbor_bez: [],                                    // клиент: «Дальше без разбора» / «Блога пока нет»
+
   // ---- создание (сервер) ----
   make_start: ['formats', 'mode', 'voice', 'n', 'format_kod'], // запуск: коды форматов через запятую, mode thought|same|topic|draft; format_kod код каталога zh6 (из плана или выбран вручную)
   make_done: ['formats', 'ms', 'n_ok'],              // готово: сколько форматов получилось
@@ -116,7 +126,7 @@ export const EVENTS = {
 export const isLandingEvent = (e: string) => e.startsWith('land_')
 // События, которые пишет только сервер (serverTrack): из браузера через /api/ev не принимаются, иначе человек
 // мог бы подделать свои счетчики «показали» и «ответили» в опросе
-export const SERVER_ONLY = new Set(['exit_survey_shown', 'exit_survey_sent', 'plan_week_start', 'plan_week_done'])
+export const SERVER_ONLY = new Set(['exit_survey_shown', 'exit_survey_sent', 'plan_week_start', 'plan_week_done', 'skan_profil', 'skan_eto_ya', 'skan_done', 'skan_error'])
 
 export type EventName = keyof typeof EVENTS
 export const EVENT_NAMES = Object.keys(EVENTS) as EventName[]
@@ -138,8 +148,10 @@ export const SCREENS: [string, string][] = [
   ['/dashboard/hooks-generator', 'old_hooks'],
   ['/dashboard/rewrite', 'old_rewrite'],
   ['/dashboard/competitor-analysis', 'old_competitor'],
+  ['/dashboard/razbor', 'razbor'],
   ['/dashboard', 'home'],
   ['/onboarding/express', 'onboarding'],
+  ['/onboarding/blog', 'onboarding_blog'],
   ['/onboarding/archetype', 'archetype_test'],
   ['/onboarding', 'onboarding_full'],
 ]
