@@ -4,6 +4,8 @@ import { nikIz, proverkaProfilya, sobrat, type Post } from '../lib/skan/apify'
 import { ochistit, hity, razStroka, shablonyPodpisey, bezShablonov, rubriki, istochnik, fakty, mediana } from '../lib/skan/fakty'
 import { podskazkiAnkety } from '../lib/skan/podskazki'
 import { imyaIzProfilya } from '../lib/skan/chernovik'
+import { podpisat, podpisVerna, podZamkom } from '../lib/skan/zashchita'
+import { dlyaEkrana } from '../lib/skan/hranenie'
 import { estVTekstah, kusokIz, kandidatRechi, pohozheNaRech, svoyHost } from '../lib/skan/razbor'
 
 let n = 0
@@ -185,4 +187,33 @@ t('скачивание только из хранилища Instagram', () => {
   assert.ok(!svoyHost('не адрес'))
 })
 
+t('подпись разрешения на разбор', () => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key'
+  const p = podpisat('u1', 'anna_psy', 1000)
+  assert.ok(podpisVerna('u1', 'anna_psy', 1000, p))
+  assert.ok(!podpisVerna('u1', 'chuzhoy', 1000, p), 'другой ник')
+  assert.ok(!podpisVerna('u2', 'anna_psy', 1000, p), 'другой человек')
+  assert.ok(!podpisVerna('u1', 'anna_psy', 1001, p), 'другое согласие')
+  assert.ok(!podpisVerna('u1', 'anna_psy', 1000, undefined))
+})
+
+t('протухший разбор и что уходит на экран', () => {
+  const star = Date.now() - 60 * 60_000
+  const a = dlyaEkrana({ v: 1, nik: 'x', status: 'idet', popytki: [], nachat: star, podpis: 'sekret', golos: { obrazcy: [{ text: 'речь', kind: 'speech' }], voiceCore: 'слепок' } })!
+  assert.equal(a.status, 'oshibka')
+  assert.ok(!JSON.stringify(a).includes('sekret') && !JSON.stringify(a).includes('слепок') && !JSON.stringify(a).includes('речь'))
+  const b = dlyaEkrana({ v: 1, nik: 'x', status: 'razbor', popytki: [], nachat: star, rezultat: { a: 1 } })!
+  assert.equal(b.status, 'gotovo')
+  assert.equal(dlyaEkrana({ v: 1, nik: 'x', status: 'idet', popytki: [], nachat: Date.now() })!.status, 'idet')
+})
+
 console.log(`скан: ${n} групп тестов прошли`)
+// замок: второй вызов при занятом замке не ждет, а получает «занят»
+;(async () => {
+  let pusti!: () => void
+  const pervyy = podZamkom('k', () => new Promise<string>(r => { pusti = () => r('ok') }))
+  assert.equal(await podZamkom('k', async () => 'vtoroy'), 'zanyat')
+  pusti(); assert.equal(await pervyy, 'ok')
+  assert.equal(await podZamkom('k', async () => 'snova'), 'snova')
+  console.log('скан: замок ok')
+})().catch(e => { console.error(e); process.exit(1) })

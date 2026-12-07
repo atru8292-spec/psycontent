@@ -496,7 +496,7 @@ export default function Zh13Flow() {
     // по слоту тема из финала больше не нужна: иначе карточка «Сегодня» не вернулась бы до конца сессии (ревью 01.12)
     // первый текст после разбора блога: формат ее сработавшего поста (fkod) на тему из разбора, без слота плана
     const fkod = readMakeParam('fkod')
-    if (fkod && FORMATY.some(f => f.kod === fkod)) napisat({ kod: fkod, first: true, topic: t })
+    if (fkod && FORMATY.some(f => f.kod === fkod && !f.trebuet)) napisat({ kod: fkod, first: true, topic: t })
     else if (plan?.segodnya && !plan.nezabran) { setTopic(null); napisat({ kod: plan.segodnya.kod, first: true, slot: plan.segodnya }) }
     else napisat({ kod: null, first: true, topic: t })
   }

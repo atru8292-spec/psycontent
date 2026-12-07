@@ -106,7 +106,7 @@ export default function RazborBloga({ profil, r, chernovik, chernovikPishetsya, 
           </div>
         </div>
         {r.pohvala && <>
-          <h2 className="mt-[18px] mb-2 text-[28px] leading-[1.15] font-extrabold text-brand-accent">Что у тебя <mark className="bg-[linear-gradient(transparent_45%,var(--color-brand-sage-light)_45%)] px-0.5 text-inherit">уже</mark> получается</h2>
+          <h2 className="mt-[18px] mb-2 text-[28px] leading-[1.15] font-extrabold text-brand-accent">Что у тебя <mark className="rounded-[0.18em] bg-transparent px-0.5 text-inherit shadow-[inset_0_-0.55em_0_var(--color-brand-sage-light)]">уже</mark> получается</h2>
           <p className="text-[17px]">{r.pohvala}</p>
         </>}
         <div className="mt-3.5 text-sm font-bold text-brand-muted">О чем твой блог</div>

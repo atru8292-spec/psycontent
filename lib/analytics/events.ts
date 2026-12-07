@@ -34,6 +34,7 @@ export const EVENTS = {
   skan_error: ['kod'],                               // сервер: разбор не собрался
   razbor_napisat: ['gde'],                           // клиент: «Написать первый текст» с экрана разбора (gde: onb, polnyy)
   razbor_bez: [],                                    // клиент: «Дальше без разбора» / «Блога пока нет»
+  skan_schet: ['chto'],                              // сервер: журнал предела разбора (chto profil|razbor), пишется напрямую и у админов
 
   // ---- создание (сервер) ----
   make_start: ['formats', 'mode', 'voice', 'n', 'format_kod'], // запуск: коды форматов через запятую, mode thought|same|topic|draft; format_kod код каталога zh6 (из плана или выбран вручную)
@@ -126,7 +127,7 @@ export const EVENTS = {
 export const isLandingEvent = (e: string) => e.startsWith('land_')
 // События, которые пишет только сервер (serverTrack): из браузера через /api/ev не принимаются, иначе человек
 // мог бы подделать свои счетчики «показали» и «ответили» в опросе
-export const SERVER_ONLY = new Set(['exit_survey_shown', 'exit_survey_sent', 'plan_week_start', 'plan_week_done', 'skan_profil', 'skan_eto_ya', 'skan_done', 'skan_error'])
+export const SERVER_ONLY = new Set(['exit_survey_shown', 'exit_survey_sent', 'plan_week_start', 'plan_week_done', 'skan_profil', 'skan_eto_ya', 'skan_done', 'skan_error', 'skan_schet'])
 
 export type EventName = keyof typeof EVENTS
 export const EVENT_NAMES = Object.keys(EVENTS) as EventName[]

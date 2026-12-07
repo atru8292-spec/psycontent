@@ -11,6 +11,7 @@ import { proveritShapku } from './shapka'
 import { podskazkiAnkety } from './podskazki'
 import { obrazcyGolosa, profilIzRazbora, formatDlyaGeroya, strokaGeroya, imyaIzProfilya, rolikiDlyaGolosa, GOLOS_MIN } from './chernovik'
 import { izmenitSkan, type SkanHran, type SkanPost } from './hranenie'
+import { primenitGolos } from './golos'
 import { buildVoiceCore } from '../generation/pipeline'
 import { napisat } from '../generation/zh13/pishi'
 import { errTag } from '../safe-error'
@@ -33,15 +34,18 @@ export async function malenkaya(url: string | undefined, shirina = 240): Promise
   } catch { return undefined } finally { clearTimeout(t) }
 }
 
-const shag = (db: SupabaseClient, userId: string, s: string) => izmenitSkan(db, userId, x => (x ? { ...x, shag: s } : x)).catch(() => false)
 
 export async function vypolnitRazbor(db: SupabaseClient, userId: string, s: SkanHran): Promise<void> {
   const t0 = Date.now()
   const nik = s.nik
+  // все записи только в свой запуск: если человек начал новый скан, старая задача молча заканчивается
+  const moy = (x: SkanHran | null): x is SkanHran => !!x && x.nachat === s.nachat
+  const zapisat = (f: (x: SkanHran) => SkanHran) => izmenitSkan(db, userId, x => (moy(x) ? f(x) : x)).catch(() => false)
+  const shag = (_db: SupabaseClient, _u: string, sh: string) => zapisat(x => ({ ...x, shag: sh }))
   const imya = imyaIzProfilya(s.profil?.imya || '')
   const knownNames = imya ? [imya] : []
   const oshibka = async (kod: string) => {
-    await izmenitSkan(db, userId, x => (x ? { ...x, status: 'oshibka', oshibka: kod, shag: undefined } : x)).catch(() => false)
+    await zapisat(x => ({ ...x, status: 'oshibka', oshibka: kod, shag: undefined }))
     serverTrack(userId, 'skan_error', { kod })
   }
   try {
@@ -82,7 +86,7 @@ export async function vypolnitRazbor(db: SupabaseClient, userId: string, s: Skan
       imya,  // имя для анкеты, только если в поле «Имя» правда имя
       razbor: r, pohvala, plitki: plitki(f, r), shapka, podskazki: podskazkiAnkety(prof, posty), posty: postyEkrana,
     }
-    await izmenitSkan(db, userId, x => (x ? { ...x, status: 'razbor', shag: 'golos', rezultat } : x))
+    if (!(await zapisat(x => ({ ...x, status: 'razbor', shag: 'golos', rezultat })))) { await oshibka('skan_sboy'); return }
     serverTrack(userId, 'skan_done', { situaciya: f.situaciya, istochnik: f.istochnik, ms: Date.now() - t0 })
 
     // голос: образцы, при нехватке добор роликов (человек уже читает разбор)
@@ -99,19 +103,22 @@ export async function vypolnitRazbor(db: SupabaseClient, userId: string, s: Skan
     if (obr.length) {
       try { voiceCore = (await buildVoiceCore(userId, obr.map(x => x.text), knownNames)).voiceCore } catch (e) { console.warn('skan golos:', errTag(e)) }
     }
-    await izmenitSkan(db, userId, x => (x ? { ...x, shag: 'chernovik', golos: { obrazcy: obr, ...(voiceCore ? { voiceCore } : {}) } } : x))
+    await zapisat(x => ({ ...x, shag: 'chernovik', golos: { obrazcy: obr, ...(voiceCore ? { voiceCore } : {}) } }))
 
     // черновик через zh13: профиль из разбора и ее голос; материалом не считается (это показ в разборе)
     if (r.geroy) {
       try {
         const fmt = await formatDlyaGeroya(r.geroy, { userId })
         const profile = { ...profilIzRazbora(r, imya), voice_core: voiceCore || null }
-        const it = await napisat(db, userId, profile, { formatKod: fmt.kod, mysl: null, tema: r.geroy.novayaTema.replace(/\.$/, ''), fromPostId: null, stroka: strokaGeroya(r.geroy) }, knownNames, { bezUcheta: true })
+        // расход пишется в usage_log (видно в /admin), материалом не считается: это показ в разборе
+        const it = await napisat(db, userId, profile, { formatKod: fmt.kod, mysl: null, tema: r.geroy.novayaTema.replace(/\.$/, ''), fromPostId: null, stroka: strokaGeroya(r.geroy) }, knownNames)
         const chernovik = { format: fmt.kod, formatImya: fmt.imya, tema: r.geroy.novayaTema.replace(/\.$/, ''), nadpis: it.rez.nadpis || '', glavnoe: it.rez.glavnoe, podpis: it.rez.podpis || '' }
-        await izmenitSkan(db, userId, x => (x ? { ...x, chernovik } : x))
+        await zapisat(x => ({ ...x, chernovik }))
       } catch (e) { console.warn('skan chernovik:', errTag(e)) }
     }
-    await izmenitSkan(db, userId, x => (x ? { ...x, status: 'gotovo', shag: undefined } : x))
+    await zapisat(x => ({ ...x, status: 'gotovo', shag: undefined }))
+    // профиль уже есть (разбор из кабинета или анкета пройдена, пока шел разбор): голос сразу в профиль
+    await primenitGolos(db, userId).catch(() => null)
   } catch (e) {
     console.error('skan razbor:', errTag(e))
     await oshibka('skan_sboy')

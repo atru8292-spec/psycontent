@@ -6,7 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { izmenitPlan } from '../kontent-plan/db'
 import { hranimoeIz } from '../kontent-plan/plan'
 
-import { SKAN_V_SUTKI, type SkanHran } from './hran-tip'
+import { SKAN_IDET_MAX_MS, type SkanHran } from './hran-tip'
 export * from './hran-tip'
 
 export async function prochitatSkan(db: SupabaseClient, userId: string): Promise<SkanHran | null> {
@@ -25,6 +25,10 @@ export async function izmenitSkan(db: SupabaseClient, userId: string, f: (s: Ska
 // для экрана: без образцов голоса и слепка
 export function dlyaEkrana(s: SkanHran | null) {
   if (!s) return null
-  const { golos, popytki, ...rest } = s
-  return { ...rest, golos: golos ? { obrazcov: golos.obrazcy.length, gotov: !!golos.voiceCore, primeneno: !!golos.primeneno } : null, ostalos: Math.max(0, SKAN_V_SUTKI - popytki.filter(t => Date.now() - t < 86_400_000).length) }
+  const { golos, popytki: _p, podpis: _s, ...rest } = s
+  void _p; void _s
+  // разбор, который не дошел (перезапуск сервера посреди работы): есть разбор, значит готово без черновика; нет, сбой
+  const protuh = (s.status === 'idet' || s.status === 'razbor') && (!s.nachat || Date.now() - s.nachat > SKAN_IDET_MAX_MS)
+  const status = protuh ? (s.rezultat ? 'gotovo' : 'oshibka') : s.status
+  return { ...rest, status, ...(protuh && !s.rezultat ? { oshibka: 'skan_sboy' } : {}), golos: golos ? { obrazcov: golos.obrazcy.length, gotov: !!golos.voiceCore, primeneno: !!golos.primeneno } : null }
 }

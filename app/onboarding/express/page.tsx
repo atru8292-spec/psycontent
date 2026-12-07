@@ -291,7 +291,7 @@ export default function ExpressOnboarding() {
     }
     try { sessionStorage.removeItem(STORE) } catch {}
     // разбор блога: ее речь и подписи становятся образцами голоса, слепок в профиль (в фоне, без ожидания)
-    if (!isPreview() && skanTema.current) void fetch('/api/skan/primenit', { method: 'POST' }).catch(() => null)
+    if (!isPreview() && skan) void fetch('/api/skan/primenit', { method: 'POST' }).catch(() => null)
     // имя для писем входа («{имя}, привет!»), в фоне, без ожидания
     if (!isPreview()) void syncEmailName(a.name)
     // первая тема без модели: ситуация из первой отмеченной темы (та же логика, что «Не знаю, о чем писать»)
