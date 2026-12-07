@@ -127,7 +127,7 @@ async function zapusk(actor: string, input: unknown, token: string, timeoutMs: n
   const ctrl = new AbortController()
   const t = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
-    const res = await fetch(`${API}/${actor}/run-sync-get-dataset-items?timeout=${Math.floor(timeoutMs / 1000) - 5}`, {
+    const res = await fetch(`${API}/${actor}/run-sync-get-dataset-items?timeout=${Math.max(10, Math.floor(timeoutMs / 1000) - 5)}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
@@ -137,6 +137,33 @@ async function zapusk(actor: string, input: unknown, token: string, timeoutMs: n
     return await res.json()
   } finally {
     clearTimeout(t)
+  }
+}
+
+// Шаг «Это ты?»: только профиль (около 5 с, дешево); рилсы запускаем после подтверждения (ревью 07.12: при закрытом
+// профиле не платить за рилсы, чужой ник не разбирать)
+export async function skanProfil(vvod: string, o: { token?: string; timeoutMs?: number } = {}): Promise<{ ok: true; profil: Profil; posty: Post[] } | { ok: false; oshibka: SkanOshibka }> {
+  const token = o.token ?? process.env.APIFY_TOKEN
+  if (!token) return { ok: false, oshibka: 'net_klyucha' }
+  const nik = nikIz(vvod)
+  if (!nik) return { ok: false, oshibka: 'plohoy_nik' }
+  try {
+    const pp = proverkaProfilya(await zapusk(PROFIL, { usernames: [nik] }, token, o.timeoutMs ?? 45_000))
+    if ('oshibka' in pp) return { ok: false, oshibka: pp.oshibka }
+    const s = sobrat(pp.p, [])
+    return { ok: true, profil: s.profil, posty: s.posty }
+  } catch {
+    return { ok: false, oshibka: 'sboy' }
+  }
+}
+export async function skanRilsy(nik: string, o: { token?: string; timeoutMs?: number } = {}): Promise<unknown[] | null> {
+  const token = o.token ?? process.env.APIFY_TOKEN
+  if (!token) return null
+  try {
+    const r = await zapusk(RILSY, { username: [nik], resultsLimit: 30 }, token, o.timeoutMs ?? 90_000)
+    return Array.isArray(r) ? r : null
+  } catch {
+    return null
   }
 }
 

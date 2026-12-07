@@ -13,9 +13,10 @@ import { prochitatNadpisi, rasshifrovat, kandidatRechi, razobrat, pohozheNaRech 
 
 const arg = (k: string) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3)
 const flag = (k: string) => process.argv.includes(`--${k}`)
-const OUT = arg('out') || 'skan-out'
+const OUT = arg('out')
+if (!OUT) throw new Error('нужен --out вне репозитория: там чужие подписи и расшифровки')
 const YES = flag('yes')
-mkdirSync(OUT, { recursive: true, mode: 0o700 })
+mkdirSync(OUT!, { recursive: true, mode: 0o700 })
 
 async function skany(): Promise<{ nik: string; skan?: Skan; oshibka?: string }[]> {
   const live = arg('live')
@@ -45,7 +46,7 @@ async function main() {
     if (!YES) { svodka.push(`## @${s.nik}\n${JSON.stringify(f)}\n`); continue }
     if (flag('tolko-shapka')) {
       const sh = await proveritShapku(s.skan.profil)
-      writeFileSync(join(OUT, `${s.nik}.shapka.json`), JSON.stringify({ profil: s.skan.profil, shapka: sh }, null, 2), { mode: 0o600 })
+      writeFileSync(join(OUT!, `${s.nik}.shapka.json`), JSON.stringify({ profil: s.skan.profil, shapka: sh }, null, 2), { mode: 0o600 })
       console.log('  шапка', sh.vyvod, sh.punkty.map(x => `${x.punkt}:${x.ocenka}`).join(' '), sh.pometki.join('; '))
       continue
     }
@@ -64,7 +65,7 @@ async function main() {
     let syroe: unknown = null
     try { r = await razobrat({ profil: s.skan.profil, posty, fakty: f, nadpisi, rech, otladka: x => { syroe = x } }) } catch (e: any) { console.log('  ошибка разбора', e?.code || e?.message); continue }
     const t3 = Date.now()
-    writeFileSync(join(OUT, `${s.nik}.json`), JSON.stringify({ fakty: f, nadpisi, rech, razbor: r, syroe, ms: { nadpisi: t1 - t0, rech: t2 - t1, razbor: t3 - t2 } }, null, 2), { mode: 0o600 })
+    writeFileSync(join(OUT!, `${s.nik}.json`), JSON.stringify({ fakty: f, nadpisi, rech, razbor: r, syroe, ms: { nadpisi: t1 - t0, rech: t2 - t1, razbor: t3 - t2 } }, null, 2), { mode: 0o600 })
     const L: string[] = [`## @${s.nik}`, `ситуация ${f.situaciya}, постов ${f.postov}, источник ${f.istochnik}, надписей ${Object.keys(nadpisi).length}, речь ${Object.keys(rech).length ? 'да' : 'нет'}; время: надписи ${Math.round((t1 - t0) / 1000)} с, речь ${Math.round((t2 - t1) / 1000)} с, разбор ${Math.round((t3 - t2) / 1000)} с`]
     L.push(`**О чем:** ${r.oChem}`, `**Группы:** ${r.gruppy.join(', ')} · **обращение** ${r.obrashchenie} · **мат** ${r.mat}`, `**Манера:** ${r.manera}`)
     L.push(`**Начала:** ${Object.entries(r.nachala).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ')}`)
@@ -76,8 +77,8 @@ async function main() {
     L.push('### Наблюдения', ...r.nablyudeniya.map(n => `- ${n.tekst} [${n.kody.join(', ')}]`), `**Шаг:** ${r.shag}`)
     if (r.pometki.length) L.push(`_пометки кода: ${r.pometki.join('; ')}_`)
     svodka.push(L.join('\n') + '\n')
-    writeFileSync(join(OUT, 'SVODKA.md'), svodka.join('\n'), { mode: 0o600 })
+    writeFileSync(join(OUT!, 'SVODKA.md'), svodka.join('\n'), { mode: 0o600 })
   }
-  writeFileSync(join(OUT, 'SVODKA.md'), svodka.join('\n'), { mode: 0o600 })
+  writeFileSync(join(OUT!, 'SVODKA.md'), svodka.join('\n'), { mode: 0o600 })
 }
 main().catch(e => { console.error(e?.code || e?.message || e); process.exit(1) })

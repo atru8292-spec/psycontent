@@ -4,7 +4,7 @@ import { nikIz, proverkaProfilya, sobrat, type Post } from '../lib/skan/apify'
 import { ochistit, hity, razStroka, shablonyPodpisey, bezShablonov, rubriki, istochnik, fakty, mediana } from '../lib/skan/fakty'
 import { podskazkiAnkety } from '../lib/skan/podskazki'
 import { imyaIzProfilya } from '../lib/skan/chernovik'
-import { estVTekstah, kusokIz, kandidatRechi, pohozheNaRech } from '../lib/skan/razbor'
+import { estVTekstah, kusokIz, kandidatRechi, pohozheNaRech, svoyHost } from '../lib/skan/razbor'
 
 let n = 0
 const t = (name: string, f: () => void) => { f(); n++; void name }
@@ -173,6 +173,16 @@ t('имя из профиля', () => {
   assert.equal(imyaIzProfilya('Маша | Психолог путешественник'), 'Маша')
   assert.equal(imyaIzProfilya('Психотерапевт | Татьяна | ВРАЧ'), 'Татьяна')
   assert.equal(imyaIzProfilya('ПСИХОАНАЛИТИЧЕСКИЙ ПСИХОЛОГ АНГЕЛИНА'), '')
+})
+
+t('скачивание только из хранилища Instagram', () => {
+  assert.ok(svoyHost('https://scontent-waw2-2.cdninstagram.com/o1/v/x.mp4'))
+  assert.ok(svoyHost('https://instagram.fxyz1-1.fbcdn.net/v/t51/x.jpg'))
+  assert.ok(!svoyHost('http://scontent.cdninstagram.com/x.jpg'))
+  assert.ok(!svoyHost('https://127.0.0.1:8090/transcribe'))
+  assert.ok(!svoyHost('https://evilcdninstagram.com/x'))
+  assert.ok(!svoyHost('https://cdninstagram.com.evil.ru/x'))
+  assert.ok(!svoyHost('не адрес'))
 })
 
 console.log(`скан: ${n} групп тестов прошли`)

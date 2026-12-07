@@ -53,3 +53,6 @@ deploy/baza-ru/backup/backup.env
 # локальные цепочки шаблонности (scripts/quality-week.ts --show-chains), только на этой машине
 _знания/kachestvo/
 test/stories/png/
+
+# калибровка разбора блога: чужие подписи и расшифровки
+skan-out/

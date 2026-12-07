@@ -53,10 +53,19 @@ const SYSTEM = 'Ты опытный редактор блогов психоло
 
 // хранилище Instagram с сервера сайта иногда не дает соединиться (ETIMEDOUT за доли секунды, 2 из 3 попыток 07.12):
 // до трех попыток с паузой, и на сбое сети, и на ответе не 200
+// Скачиваем только из хранилища Instagram и только https (ревью 07.12, SSRF: адреса приходят из ответа Apify,
+// а на этом сервере слушают 127.0.0.1:8090 и 3001); переадресации не следуем
+export function svoyHost(url: string): boolean {
+  try {
+    const u = new URL(url)
+    return u.protocol === 'https:' && /(?:^|\.)(?:cdninstagram\.com|fbcdn\.net)$/i.test(u.hostname)
+  } catch { return false }
+}
 export async function skachat(url: string, signal: AbortSignal, popytok = 3): Promise<Response | null> {
+  if (!svoyHost(url)) return null
   for (let i = 0; i < popytok; i++) {
     try {
-      const r = await fetch(url, { signal })
+      const r = await fetch(url, { signal, redirect: 'manual' })
       if (r.ok) return r
       if (r.status === 403 || r.status === 404) return null
     } catch (e: any) {
@@ -73,7 +82,7 @@ async function kartinka(url: string, ms: number): Promise<string | null> {
   const t = setTimeout(() => ctrl.abort(), ms)
   try {
     const r = await skachat(url, ctrl.signal)
-    if (!r) return null
+    if (!r || Number(r.headers.get('content-length') || 0) > 6_000_000) return null
     let buf: Buffer = Buffer.from(await r.arrayBuffer())
     if (buf.length > 6_000_000) return null
     try {
@@ -88,7 +97,7 @@ async function kartinka(url: string, ms: number): Promise<string | null> {
   }
 }
 
-export async function prochitatNadpisi(posty: Post[], o: { userId?: string; timeoutMs?: number } = {}): Promise<Record<string, string>> {
+export async function prochitatNadpisi(posty: Post[], o: { userId?: string; timeoutMs?: number; knownNames?: string[] } = {}): Promise<Record<string, string>> {
   // обложки до 24 и у первых четырех каруселей слайды 2-3: смысл карусели на слайдах (критик 07.12)
   const s: { kod: string; url: string }[] = posty.filter(p => p.oblozhka).slice(0, 24).map(p => ({ kod: p.kod, url: p.oblozhka! }))
   for (const p of posty.filter(p => p.tip === 'karusel' && (p.slaidy?.length || 0) > 1).slice(0, 4)) {
@@ -102,7 +111,7 @@ export async function prochitatNadpisi(posty: Post[], o: { userId?: string; time
       system: 'Ты читаешь текст на картинках. Ответ только JSON.',
       user: `Картинок ${est.length}, по порядку: ${est.map((x, i) => `${i + 1}=${x.kod}`).join(', ')}. Для каждой выпиши крупный текст-надпись на картинке дословно, одной строкой, как читается (без субтитров внизу, без ников и логотипов). Нет надписи: пустая строка. Формат: {"${est[0].kod}":"..."}`,
       images: est.map(x => x.img!), imageDetail: 'low', json: true, effort: 'low', verbosity: 'low', maxTokens: 2500,
-      timeoutMs: o.timeoutMs ?? 40_000, userId: o.userId, operation: 'skan_nadpisi',
+      timeoutMs: o.timeoutMs ?? 40_000, userId: o.userId, operation: 'skan_nadpisi', knownNames: o.knownNames,
     })
     const j = parseJsonLoose<Record<string, unknown>>(raw)
     const out: Record<string, string> = {}
@@ -127,6 +136,7 @@ export async function rasshifrovat(audioUrl: string, o: { timeoutMs: number }): 
   try {
     const a = await skachat(audioUrl, ctrl.signal)
     if (!a) { console.warn('skan rech: audio'); return null }
+    if (Number(a.headers.get('content-length') || 0) > 20 * 1024 * 1024) return null
     const blob = await a.blob()
     if (!blob.size || blob.size > 20 * 1024 * 1024) return null
     const f = new FormData()
