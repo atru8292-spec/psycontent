@@ -215,5 +215,7 @@ function otvet(row: any) {
     glavnoe: m.glavnoe, podpis: m.podpis || '', nadpis: m.nadpis || '', kakSnyat: m.kakSnyat || [],
     podoydet: (m.podoydet || []).map((p: any) => ({ ...p, imya: formatPo(p.kod)?.imya || p.kod })),
     tema: m.tema || null, mysl: m.mysl || null, text: row.content, zamenaS: m.zamenaS || null,
+    // сохраненная правка (08.12): экран показывает ее, исходный glavnoe остается для пары «было → стало»
+    ...(typeof m.pravka === 'string' && m.pravka !== m.glavnoe ? { edited: m.pravka } : {}),
   }
 }

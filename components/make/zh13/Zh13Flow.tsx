@@ -94,7 +94,8 @@ const AUTO = { imya: 'Под тему', korotko: 'PsyCont выберет фор�
 const imyaFormata = (kod: string | null) => (kod ? sTipom(kod) : AUTO.imya)
 const vidFormata = (kod: string | null) => (kod ? FORMATY.find(f => f.kod === kod)?.vid || null : null)
 const SBOY = 'Текст не дописался из-за сбоя в PsyCont.'
-const PRAVKA_POD = 'Правки учтутся в голосе, когда скопируешь текст'
+const PRAVKA_POD = 'Правка сохранится в «Текстах». В голосе учтется, когда скопируешь текст'
+const PRAVKA_OSH = 'Правка не сохранилась. Нажми «Править текст» и «Готово» еще раз'
 const FAKTY = 'Тут нужна твоя история. Впиши в «Свою мысль», что с тобой было'
 const POVOD = 'Тут нужен повод. Впиши в «Свою мысль», что тебя задело'
 const TREBUET: Record<string, string> = { fakty: 'Нужна твоя история, впиши ее в «Свою мысль»', scena: 'Сработает, если под тему найдется подходящий фильм', mysl: 'Нужен повод, впиши в «Свою мысль», что тебя задело' }
@@ -280,6 +281,8 @@ export default function Zh13Flow() {
   const [spisokOpen, setSpisokOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const pravkaRef = useRef<HTMLTextAreaElement>(null)
+  const sohranennaya = useRef<Record<string, string>>({})
+  const [pravkaOsh, setPravkaOsh] = useState(false)
   const [polnost, setPolnost] = useState(false) // «Читать дальше» на телефоне
   const [copied, setCopied] = useState(false)
   const [slow, setSlow] = useState(false)
@@ -838,7 +841,16 @@ export default function Zh13Flow() {
   const karusel = ready?.vid === 'carousel' && !!ready.text
   const tekst = ready ? ready.edited ?? ready.glavnoe : ''
   const setTekst = (t: string) => setVarianty(prev => prev.map((v, i) => (i === idx && v.status === 'ready' ? { ...v, edited: t } : v)))
-  const gotovo = () => { if (!ready) return; setEditing(false); if (ready.edited !== undefined && ready.edited !== ready.glavnoe) deystvie(ready.postId, 'edit') }
+  // «Готово»: правка сохраняется на сервере (08.12), иначе пропадала после ухода с экрана; не сохранилась: говорим прямо
+  const gotovo = () => {
+    if (!ready) return
+    setEditing(false)
+    if (ready.edited === undefined || ready.edited === sohranennaya.current[ready.postId]) return
+    const { postId, edited } = ready
+    setPravkaOsh(false)
+    fetch('/api/generate-post/zh13/deystvie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId, action: 'edit', tekst: edited }) })
+      .then(r => { if (r.ok) sohranennaya.current[postId] = edited; else setPravkaOsh(true) }).catch(() => setPravkaOsh(true))
+  }
 
   return (
     <div className={`${PAD} max-lg:pt-0`}>
@@ -950,6 +962,7 @@ export default function Zh13Flow() {
                   <Svernutyi key={`${idx}:${tekst.length}`} open={polnost} onOpen={() => setPolnost(true)}><Glavnoe text={tekst} /></Svernutyi>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                     <button type="button" onClick={() => { setPolnost(true); setEditing(true) }} className={BTN_S}><PenLine className="w-[18px] h-[18px]" />Править текст</button>
+                    {pravkaOsh && <p role="status" className="text-[14px] leading-5 text-brand-text">{PRAVKA_OSH}</p>}
                   </div>
                 </>
               )}
