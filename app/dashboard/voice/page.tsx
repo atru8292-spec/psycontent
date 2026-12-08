@@ -9,6 +9,7 @@ import { useFeatureOpen, useTrackOnce } from '@/lib/analytics/hooks'
 import { TONE_POSITIONS, tonePosition, toneAxisState, type ToneAxis } from '@/lib/generation/tone'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { ArrowLeft, Loader2, Plus, Trash2, Check, ChevronDown, Mic } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import VoiceTextarea from '@/components/VoiceTextarea'
@@ -496,11 +497,11 @@ export default function VoicePage() {
           {/* «уже учтена» только когда голос из разбора правда применен (golos.primeneno), ревью 08.12 */}
           {insta?.vklyuchen && (insta.gotov || insta.idet ? (
             <p className="text-sm text-brand-text leading-relaxed">{insta.idet && !insta.gotov ? 'Разбор Instagram собирается.' : insta.uchten ? 'Манера из Instagram уже учтена.' : 'Разбор Instagram готов.'}{' '}
-              <a href={insta.gotov ? '/dashboard/razbor' : '/onboarding/blog'} className="font-semibold text-brand-accent underline underline-offset-2">{insta.gotov ? 'Открыть разбор' : 'Посмотреть, как идет'}</a></p>
+              <Link href={insta.gotov ? '/dashboard/razbor' : '/onboarding/blog'} className="font-semibold text-brand-accent underline underline-offset-2">{insta.gotov ? 'Открыть разбор' : 'Посмотреть, как идет'}</Link></p>
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-brand-muted leading-relaxed">По разбору Instagram голос подстроится под твою манеру. Публикации читаются по нику. Чужие темы в твои тексты не попадут, берется только манера.</p>
-              <a href="/onboarding/blog" className={`${primary(true)} inline-flex`}>Сделать разбор Instagram</a>
+              <Link href="/onboarding/blog" className={`${primary(true)} inline-flex`}>Сделать разбор Instagram</Link>
             </div>
           ))}
           {/* при Instagram главный путь один, Telegram за ссылкой (дизайнер 08.12: три пути в одном блоке) */}

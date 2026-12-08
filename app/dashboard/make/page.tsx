@@ -8,7 +8,8 @@ import { goalFirst } from '@/lib/metrika'
 import { normFormat } from '@/lib/analytics/events'
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useMakeParams, makeHref } from '@/lib/make-handoff'
+import Link from 'next/link'
+import { useMakeParams, makeHref, etoZh13Post } from '@/lib/make-handoff'
 import { supabase } from '@/lib/supabase'
 import Image from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -173,6 +174,7 @@ function MakeContent() {
   }, [])
   useEffect(() => {
     if (!zh13 || !postParam || postCheck?.id === postParam) return
+    if (etoZh13Post(postParam)) { setPostCheck({ id: postParam, old: false }); return }
     let on = true
     fetch(`/api/generate-post/zh13?post=${encodeURIComponent(postParam)}`)
       .then(r => { if (on) setPostCheck({ id: postParam, old: r.status === 404 }) })
@@ -683,7 +685,8 @@ function MakeContent() {
   }
 
   // Новый мозг: новый экран «Сделать» (задача sdelat-i-brend, раздел 3). Старый ниже остается без флага
-  if (zh13 && !oldPost) return <Zh13Flow />
+  // key: переход на другой текст внутри кабинета (без перезагрузки) монтирует экран заново, он читает ?post= при монтаже
+  if (zh13 && !oldPost) return <Zh13Flow key={postParam} />
   if (serverNewGen === true) return <MakeFlow />
 
   return (
@@ -1231,7 +1234,7 @@ function MakeContent() {
                               <span className="text-brand-border">|</span>
                               <button type="button" onClick={() => setNotLikeOpen(!notLikeOpen)} className="text-brand-text-secondary hover:text-brand-accent cursor-pointer">Не похоже на меня</button>
                               <span className="text-brand-border">|</span>
-                              <a href="/dashboard/voice" className="text-brand-text-secondary hover:text-brand-accent">Мат, эмоции, мой голос</a>
+                              <Link href="/dashboard/voice" className="text-brand-text-secondary hover:text-brand-accent">Мат, эмоции, мой голос</Link>
                             </div>
                             {notLikeOpen && (
                               <div className="space-y-2">

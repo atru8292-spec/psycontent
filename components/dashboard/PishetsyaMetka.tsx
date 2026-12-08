@@ -8,6 +8,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import { Check, ChevronRight, X } from 'lucide-react'
 import { usePishu, vidnaZapis, itogZapis, slushatSirot, ubrat, slova } from '@/lib/pishetsya'
 import { track } from '@/lib/track'
+import { pometitZh13Post } from '@/lib/make-handoff'
 
 function Koltso() {
   return (
@@ -32,10 +33,9 @@ export default function PishetsyaMetka({ place, deskToo = false, hidden = false 
     if (!p.postId) return
     track('feature_open', { feature: 'pishetsya_open' })
     ubrat(p.id)
-    const url = `/dashboard/make?post=${encodeURIComponent(p.postId)}`
-    // на самом «Написать» экран читает ?post= только при загрузке: полный переход, как onOpen в Zh13Flow
-    if (place === 'inline') window.location.href = url
-    else router.push(url)
+    // переход внутри кабинета без перезагрузки (08.12): экран «Написать» монтируется заново по ?post= (key в make/page)
+    pometitZh13Post(p.postId)
+    router.push(`/dashboard/make?post=${encodeURIComponent(p.postId)}`)
   }
   const w = slova(p.kod)
   // otkaz (лимит, план обновился): только строка сервера; nevedomo: не дождались, обещать «не списан» нельзя

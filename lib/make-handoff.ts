@@ -8,6 +8,11 @@ import { useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
 
 const KEY = 'psy_make_handoff'
+// переход на свой zh13-текст внутри кабинета (08.12, Арина: «чтобы не скакало»): экран «Написать» знает, что текст
+// новый, и не держит кружок на проверке «старый или новый»
+const ZH13_POST = 'psy_zh13_post'
+export const pometitZh13Post = (id: string) => { try { sessionStorage.setItem(ZH13_POST, id) } catch {} }
+export const etoZh13Post = (id: string): boolean => { try { return !!id && sessionStorage.getItem(ZH13_POST) === id } catch { return false } }
 const TEXT = ['topic', 'pillar', 'rol', 'reakciya', 'sit'] as const
 // Одноразовые признаки (go: финал знакомства сразу запускает первый текст, аудит 19.11 Б1). Живут в передаче
 // рядом с темой, экран забирает их через takeMakeOnce и тут же стирает: обновление страницы и «Назад» не запускают второй раз

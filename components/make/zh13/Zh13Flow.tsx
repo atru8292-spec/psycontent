@@ -38,7 +38,8 @@ import * as pishu from '@/lib/pishetsya'
 import PishetsyaMetka from '@/components/dashboard/PishetsyaMetka'
 import { dateRu } from '@/lib/billing/pay-texts'
 import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
-import { readMakeParam, takeMakeOnce } from '@/lib/make-handoff'
+import { readMakeParam, takeMakeOnce, pometitZh13Post } from '@/lib/make-handoff'
+import { useRouter } from 'next/navigation'
 import PlanSegodnya, { type PlanDannye, type PlanSlot } from './PlanSegodnya'
 import NedelyaStroka from './NedelyaStroka'
 import GlavnayaSboku, { useShirina1280 } from './GlavnayaSboku'
@@ -291,6 +292,9 @@ export default function Zh13Flow() {
   const [spisokOpen, setSpisokOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const pravkaRef = useRef<HTMLTextAreaElement>(null)
+  const router = useRouter()
+  // открывается свой текст (?post=): пока он грузится, заготовка экрана текста, а не «Главная» (без мигания, 08.12)
+  const [postZhdu, setPostZhdu] = useState(() => typeof window !== 'undefined' && !!readMakeParam('post'))
   const shirokiy = useShirina1280()
   const sohranennaya = useRef<Record<string, string>>({})
   const pravkaNomer = useRef<Record<string, number>>({})
@@ -358,12 +362,13 @@ export default function Zh13Flow() {
     if (post) setIzTekstov(true)
     // свой текст из «Моих текстов» (?post=<id>): сразу результат; старый текст (404) открывает прежний экран (make/page.tsx)
     if (post) fetch(`/api/generate-post/zh13?post=${encodeURIComponent(post)}`).then(async r => {
+      setPostZhdu(false)
       if (r.status === 404) return
       const d = r.ok ? await r.json() : null
       // отметка «Опубликовано» из базы: иначе квадратик пуст у вышедшего текста, и нажатие затерло бы дату (ревью 08.12)
       if (d && typeof d.glavnoe === 'string') { if (typeof d.edited === 'string') sohranennaya.current[d.postId] = d.edited; setVarianty([{ status: 'ready', ...d, vTekste: typeof d.edited === 'string' ? d.edited : d.glavnoe, ...(d.opublikovan ? { otmetka: 'done' } : {}) }]); setIdx(0); setView('result') }
       else setComposeError({ text: 'Не получилось открыть текст. Обнови страницу, он сохранен в «Текстах»' })
-    }).catch(() => setComposeError({ text: 'Не получилось открыть текст. Проверь интернет и обнови страницу' }))
+    }).catch(() => { setPostZhdu(false); setComposeError({ text: 'Не получилось открыть текст. Проверь интернет и обнови страницу' }) })
     // страницу обновили, пока писался текст: показываем ожидание и ждем его (26.11)
     const run = post ? null : readRun()
     if (run) {
@@ -683,6 +688,17 @@ export default function Zh13Flow() {
   }
 
   // ---------- ввод ----------
+  if (view === 'compose' && postZhdu) {
+    return (
+      <div className={`${PAD} xl:max-w-[752px]`} aria-busy="true">
+        <div className="h-4 w-20 rounded bg-brand-soft-2" />
+        <div className="mt-3 h-8 w-3/4 rounded bg-brand-soft-2" />
+        <div className={`mt-5 rounded-[20px] bg-brand-card ${SHADOW} p-5 lg:px-8 lg:py-7 space-y-3`}>
+          <div className="h-5 rounded bg-brand-soft-2" /><div className="h-5 w-11/12 rounded bg-brand-soft-2" /><div className="h-5 w-4/5 rounded bg-brand-soft-2" /><div className="h-5 w-2/3 rounded bg-brand-soft-2" />
+        </div>
+      </div>
+    )
+  }
   // пока план грузится, заготовка карточки «Сегодня» (дизайнер 02.12: мелькал экран «Своя мысль» с темами, по ним уходили мимо плана)
   if (view === 'compose' && plan === undefined && !topic && !mysl.trim()) {
     return (
@@ -714,7 +730,7 @@ export default function Zh13Flow() {
             <PishetsyaMetka place="inline" />
             <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} netTem={planNetTem} spend={spend}
               onWrite={(sl, bezPrigl) => napisat({ kod: sl.kod, first: true, slot: sl, bezPrigl })}
-              onOpen={id => { window.location.href = `/dashboard/make?post=${encodeURIComponent(id)}` }}
+              onOpen={id => { pometitZh13Post(id); router.push(`/dashboard/make?post=${encodeURIComponent(id)}`) }}
               onNext={() => setNezSkryt(true)} onTema={planTema} onFormat={planFormat} onSkip={planSkip} />
             {composeError && !(composeError.limit && noMaterials) && (
               <div role="status" className="mt-4 rounded-2xl bg-brand-card border border-brand-border p-4 text-[15px] text-brand-text">
@@ -892,7 +908,7 @@ export default function Zh13Flow() {
       {/* одна строка: на телефоне знак и «Новая мысль» вместо шапки кабинета (В2); на компьютере знак в меню слева */}
       <div className={`h-14 lg:h-11 flex items-center gap-2 max-lg:-mx-4 max-lg:px-4 max-lg:mb-2 ${bare ? 'max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:bg-brand-bg/95 max-lg:backdrop-blur max-lg:box-content max-lg:pt-[env(safe-area-inset-top)]' : ''} xl:max-w-[1064px]`}>
         {bare && <Image src="/brand/psycont-icon.svg" alt="" width={32} height={32} className="lg:hidden w-8 h-8 shrink-0" />}
-        <button type="button" onClick={() => (izTekstov ? (window.location.href = '/dashboard/post-history') : novayaMysl())} disabled={busy && !izTekstov}
+        <button type="button" onClick={() => (izTekstov ? router.push('/dashboard/post-history') : novayaMysl())} disabled={busy && !izTekstov}
           className="h-11 pl-1 pr-2 lg:-ml-2 inline-flex items-center gap-0.5 text-[15px] font-medium text-brand-text cursor-pointer shrink-0 rounded-xl hover:bg-brand-soft-2 disabled:opacity-40">
           <ChevronLeft className="w-5 h-5" />{izTekstov ? 'Тексты' : 'Новая мысль'}
         </button>
