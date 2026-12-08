@@ -14,6 +14,7 @@
 // прошлые остаются (стрелки и лист «Прошлые варианты»). Каждый формат это 1 текст. Генерация /api/generate-post/zh13.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ChevronLeft, ChevronRight, ChevronDown, Mic, Loader2, Check, MoreHorizontal, ArrowRight, Copy, PenLine } from 'lucide-react'
@@ -40,7 +41,7 @@ import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from 
 import { readMakeParam, takeMakeOnce } from '@/lib/make-handoff'
 import PlanSegodnya, { type PlanDannye, type PlanSlot } from './PlanSegodnya'
 import NedelyaStroka from './NedelyaStroka'
-import GlavnayaSboku from './GlavnayaSboku'
+import GlavnayaSboku, { useShirina1280 } from './GlavnayaSboku'
 import Accent from '@/components/landing/Accent'
 import { Polosa } from './PlanOsnova'
 import FormatList from './FormatList'
@@ -281,6 +282,7 @@ export default function Zh13Flow() {
   const [spisokOpen, setSpisokOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const pravkaRef = useRef<HTMLTextAreaElement>(null)
+  const shirokiy = useShirina1280()
   const sohranennaya = useRef<Record<string, string>>({})
   const [pravkaOsh, setPravkaOsh] = useState(false)
   const [polnost, setPolnost] = useState(false) // «Читать дальше» на телефоне
@@ -349,7 +351,7 @@ export default function Zh13Flow() {
       const d = r.ok ? await r.json() : null
       // отметка «Опубликовано» из базы: иначе квадратик пуст у вышедшего текста, и нажатие затерло бы дату (ревью 08.12)
       if (d && typeof d.glavnoe === 'string') { setVarianty([{ status: 'ready', ...d, ...(d.opublikovan ? { otmetka: 'done' } : {}) }]); setIdx(0); setView('result') }
-      else setComposeError({ text: 'Не получилось открыть текст. Обнови страницу, он сохранен в «Моих текстах»' })
+      else setComposeError({ text: 'Не получилось открыть текст. Обнови страницу, он сохранен в «Текстах»' })
     }).catch(() => setComposeError({ text: 'Не получилось открыть текст. Проверь интернет и обнови страницу' }))
     // страницу обновили, пока писался текст: показываем ожидание и ждем его (26.11)
     const run = post ? null : readRun()
@@ -406,12 +408,17 @@ export default function Zh13Flow() {
   useEffect(() => { setEditing(false); setCopied(false); setVseOpen(false); setPolnost(false) }, [idx])
 
   // поле правки растет под текст (08.12): без внутренней прокрутки, чтобы правка не перестраивала экран
+  const tekstPravki = (() => { const v = varianty[idx]; return v && v.status === 'ready' ? v.edited ?? v.glavnoe : '' })()
   useLayoutEffect(() => {
     const el = pravkaRef.current
     if (!editing || !el) return
+    const y = window.scrollY
+    el.style.minHeight = `${el.offsetHeight}px`
     el.style.height = 'auto'
+    el.style.minHeight = ''
     el.style.height = `${el.scrollHeight}px`
-  })
+    if (window.scrollY !== y) window.scrollTo({ top: y })
+  }, [editing, tekstPravki])
 
   // правка на телефоне: клавиатура кладется поверх, «Готово» держим над ней (тот же прием, что в анкете express)
   useEffect(() => {
@@ -681,9 +688,11 @@ export default function Zh13Flow() {
     // с 1280 справа «Твой блог», последние тексты и голос. Одна зеленая кнопка на экран (в карточке темы)
     const nabrana = plan.nedelya >= (plan.ritm === 4 ? 3 : plan.ritm) && !plan.nezabran
     const kodDnya = (!nezSkryt && plan.nezabran?.kod) || slotCur?.kod || null
+    // переход синхронно (flushSync), фокус в том же жесте: иначе iOS не открывает клавиатуру
     const vMysl = (golosom: boolean) => {
-      setPlanRezhim('mysl'); setMysl(myslPlanDraft.current)
-      if (golosom) { rec.reset(); setVoiceOpen(true) } else setTimeout(() => area.current?.focus(), 50)
+      track('feature_open', { feature: golosom ? 'glavnaya_golosom' : 'glavnaya_svoya' })
+      flushSync(() => { setPlanRezhim('mysl'); setMysl(myslPlanDraft.current); if (golosom) { rec.reset(); setVoiceOpen(true) } })
+      if (!golosom) area.current?.focus()
     }
     return (
       <div className={`${PAD} xl:max-w-[1160px]`}>
@@ -706,10 +715,10 @@ export default function Zh13Flow() {
             {/* своя тема: поле ведет в режим своей мысли (там формат и запись голосом), набранное до «Вернуться» сохранено */}
             {!noMaterials && (
               <div className="mt-4 lg:mt-5">
-                <label htmlFor="gl-svoya" className="block mb-1.5 text-[15px] leading-5 text-brand-text-secondary">{GLAVNAYA_T.svoyaPodpis}</label>
+                <p id="gl-svoya-p" className="mb-1.5 text-[15px] leading-5 text-brand-text-secondary">{GLAVNAYA_T.svoyaPodpis}</p>
                 <div className="h-[52px] lg:h-14 flex items-center rounded-[14px] border border-brand-border bg-brand-card pl-3.5 lg:pl-4 pr-1 focus-within:border-brand-accent">
-                  <input id="gl-svoya" readOnly onFocus={() => vMysl(false)} onClick={() => vMysl(false)} placeholder={GLAVNAYA_T.svoyaPrimer}
-                    className="min-w-0 flex-1 bg-transparent text-[17px] text-brand-text placeholder:text-[#A39A8C] focus:outline-none cursor-text" />
+                  <button type="button" onClick={() => vMysl(false)} aria-labelledby="gl-svoya-p"
+                    className="min-w-0 flex-1 h-full text-left text-[17px] text-[#A39A8C] truncate cursor-text focus:outline-none">{GLAVNAYA_T.svoyaPrimer}</button>
                   <button type="button" onClick={() => vMysl(true)} aria-label={GLAVNAYA_T.svoyaMic}
                     className="w-11 h-11 shrink-0 rounded-xl grid place-items-center text-brand-text hover:bg-brand-soft-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-accent">
                     <Mic className="w-5 h-5" />
@@ -729,9 +738,11 @@ export default function Zh13Flow() {
               </div>
             )}
           </div>
-          <aside className="hidden xl:block pt-[76px]" aria-label={GLAVNAYA_T.blog}>
-            <GlavnayaSboku bol={plan.osnova?.bol || null} razbor={plan.razbor || null} skanMozhno={!!plan.skanMozhno} />
-          </aside>
+          {shirokiy && (
+            <aside className="pt-[76px]" aria-label={GLAVNAYA_T.blog}>
+              <GlavnayaSboku bol={plan.osnova?.bol || null} razbor={plan.razbor || null} skanMozhno={!!plan.skanMozhno} />
+            </aside>
+          )}
         </div>
       </div>
     )
@@ -882,7 +893,7 @@ export default function Zh13Flow() {
             {cur.kod && <p className="mt-1 text-[15px] text-brand-text-secondary">{imyaNaEkrane(cur.kod)}</p>}
             <Ozhidanie key={idx} />
             <p className="mt-4 text-[15px] leading-[22px] text-brand-text-secondary">
-              {slow ? 'Пишется дольше обычного. Текст не потеряется, он появится здесь или в «Моих текстах»' : 'Обычно 20-60 секунд. Можно закрыть вкладку, текст сохранится в «Моих текстах»'}
+              {slow ? 'Пишется дольше обычного. Текст не потеряется, он появится здесь или в «Текстах»' : 'Обычно 20-60 секунд. Можно закрыть вкладку, текст сохранится в «Текстах»'}
             </p>
             {idx > 0 && <button type="button" onClick={() => setIdx(idx - 1)} className={`mt-4 -ml-2 ${BTN_T}`}><ChevronLeft className="w-4 h-4" />Открыть прошлый вариант</button>}
           </div>
@@ -938,8 +949,8 @@ export default function Zh13Flow() {
             {/* во время правки ряд остается на месте: карточка не прыгает (Арина 08.12: «будто перестраивает») */}
             {!karusel && (
               <div className="hidden lg:flex mt-4 flex-wrap items-center gap-2.5">
-                <button type="button" onClick={copyText} className={`${BTN_P} min-w-[220px]`}><Copy className="w-5 h-5" />{copied ? 'Скопировано' : 'Скопировать текст'}</button>
-                <button type="button" onClick={zanovo} disabled={busy || noMaterials} className={BTN_S}>Сделать заново · 1 текст</button>
+                <button type="button" onClick={copyText} className={`${editing ? BTN_S : BTN_P} min-w-[220px]`}><Copy className="w-5 h-5" />{copied ? 'Скопировано' : 'Скопировать текст'}</button>
+                {!editing && <button type="button" onClick={zanovo} disabled={busy || noMaterials} className={BTN_S}>Сделать заново · 1 текст</button>}
               </div>
             )}
 

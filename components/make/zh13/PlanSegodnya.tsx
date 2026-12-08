@@ -12,7 +12,6 @@ import { dozvoleny, type Semka } from '@/lib/kontent-plan/semka'
 import { GLAVNAYA_T, OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 import { NEDELYA } from '@/lib/limit-texts'
 import { track } from '@/lib/track'
-import { usePishu } from '@/lib/pishetsya'
 
 export type PlanSlot = { id: string; tema: string; stroka: string; kod: string; metka: string | null; zapret?: string[]; vid?: string; rubrika?: string; prigl?: boolean }
 export type PlanNezabran = { slot: string; tema: string; stroka: string; kod: string; postId: string; metka: string | null }
@@ -39,8 +38,7 @@ const SHADOW = 'shadow-[0_1px_2px_rgba(59,42,34,.05)]'
 const TIHO = 'h-11 -ml-2 px-2 rounded-xl text-[15px] font-semibold text-brand-text-secondary inline-flex items-center hover:bg-brand-soft-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
 const GRUPPY = [{ vid: 'reels', imya: 'Рилсы' }, { vid: 'carousel', imya: 'Карусели' }, { vid: 'post', imya: 'Посты' }] as const
 
-export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMaterials, busy, zanyat, oshibka, netTem, spend, onWrite, onOpen, onNext, onTema, onFormat, onSkip }: {
-  polosa?: React.ReactNode            // одна полоска-предложение: между карточкой и «Дальше»
+export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, busy, zanyat, oshibka, netTem, spend, onWrite, onOpen, onNext, onTema, onFormat, onSkip }: {
   plan: PlanDannye
   slot: PlanSlot | null               // текущий слот (после «Другая тема» и «Другой формат» уже замененный)
   nezabranSkryt: boolean              // «Написать следующий»: невзятый текст отложен до следующего захода
@@ -61,7 +59,6 @@ export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMate
   const [formatOpen, setFormatOpen] = useState(false)
   // «Убрать в этот раз»: приглашение не встанет в этот текст (сервер проверит, что оно там вообще было)
   const [bezPrigl, setBezPrigl] = useState(false)
-  const pishuSeychas = usePishu().some(p => p.status === 'idet')
   const nez = !nezabranSkryt ? plan.nezabran : null
   const s = nez ? { id: nez.slot, tema: nez.tema, stroka: nez.stroka, kod: nez.kod, metka: nez.metka } : slot
   // новый слот: приглашение снова на месте
@@ -75,7 +72,7 @@ export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMate
   // над темой: рубрика или «на эту неделю хватит»; что происходит, говорит метка на сцене (макет 08.12)
   const verh = nez ? '' : rubrika ? OSNOVA_T.metkaRubrika(rubrika) : nabrana ? PLAN_T.nedelyaNabrana : ''
   const pishetsyaTema = !nez && (plan.pishu || []).includes(s.id)
-  const vera: VeraVid = nez ? 'pokazyvaet' : pishetsyaTema || pishuSeychas ? 'slushaet' : nabrana ? 'raduetsya' : 'privet'
+  const vera: VeraVid = nez ? 'pokazyvaet' : pishetsyaTema ? 'slushaet' : nabrana ? 'raduetsya' : 'privet'
   const metkaSceny = nez ? GLAVNAYA_T.metkaGotovo(tipPo(nez.kod)) : pishetsyaTema ? GLAVNAYA_T.metkaPishetsya : nabrana ? GLAVNAYA_T.metkaNabrana : GLAVNAYA_T.metkaTema
   const f = FORMATY.find(x => x.kod === s.kod)
   const sut = f?.vid === 'reels' ? SUT[s.kod] : ''
@@ -161,7 +158,6 @@ export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMate
         </div>
       </section>
 
-      {polosa}
       <FormatList open={formatOpen} onClose={() => setFormatOpen(false)} tekushiy={s.kod} onPick={k => { if (k) onFormat(k) }} mozhno={mozhno} planKod={slot?.kod || s.kod} tvoi={plan.tvoi || []} bezLicaChip={plan.semka === 'v_kadre'} />
     </>
   )

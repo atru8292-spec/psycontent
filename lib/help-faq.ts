@@ -35,7 +35,7 @@ export const HELP_FAQ: HelpFaqItem[] = [
     q: 'gde',
     title: 'Где мои тексты?',
     answer: ['В разделе «Тексты» в меню. Там лежит все написанное, и найти нужное можно по слову.'],
-    action: { label: 'Открыть мои тексты', href: '/dashboard/post-history' },
+    action: { label: 'Открыть тексты', href: '/dashboard/post-history' },
   },
   {
     q: 'probny',

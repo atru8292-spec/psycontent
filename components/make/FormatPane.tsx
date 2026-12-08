@@ -1,8 +1,8 @@
 'use client'
 
 // Один формат в результате «Написать» (вкладка; вариант А, макеты A6 компьютер и A4 телефон, словарь 17.11).
-// Карточка с текстом и «Описанием», под ней «Скопировать текст», «Поправить», «Уже в блоге». После копирования главная
-// кнопка становится «Уже в блоге», после нажатия «Опубликовано» и «Отменить». «Поправить» открывает лист: Короче,
+// Карточка с текстом и «Описанием», под ней «Скопировать текст», «Поправить», «Отметить как опубликованный». После копирования главная
+// кнопка становится «Отметить как опубликованный», после нажатия «Опубликовано» и «Отменить». «Поправить» открывает лист: Короче,
 // Теплее, Живее, Убрать клише, Править текст, Другой вариант. «Звучит как я» / «Не похоже на меня» справа
 // («Как тебе текст?») на компьютере и под текстом на телефоне. На телефоне действия в липкой панели над нижним меню.
 // Обучение голосу: правки перед копированием уходят в /api/voice-events (как на старом экране).
@@ -227,7 +227,7 @@ export default function FormatPane({ item, onChange, onPublished, onMore, moreCo
     </button>
   )
   const blogBtn = (cls: string) => (
-    <button type="button" onClick={togglePublished} disabled={!postId} className={cls}><Check className="w-4 h-4 shrink-0" /><span className="truncate">Опубликовано</span></button>
+    <button type="button" onClick={togglePublished} disabled={!postId} className={cls}><Check className="w-4 h-4 shrink-0" /><span className="truncate">Отметить как опубликованный</span></button>
   )
   const publishedPill = (cls = '') => (
     <span className={`h-12 pl-3.5 pr-1 rounded-2xl bg-brand-soft-2 inline-flex items-center gap-1.5 min-w-0 ${cls}`} role="status">
@@ -236,7 +236,7 @@ export default function FormatPane({ item, onChange, onPublished, onMore, moreCo
       <button type="button" onClick={togglePublished} className={`ml-auto mr-1.5 shrink-0 ${QUIET_BTN_SM_MUTED}`}>Отменить</button>
     </span>
   )
-  // главная: до копирования «Скопировать текст», после «Уже в блоге», после отметки «Опубликовано» и «Отменить»
+  // главная: до копирования «Скопировать текст», после «Отметить как опубликованный», после отметки «Опубликовано» и «Отменить»
   const primary = (cls: string, pillCls?: string) => published ? publishedPill(pillCls) : copiedOnce ? blogBtn(`${btnP} ${cls}`) : copyBtn(`${btnP} ${cls}`)
   const fixBtn = (cls: string) => <button type="button" onClick={() => setFixOpen(true)} disabled={!postId} className={`${btnO} ${cls}`}>Поправить</button>
   const moreBtn = () => (
@@ -380,13 +380,13 @@ export default function FormatPane({ item, onChange, onPublished, onMore, moreCo
 
       <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Еще">
         <div className="pt-1">
-          {/* «Скопировать текст» и «Уже в блоге» в листе не дублируют кнопки под текстом: на компьютере обе всегда в ряду,
+          {/* «Скопировать текст» и «Отметить как опубликованный» в листе не дублируют кнопки под текстом: на компьютере обе всегда в ряду,
               поэтому тут их нет; на телефоне в панели одна главная, и в листе только та, которой сейчас в панели нет */}
           {(copiedOnce || published) && (
             <button type="button" onClick={() => { copy(); setMoreOpen(false) }} className="lg:hidden w-full h-[52px] text-left text-[16px] text-brand-text cursor-pointer">Скопировать текст</button>
           )}
           {!published && !copiedOnce && postId && (
-            <button type="button" onClick={() => { togglePublished(); setMoreOpen(false) }} className="lg:hidden w-full h-[52px] text-left text-[16px] text-brand-text cursor-pointer">Опубликовано</button>
+            <button type="button" onClick={() => { togglePublished(); setMoreOpen(false) }} className="lg:hidden w-full h-[52px] text-left text-[16px] text-brand-text cursor-pointer">Отметить как опубликованный</button>
           )}
           {postId && !code.startsWith('reels_scenka') && (
             <button type="button" onClick={() => { setMoreOpen(false); otherVariant() }} className="w-full h-[52px] text-left text-[16px] text-brand-text cursor-pointer">Другой вариант</button>

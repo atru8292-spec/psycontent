@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
       const d = await dannyePlana(db, userId, profile)
       // тема уже пишется кнопкой «Написать всю неделю»: второй текст на ту же строку не пишем (ревью 02.12)
       if (nedelyaPishetsya(d.hran.nedelyaPishu) && d.hran.nedelyaPishu!.slots.includes(slot.id)) {
-        return NextResponse.json({ error: 'pishetsya', message: 'Эта тема уже пишется. Текст появится в «Блоге» и в «Моих текстах»' }, { status: 409 })
+        return NextResponse.json({ error: 'pishetsya', message: 'Эта тема уже пишется. Текст появится в «Блоге» и в «Текстах»' }, { status: 409 })
       }
       const o = sobrat(d.vhod)
       // iz (слот очереди до «Другой темы») берем, только если присланного слота в очереди нет: иначе экран мог бы
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
   let zanyal = false
   if (slot) {
     const z = await zanyatSlot(db, userId, slot.id)
-    if (z === 'busy') return NextResponse.json({ error: 'pishetsya', message: 'Эта тема уже пишется. Текст появится в «Блоге» и в «Моих текстах»' }, { status: 409 })
+    if (z === 'busy') return NextResponse.json({ error: 'pishetsya', message: 'Эта тема уже пишется. Текст появится в «Блоге» и в «Текстах»' }, { status: 409 })
     zanyal = z === 'ok'
   }
   const osvobodit = () => (zanyal && slot ? osvoboditSlot(db, userId, slot.id) : Promise.resolve())

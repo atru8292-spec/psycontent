@@ -320,6 +320,15 @@ export const OKNO = {
 const kakSpisok = (xs: string[]) => xs.length <= 1 ? (xs[0] || '') : `${xs.slice(0, -1).join(', ')} и ${xs[xs.length - 1]}`
 const sZagl = (x: string) => x.charAt(0).toUpperCase() + x.slice(1)
 const odinDva = (n: number) => (n === 1 ? 'один' : n === 2 ? 'два' : String(n))
+const pl3 = (n: number, f: [string, string, string]) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? f[0] : a >= 2 && a <= 4 && (b < 12 || b > 14) ? f[1] : f[2] }
+const FORMY: Record<string, [string, string, string]> = { 'Пост': ['пост', 'поста', 'постов'], 'Рилс': ['рилс', 'рилса', 'рилсов'], 'Карусель': ['карусель', 'карусели', 'каруселей'] }
+const TEKST3: [string, string, string] = ['текст', 'текста', 'текстов']
+// «пост и рилс», «2 поста и рилс»: два поста не читаются как один (ревью 08.12)
+const poFormatam = (xs: string[]) => {
+  const n = new Map<string, number>()
+  for (const x of xs) n.set(x, (n.get(x) || 0) + 1)
+  return kakSpisok([...n].map(([t, k]) => { const f = FORMY[t] || [t.toLowerCase(), t.toLowerCase(), t.toLowerCase()]; return k === 1 ? f[0] : `${k} ${pl3(k, f)}` }))
+}
 export const GLAVNAYA_T = {
   zag: 'О чем написать сегодня?',
   zagMark: 'сегодня',
@@ -327,22 +336,23 @@ export const GLAVNAYA_T = {
   zagNabranaMark: 'про запас',
   // vzyato: форматы взятого на неделе («Пост», «Рилс»), dalshe: формат темы дня
   nedelya: (vzyato: string[], ritm: 1 | 2 | 4, dalshe: string): string => {
+    // ритм 4 это «3 или 4 раза»: набрана с трех, «из 4» не пишем (в «Блоге» при трех «на эту неделю хватит»)
     const iz = ritm === 4 ? 3 : ritm
     const n = vzyato.length
-    const est = kakSpisok([...new Set(vzyato.map(x => x.toLowerCase()))])
+    const est = poFormatam(vzyato)
+    const uzhe = `${n} ${pl3(n, TEKST3)}`
     const d = dalshe.toLowerCase()
     if (!n) return d ? `На неделю: ${d}${iz > 1 ? ` и еще ${odinDva(iz - 1)}` : ''}` : 'На этой неделе пока пусто'
     if (n < iz) {
       const vpered = iz - n === 1 && d ? d : `еще ${odinDva(iz - n)}`
       const t = `Есть ${est}, впереди ${vpered}`
-      return t.length > 32 ? `Уже ${n}, впереди ${vpered}` : t
+      return t.length > 32 ? `Уже ${uzhe}, впереди ${vpered}` : t
     }
-    if (ritm === 4 && n <= 4) return `Неделя в ритме: ${n} из 4`
-    if (n === iz) return `Неделя в ритме: ${est}`
+    if (n === iz || (ritm === 4 && n <= 4)) { const t = `Неделя в ритме: ${est}`; return t.length > 34 ? `Неделя в ритме: ${uzhe}` : t }
     const t = `${sZagl(est)}, больше плана`
-    return t.length > 32 ? `Уже ${n}, больше плана` : t
+    return t.length > 32 ? `Уже ${uzhe}, больше плана` : t
   },
-  nedelyaSr: 'Отмечены тексты, которые скопированы или отмечены «Опубликовано»',
+  nedelyaSr: 'Закрашены дни, когда текст скопирован или отмечен «Опубликовано»',
   denVzyat: (xs: string[]) => `есть ${kakSpisok(xs.map(x => x.toLowerCase()))}`,
   denSegodnya: 'сегодня',
   metkaTema: 'Готовая тема',
@@ -351,14 +361,12 @@ export const GLAVNAYA_T = {
   metkaGotovo: (tip: string) => (tip === 'Рилс' ? 'Сценарий готов' : tip === 'Карусель' ? 'Текст для карусели готов' : 'Пост готов'),
   metkaNabrana: 'Тема про запас',
   otkrytTip: (tip: string) => (tip === 'Рилс' ? 'Открыть сценарий' : tip === 'Карусель' ? 'Открыть текст' : 'Открыть пост'),
-  eshe: (tip: string) => `Еще одна тема, ${tip.toLowerCase()}`,
-  napered: (tip: string) => `На следующую неделю, ${tip.toLowerCase()}`,
-  napisatZaranee: 'Написать заранее',
   svoyaPodpis: 'Или своя тема',
   svoyaPrimer: 'Например: тревога после отпуска',
   svoyaMic: 'Наговорить тему голосом',
   blog: 'Твой блог',
-  dlyaKogo: (bol: string) => `Пишешь ${bol.replace(/^Для /, 'для ')}`,
+  // своя фраза не обязана начинаться с «для» (ревью 08.12): тогда «Для кого: ...»
+  dlyaKogo: (bol: string) => (/^для\s/i.test(bol) ? `Пишешь ${bol.replace(/^Для/, 'для')}` : `Для кого: ${bol}`),
   dlyaKogoNet: 'Еще не выбрано, для кого блог.',
   dlyaKogoNetSsylka: 'Выбрать',
   razborEst: 'Разбор Instagram готов',
@@ -369,12 +377,13 @@ export const GLAVNAYA_T = {
   posmotret: 'Посмотреть',
   poslednie: 'Последние тексты',
   vse: 'Все тексты',
-  posledniePusto: 'Здесь появятся посты, рилсы и карусели, которые напишешь. Первый можно начать с темы выше.',
+  posledniePusto: 'Здесь появятся посты, рилсы и карусели, которые напишешь. Первый можно начать с готовой темы.',
   bezTemy: 'Без темы',
   otmetka: 'Опубликовано',
   otmetkaOshibka: 'Отметка не сохранилась. Нажми еще раз',
   golos: 'Голос',
-  golosPravki: (n: number) => `Учтены твои правки в ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'тексте' : 'текстах'}. Новое пишется уже с ними.`,
+  // честно (ревью 08.12): голос пересобирается не после каждой правки, а когда их накопится несколько
+  golosPravki: (n: number) => `Сохранены правки в ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'тексте' : 'текстах'}. Голос обновляется, когда их накопится несколько.`,
   golosNet: 'Правок пока нет. Расскажи о работе голосом или вставь свои посты, и новое будет больше похоже на тебя.',
   golosSsylka: 'Настроить голос',
 }

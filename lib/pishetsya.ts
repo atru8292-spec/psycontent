@@ -106,7 +106,9 @@ export function slova(kod: string | null) {
 // (она закрывала бы кнопку «Написать»): там итог показывает сам экран карточкой в потоке (place inline, ревью 08.12)
 export function vidnaZapis(list: Pishu[], pathname: string | null): Pishu | null {
   if (pathname && pathname.startsWith('/dashboard/make')) return null
-  const r = [...list].reverse()
+  // в «Блоге» запуск из окна темы и так виден в списке («Пишется»): плашку «пишется» не дублируем (ревью 08.12)
+  const vBloge = !!pathname && pathname.startsWith('/dashboard/content-plan')
+  const r = [...list].reverse().filter(x => !(vBloge && x.status === 'idet' && zhivye.has(x.id)))
   return r.find(x => x.status !== 'idet') || r.find(x => x.status === 'idet') || null
 }
 export const itogZapis = (list: Pishu[]): Pishu | null => [...list].reverse().find(x => x.status !== 'idet') || null

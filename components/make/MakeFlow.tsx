@@ -338,8 +338,8 @@ export default function MakeFlow() {
             setGroupId(ev.groupId)
             try {
               const seen: string[] = JSON.parse(localStorage.getItem(TOAST_KEY) || '[]')
-              if (!seen.includes(ev.groupId)) { showToast('Сохранено в «Моих текстах»'); localStorage.setItem(TOAST_KEY, JSON.stringify([...seen.slice(-50), ev.groupId])) }
-            } catch { showToast('Сохранено в «Моих текстах»') }
+              if (!seen.includes(ev.groupId)) { showToast('Сохранено в «Текстах»'); localStorage.setItem(TOAST_KEY, JSON.stringify([...seen.slice(-50), ev.groupId])) }
+            } catch { showToast('Сохранено в «Текстах»') }
           }
           if (ev.type === 'sample') setSampleInfo({ label: String(ev.label || ''), clientStory: !!ev.clientStory })
           if (ev.type === 'error') throw Object.assign(new Error('stream'), { code: ev.code || 'server' })
@@ -504,7 +504,7 @@ export default function MakeFlow() {
               )
             })}
           </ul>
-          {!resumed && <p className="mt-3 text-[14px] text-brand-muted">Можно закрыть вкладку, текст сохранится в «Моих текстах»</p>}
+          {!resumed && <p className="mt-3 text-[14px] text-brand-muted">Можно закрыть вкладку, текст сохранится в «Текстах»</p>}
         </div>
       </div>
       </>
@@ -561,7 +561,7 @@ export default function MakeFlow() {
         {copiedTop ? (
           <span role="status" className="shrink-0 h-9 px-3.5 inline-flex items-center gap-1.5 rounded-full bg-brand-accent text-white text-[14px] font-semibold"><Check className="w-4 h-4" />Скопировано</span>
         ) : groupId ? (
-          <span className="hidden lg:inline-flex shrink-0 items-center gap-1.5 text-[14px] text-brand-text-secondary"><Check className="w-4 h-4 text-brand-accent" />Сохранено в «Моих текстах»</span>
+          <span className="hidden lg:inline-flex shrink-0 items-center gap-1.5 text-[14px] text-brand-text-secondary"><Check className="w-4 h-4 text-brand-accent" />Сохранено в «Текстах»</span>
         ) : null}
       </div>
 

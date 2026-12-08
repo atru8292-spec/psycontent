@@ -134,11 +134,11 @@ export default function VoicePage() {
   // Блог
   const [tg, setTg] = useState('')
   // разбор Instagram по нику (08.12): включен ли и сделан ли; манера из него уже идет в голос (lib/skan/golos.ts)
-  const [insta, setInsta] = useState<{ vklyuchen: boolean; gotov: boolean } | null>(null)
+  const [insta, setInsta] = useState<{ vklyuchen: boolean; gotov: boolean; uchten: boolean; idet: boolean } | null>(null)
   useEffect(() => {
     let on = true
     fetch('/api/skan', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))
-      .then(d => { if (on) setInsta({ vklyuchen: d?.vklyuchen === true, gotov: !!d?.skan?.rezultat }) }).catch(() => {})
+      .then(d => { if (on) setInsta({ vklyuchen: d?.vklyuchen === true, gotov: !!d?.skan?.rezultat, uchten: d?.skan?.golos?.primeneno === true, idet: ['idet', 'razbor'].includes(d?.skan?.status) }) }).catch(() => {})
     return () => { on = false }
   }, [])
   const [importing, setImporting] = useState(false)
@@ -492,9 +492,10 @@ export default function VoicePage() {
         <section className={card}>
           <h2 className="text-lg font-bold text-brand-text">Есть блог</h2>
           {/* Instagram первым (08.12, Арина: «почему тут только Telegram»): разбор по нику уже передает манеру в голос */}
-          {insta?.vklyuchen && (insta.gotov ? (
-            <p className="text-sm text-brand-text leading-relaxed">Манера из Instagram уже учтена.{' '}
-              <a href="/dashboard/razbor" className="font-semibold text-brand-accent underline underline-offset-2">Открыть разбор</a></p>
+          {/* «уже учтена» только когда голос из разбора правда применен (golos.primeneno), ревью 08.12 */}
+          {insta?.vklyuchen && (insta.gotov || insta.idet ? (
+            <p className="text-sm text-brand-text leading-relaxed">{insta.idet && !insta.gotov ? 'Разбор Instagram собирается.' : insta.uchten ? 'Манера из Instagram уже учтена.' : 'Разбор Instagram готов.'}{' '}
+              <a href={insta.gotov ? '/dashboard/razbor' : '/onboarding/blog'} className="font-semibold text-brand-accent underline underline-offset-2">{insta.gotov ? 'Открыть разбор' : 'Посмотреть, как идет'}</a></p>
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-brand-muted leading-relaxed">По разбору Instagram голос подстроится под твою манеру. Публикации читаются по нику, темы не берутся.</p>

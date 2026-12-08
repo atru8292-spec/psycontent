@@ -10,11 +10,23 @@ import { NOT_MATERIAL_FORMAT, formatLabel, toMakeFormat } from '@/components/mak
 import { GLAVNAYA_T } from '@/lib/kontent-plan/teksty'
 import { track } from '@/lib/track'
 
-type Stroka = { id: string; topic: string | null; format: string | null; content: string | null; created_at: string; core?: { thought?: string } | null; published_at?: string | null }
+type Stroka = { id: string; topic: string | null; format: string | null; created_at: string; core?: { thought?: string } | null; published_at?: string | null }
 const KARTA = 'rounded-[20px] bg-brand-card border border-brand-border p-5'
 const SSYLKA = 'shrink-0 min-h-11 -my-3 inline-flex items-center text-[15px] font-semibold text-brand-accent hover:text-brand-accent-hover'
 const den = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
-const nazvanie = (r: Stroka) => String(r.core?.thought || r.topic || (r.content || '').split('\n')[0] || '').trim()
+const nazvanie = (r: Stroka) => String(r.core?.thought || r.topic || '').trim()
+
+// колонка видна с 1280: на телефоне ее не монтируем, чтобы не грузить лишнее (ревью 08.12)
+export function useShirina1280(): boolean {
+  const [da, setDa] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1280px)')
+    const f = () => setDa(mq.matches)
+    f(); mq.addEventListener('change', f)
+    return () => mq.removeEventListener('change', f)
+  }, [])
+  return da
+}
 
 export default function GlavnayaSboku({ bol, razbor, skanMozhno }: {
   bol: string | null
@@ -32,13 +44,14 @@ export default function GlavnayaSboku({ bol, razbor, skanMozhno }: {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user || !on) return
       const [t, v] = await Promise.all([
-        supabase.from('generated_posts').select('id, topic, format, content, created_at, core, published_at')
+        supabase.from('generated_posts').select('id, topic, format, created_at, core, published_at')
           .eq('user_id', user.id).neq('format', NOT_MATERIAL_FORMAT).order('created_at', { ascending: false }).limit(3),
-        supabase.from('voice_events').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('kind', 'edit_pair'),
+        // число текстов с правками (не копирований): один текст, скопированный дважды, это одна правка
+        supabase.from('voice_events').select('post_id').eq('user_id', user.id).eq('kind', 'edit_pair').order('created_at', { ascending: false }).limit(500),
       ])
       if (!on) return
       setTeksty(t.error ? [] : (t.data || []) as Stroka[])
-      setPravok(v.error ? null : v.count ?? 0)
+      setPravok(v.error ? null : new Set((v.data || []).map((x: any) => x.post_id || x.id)).size)
     })()
     return () => { on = false }
   }, [])
@@ -61,11 +74,11 @@ export default function GlavnayaSboku({ bol, razbor, skanMozhno }: {
       <section className={KARTA} aria-labelledby="gl-blog">
         <h2 id="gl-blog" className="text-[17px] leading-[22px] font-semibold text-brand-text">{GLAVNAYA_T.blog}</h2>
         {bol ? <p className="mt-2.5 text-[15px] leading-[21px] text-brand-text">{GLAVNAYA_T.dlyaKogo(bol)}</p>
-          : <p className="mt-2.5 text-[15px] leading-[21px] text-brand-text-secondary">{GLAVNAYA_T.dlyaKogoNet} <Link href="/dashboard/content-plan" className="font-semibold text-brand-accent hover:text-brand-accent-hover">{GLAVNAYA_T.dlyaKogoNetSsylka}</Link></p>}
+          : <p className="mt-2.5 text-[15px] leading-[21px] text-brand-text-secondary">{GLAVNAYA_T.dlyaKogoNet} <Link href="/dashboard/osnova" className="font-semibold text-brand-accent hover:text-brand-accent-hover">{GLAVNAYA_T.dlyaKogoNetSsylka}</Link></p>}
         {(razbor || skanMozhno) && (
           <div className="mt-3.5 pt-3 border-t border-brand-border flex items-center justify-between gap-3 text-[15px]">
             <span className="min-w-0 text-brand-text">{razbor ? GLAVNAYA_T.razborEst : GLAVNAYA_T.razborNet}</span>
-            <Link href={razbor ? "/dashboard/razbor" : "/onboarding/blog"} className={SSYLKA}>{razbor ? GLAVNAYA_T.otkryt : GLAVNAYA_T.razobrat}</Link>
+            <Link href={razbor ? "/dashboard/razbor" : "/onboarding/blog"} onClick={() => track('feature_open', { feature: razbor ? 'glavnaya_razbor' : 'glavnaya_skan' })} className={SSYLKA}>{razbor ? GLAVNAYA_T.otkryt : GLAVNAYA_T.razobrat}</Link>
           </div>
         )}
         {shapka && razbor?.shapka && (
@@ -116,7 +129,7 @@ export default function GlavnayaSboku({ bol, razbor, skanMozhno }: {
         <div className="flex-1 min-w-0">
           <h2 id="gl-golos" className="text-[17px] leading-[22px] font-semibold text-brand-text">{GLAVNAYA_T.golos}</h2>
           <p className="mt-1 text-[15px] leading-5 text-brand-text-secondary">{pravok ? GLAVNAYA_T.golosPravki(pravok) : GLAVNAYA_T.golosNet}</p>
-          <Link href="/dashboard/voice" className="mt-2 min-h-11 -mb-2 inline-flex items-center text-[15px] font-semibold text-brand-accent hover:text-brand-accent-hover">{GLAVNAYA_T.golosSsylka}</Link>
+          <Link href="/dashboard/voice" onClick={() => track('feature_open', { feature: 'glavnaya_golos' })} className="mt-2 min-h-11 -mb-2 inline-flex items-center text-[15px] font-semibold text-brand-accent hover:text-brand-accent-hover">{GLAVNAYA_T.golosSsylka}</Link>
         </div>
       </section>
     </div>

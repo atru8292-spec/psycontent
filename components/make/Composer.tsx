@@ -323,7 +323,7 @@ export default function Composer({ firstTime, topics, busy, onSubmit, initialTex
 
   const spend = materials ? spendLine(materials, formats.length, until) : ''
   const deskHint = `Около минуты${spend ? ` · ${lowerFirst(spend)}` : ''}`
-  const phoneHint = spend || (materials ? '' : 'Около минуты, текст сохранится в «Моих текстах»')
+  const phoneHint = spend || (materials ? '' : 'Около минуты, текст сохранится в «Текстах»')
   // кнопка на телефоне прилипает над нижним меню (56 px); пока печатают (меню уехало) или тексты закончились, стоит в потоке
   const stick = !typing && !noMaterials
   // на платном заголовок блока выше уже говорит «Тексты этого месяца закончились», на кнопке не повторяем

@@ -35,7 +35,7 @@ type Card = { key: string; title: string; date: string; motive: boolean; draft: 
 
 const STATUS = [
   { id: 'all', label: 'Все' },
-  { id: 'unpublished', label: 'Еще не в блоге' },
+  { id: 'unpublished', label: 'Не опубликовано' },
   { id: 'mine', label: 'Понравились' },
 ] as const
 type Status = typeof STATUS[number]['id']
