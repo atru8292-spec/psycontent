@@ -1,5 +1,6 @@
 // Контент-план v2 (01.12): карточка «Сегодня» на «Написать» и «Весь план». План собирает код (lib/kontent-plan),
 // без модели и без траты лимита. Хранятся только пропуски и ритм. Выключен, пока KONTENT_PLAN не v2.
+import { skanDlya } from '@/lib/skan/flag'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getSessionUser } from '@/lib/auth'
@@ -25,7 +26,7 @@ async function profil(db: ReturnType<typeof admin>, userId: string) {
 // «Основа блога» для экранов: фраза, куда записываться, приглашения, рубрика; когда показать карточку «Для кого твой
 // блог» (после первого взятого текста, «Позже» повторяет через 2 текста, не больше 2 показов, критик 01.12) и когда
 // предложить рубрику (после 3 текстов по плану на боль). Грани на экран не идут
-function osnovaDlyaEkrana(d: Awaited<ReturnType<typeof dannyePlana>>) {
+function osnovaDlyaEkrana(d: Awaited<ReturnType<typeof dannyePlana>>, razborVidno = false) {
   const os: Osnova = d.hran.osnova || {}
   const n = d.vhod.nTekstov
   const pz = os.pozzhe
@@ -47,6 +48,8 @@ function osnovaDlyaEkrana(d: Awaited<ReturnType<typeof dannyePlana>>) {
       priglasheniya: estKudaZapis(os.zapis) ? (os.priglasheniya?.length ? os.priglasheniya : [0, 1, 2]).map((_, i) => strokaPriglasheniya(os, i)).filter(Boolean) : [],
     },
     bolKartochka, rubrikaPredlozhenie, profil, polosa,
+    // разбор блога по нику (07.12): строка в «Блоге» ведет на полный разбор, только когда он собран
+    razbor: razborVidno && d.hran.skan?.rezultat ? { nik: d.hran.skan.nik } : null,
     // форматы, которые психологу заходят (опубликованы, в избранном, «мое»)
     tvoi: Object.entries(d.vhod.lichno).filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1]).map(([k]) => k).slice(0, 3),
   }
@@ -88,7 +91,7 @@ export async function GET() {
     if (!p) return NextResponse.json({ v2: true, segodnya: null, nezabran: null, dalshe: [], vse: [], nedelya: 0, ritm: 2, semka: 'bez_lica' })
     const d = await dannyePlana(db, user.id, p)
     const o = sobrat(d.vhod)
-    return NextResponse.json({ v2: true, segodnya: o.segodnya, nezabran: o.nezabran, dalshe: o.dalshe, vse: o.vse, nedelya: d.nedelya, nedelyaSpisok: d.nedelyaSpisok, nedelyaNachalo: d.nedelyaNachalo, napisanoNedeli: d.napisanoNedeli, ...nedelyaPishuDlyaEkrana(d.hran), ritm: d.hran.ritm, semka: d.vhod.semka, ...osnovaDlyaEkrana(d) })
+    return NextResponse.json({ v2: true, segodnya: o.segodnya, nezabran: o.nezabran, dalshe: o.dalshe, vse: o.vse, nedelya: d.nedelya, nedelyaSpisok: d.nedelyaSpisok, nedelyaNachalo: d.nedelyaNachalo, napisanoNedeli: d.napisanoNedeli, ...nedelyaPishuDlyaEkrana(d.hran), ritm: d.hran.ritm, semka: d.vhod.semka, ...osnovaDlyaEkrana(d, skanDlya(user.email)) })
   } catch (e) {
     console.error('plan v2 get:', errTag(e))
     return NextResponse.json({ error: 'server_error' }, { status: 500 })

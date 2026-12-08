@@ -19,7 +19,7 @@ const OP_RU: [RegExp, string][] = [
   [/^generate_post_simple/, 'текст'], [/^generate_post_cut/, 'ножницы'], [/^generate_post_core/, 'суть'], [/^generate_post_cover/, 'обложка'],
   [/^generate_post_hooks/, 'заходы'], [/^generate_post_(plan|text|pick|check|fix|set_fix)/, 'полная цепочка'], [/^generate_post$/, 'текст, старый путь'],
   [/^carousel_layout/, 'раскладка карусели'], [/^sample_parse/, 'разбор образца'], [/^voice_core/, 'слепок голоса'], [/^rewrite_post/, 'черновик'],
-  [/^research_topics/, 'ресерч тем'], [/^generate_content_plan/, 'контент-план'], [/^archetype_story/, 'архетип'], [/^generate_(reels|hooks|carousel)/, 'старые генераторы'],
+  [/^skan_/, 'разбор блога'], [/^research_topics/, 'ресерч тем'], [/^generate_content_plan/, 'контент-план'], [/^archetype_story/, 'архетип'], [/^generate_(reels|hooks|carousel)/, 'старые генераторы'],
 ]
 const ERROR_RU: Record<string, string> = {
   format_failed: 'формат не собрался', server: 'сбой сервера', sample_failed: '«так же»: образец не прочитался',

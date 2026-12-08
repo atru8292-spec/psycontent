@@ -161,6 +161,7 @@ export const OSNOVA_T = {
   nastrBol: 'Для кого твой блог',
   nastrBolNet: 'Еще не выбрано',
   nastrProfil: 'Профиль в Instagram',
+  razborBloga: 'Разбор твоего блога',
   nastrProfilPod: 'Шапка и «Актуальное»',
 }
 

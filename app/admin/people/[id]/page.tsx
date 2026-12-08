@@ -9,6 +9,8 @@ import { RISK_LEVEL_RU, reasonText, fmtNum, plural } from '@/lib/analytics/defin
 import { FEATURE_RU, formatRu, opRu, srcRu, voiceKindRu, timelineLine, onbStepRu, textUsageRu } from '@/lib/analytics/admin-view'
 import { loadPersonExit, type PersonExit } from '@/lib/analytics/admin-a2'
 import { PersonExitSection } from '@/components/admin/ExitBlocks'
+import { loadSkanChelovek } from '@/lib/analytics/admin-skan'
+import { SkanChelovekSection } from '@/components/admin/SkanBlocks'
 import { Card, Section, RiskPill, StatusBadge, PageHead, DownloadLink, LoadError, Bar, href, rub, when, dayKey, dayLabel, timeOf, duration } from '@/components/admin/ui'
 
 type Params = Promise<{ id: string }>
@@ -22,7 +24,7 @@ export default async function PersonPage({ params, searchParams }: { params: Par
   const o = optsFrom(sp)
   const tz = adminTz()
   const now = new Date()
-  const [r, ex] = await Promise.all([loadPerson(o, id), loadPersonExit(o, id)])
+  const [r, ex, sk] = await Promise.all([loadPerson(o, id), loadPersonExit(o, id), loadSkanChelovek(o, id)])
   if (r.error) return <><Back o={o} /><div className="mt-4"><LoadError kind={r.error} /></div></>
   if (!r.data) notFound()
   const p = r.data
@@ -38,6 +40,7 @@ export default async function PersonPage({ params, searchParams }: { params: Par
         <div className="contents lg:block lg:order-2 lg:space-y-4">
           <div className="order-1"><Onboarding p={p} /></div>
           <ExitBlock d={ex.data} error={ex.error} tz={tz} now={now} />
+          {sk.error ? <div className="order-2"><Section title="Блог"><LoadError kind={sk.error} /></Section></div> : sk.data && <div className="order-2"><SkanChelovekSection d={sk.data} tz={tz} now={now} /></div>}
           <div className="order-4"><Uses p={p} /></div>
           <div className="order-5"><Voice p={p} /></div>
           <div className="order-6"><Money p={p} /></div>

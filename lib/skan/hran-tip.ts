@@ -16,7 +16,7 @@ export type SkanHran = {
   profil?: { nik: string; imya: string; shapka: string; podpischiki: number; avatar?: string; ssylki: { url: string; podpis: string }[]; biznesKategoriya: string | null }
   rezultat?: Record<string, unknown>   // разбор для экрана (fakty, razbor, pohvala, plitki, shapka, podskazki, posty)
   chernovik?: { format: string; formatImya: string; tema: string; nadpis: string; glavnoe: string; podpis: string }
-  golos?: { obrazcy: { text: string; kind: 'speech' | 'pasted_post' }[]; voiceCore?: string; primeneno?: number }
+  golos?: { obrazcy: { text: string; kind: 'speech' | 'pasted_post' }[]; voiceCore?: string; primeneno?: number; zanyato?: number; zapisany?: boolean }
   cel?: string[]
 }
 export const SKAN_V_SUTKI = 3

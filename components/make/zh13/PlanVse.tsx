@@ -143,6 +143,7 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
         <Stroka href="/dashboard/osnova/profil" zag={OSNOVA_T.nastrProfil}
           sost={plan.profil?.sobrano ? OSNOVA_T.profilGotovo(plan.profil.gotovo) : OSNOVA_T.profilNe}
           deystvie={plan.profil?.sobrano ? OSNOVA_T.otkryt : OSNOVA_T.polosaProfilK} />
+        {plan.razbor && <Stroka href="/dashboard/razbor" zag={OSNOVA_T.razborBloga} sost={`@${plan.razbor.nik}`} deystvie={OSNOVA_T.otkryt} />}
       </div>
 
       <section className="mt-7" aria-labelledby="plan-zag">

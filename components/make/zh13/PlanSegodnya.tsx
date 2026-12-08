@@ -27,6 +27,7 @@ export type PlanDannye = {
   bolKartochka?: boolean
   polosa?: 'bol' | 'profil' | 'rubrika' | null
   profil?: { sobrano: boolean; gotovo: number }
+  razbor?: { nik: string } | null
   tvoi?: string[]
   rubrikaPredlozhenie?: { imya: string; kak: string; kod: string } | null
 }
