@@ -17,7 +17,6 @@ import SubscriptionCard from '@/components/SubscriptionCard'
 import DeleteAccount from '@/components/DeleteAccount'
 import HelpCard from '@/components/dashboard/HelpCard'
 import AddToHome from '@/components/dashboard/AddToHome'
-import { DocsLine } from '@/components/site/SiteFooter'
 import { ARCHETYPES, ARCHETYPE_ACCENT, archetypeLabel, flexibleLine, getArchetypeSelectionFromProfile, type ArchetypeSelection } from '@/lib/archetypes'
 import { ArchetypeGlyph, FlexibleGlyph } from '@/lib/archetype-glyphs'
 import { isMaterials } from '@/lib/limit-texts'
@@ -175,20 +174,8 @@ export default function SettingsPage() {
 
       {status === 'ready' && (
         <div className="mt-5 lg:mt-7 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto_1fr] gap-4 lg:gap-x-10 items-start">
-          {/* ── Тариф: телефон первым блоком, компьютер справа сверху ── */}
-          <SubscriptionCard className="order-1 lg:col-start-2 lg:row-start-1"
-            planCode={summary?.plan?.code} planName={summary?.plan?.name} materials={materials}
-            tariffsOpen={tariffsOpen} onToggleTariffs={toggleTariffs} />
-
-          {/* ── Витрина тарифов: под блоком тарифа на телефоне, во всю ширину внизу на компьютере ── */}
-          {tariffsOpen && (
-            <section id="tariff-list" aria-label="Тарифы" className="order-2 lg:col-span-2 lg:row-start-4 scroll-mt-20 lg:mt-6">
-              <TariffSection currentCode={summary?.plan?.code} paymentsOn={summary?.paymentsOn === true} manual={summary?.autopay === false} />
-            </section>
-          )}
-
           {/* ── Голос, Практика, Карусели ── */}
-          <div className="order-3 lg:col-start-1 lg:row-start-1 lg:row-span-3 min-w-0">
+          <div className="order-1 lg:col-start-1 lg:row-start-1 lg:row-span-3 min-w-0">
             {desk ? (
               <div className="space-y-4">
                 <Card id="voice" title="Голос" status={voiceStatus} action={<Link href="/dashboard/voice" className={BTN_SM}>Открыть</Link>}>
@@ -229,6 +216,18 @@ export default function SettingsPage() {
             )}
           </div>
 
+          {/* ── Тариф: на телефоне после голоса и практики (08.12: пришла поправить голос, первым видит деньги), компьютер справа сверху ── */}
+          <SubscriptionCard className="order-2 lg:col-start-2 lg:row-start-1"
+            planCode={summary?.plan?.code} planName={summary?.plan?.name} materials={materials}
+            tariffsOpen={tariffsOpen} onToggleTariffs={toggleTariffs} />
+
+          {/* ── Витрина тарифов: под блоком тарифа на телефоне, во всю ширину внизу на компьютере ── */}
+          {tariffsOpen && (
+            <section id="tariff-list" aria-label="Тарифы" className="order-3 lg:col-span-2 lg:row-start-4 scroll-mt-20 lg:mt-6">
+              <TariffSection currentCode={summary?.plan?.code} paymentsOn={summary?.paymentsOn === true} manual={summary?.autopay === false} />
+            </section>
+          )}
+
           {/* ── Аккаунт (компьютер справа под тарифом) ── */}
           {desk && (
             <Card id="account" title="Аккаунт" status={email} className="order-4 lg:col-start-2 lg:row-start-2">
@@ -238,8 +237,7 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* оферта, политика и cookie одной строкой, без реквизитов (они на оплате, лендинге и в /offer) */}
-      {status === 'ready' && <DocsLine className="mt-8 pb-6" />}
+      {/* документы с 08.12 в «Помощи» (план «Кабинет заново»: в «Настройках» строка была непонятна зачем) */}
     </div>
   )
 }

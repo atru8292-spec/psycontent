@@ -10,6 +10,7 @@
 // Кнопка никогда не неактивна и без спиннера. После нажатия метка потрачена, через секунду в фоне берем новую.
 // Вернулась на вкладку, а метке больше 20 ч: тоже берем новую.
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { DocsLine } from '@/components/site/SiteFooter'
 import Link from 'next/link'
 import { ChevronDown, Send } from 'lucide-react'
 import { useFeatureOpen } from '@/lib/analytics/hooks'
@@ -159,6 +160,10 @@ export default function HelpPage() {
 
       <h2 className="mt-8 text-[20px] leading-7 font-semibold text-brand-text">Частые вопросы</h2>
       <HelpFaq />
+
+      {/* документы (08.12 перенесены сюда из «Настроек») */}
+      <h2 className="mt-8 text-[20px] leading-7 font-semibold text-brand-text">Документы</h2>
+      <DocsLine className="mt-3 pb-6" />
     </div>
   )
 }

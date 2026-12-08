@@ -7,6 +7,7 @@ import { STATUS_RU, type Status } from './definitions'
 import type { PersonRow, TimelineItem, Period } from './admin-types'
 
 export const FEATURE_RU: Record<string, string> = {
+  pishetsya_open: 'Готовый текст с плашки «пишется»',
   ideas: 'Темы, идеи', plan: 'Темы, план', voice: 'Голос', sozhe: 'Сделать так же', texts: 'Мои тексты',
   carousel_design: 'Оформление карусели', archetype_test: 'Тест-архетип', passport: 'Бренд-паспорт', help: 'Помощь',
 }

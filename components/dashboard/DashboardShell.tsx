@@ -12,6 +12,8 @@ import ScreenTracker from '@/components/analytics/ScreenTracker'
 import { isMaterials, TARIFF_HREF, END, type Materials } from '@/lib/limit-texts'
 import { dateRu } from '@/lib/billing/pay-texts'
 import { QUIET_BTN } from '@/lib/ui-classes'
+import PishetsyaMetka from './PishetsyaMetka'
+import { usePishu, vidnaZapis } from '@/lib/pishetsya'
 
 // Меню кабинета, вариант А (макеты A1, A2, A8, A11; 17.11). Один набор пунктов для всех: «Написать», «Темы»,
 // «Мои тексты», «Настройки», внизу «Помощь». Старые экраны (карусели, хуки, рилс, рерайт, анализ конкурента,
@@ -20,7 +22,7 @@ import { QUIET_BTN } from '@/lib/ui-classes'
 type NavItem = { icon: typeof PenLine; label: string; href: string; also: string[] }
 const NAV: NavItem[] = [
   { icon: PenLine, label: 'Написать', href: '/dashboard/make', also: ['/dashboard/post-generator'] },
-  { icon: Lightbulb, label: 'Темы', href: '/dashboard/content-plan', also: ['/dashboard/research', '/dashboard/osnova'] },
+  { icon: Lightbulb, label: 'Темы', href: '/dashboard/content-plan', also: ['/dashboard/research', '/dashboard/osnova', '/dashboard/razbor'] },
   { icon: List, label: 'Мои тексты', href: '/dashboard/post-history', also: [] },
   { icon: User, label: 'Настройки', href: '/dashboard/settings', also: ['/dashboard/voice', '/dashboard/edit-profile', '/dashboard/pomosch'] },
 ]
@@ -78,6 +80,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const pathname = usePathname()
   // Пока поле ввода в фокусе, таб-бар уезжает вниз: на iPhone клавиатура и так съедает пол-экрана
   const [typing, setTyping] = useState(false)
+  // плашка «пишется» над нижним меню телефона: пока видна, низ экрана отодвигаем, чтобы она ничего не закрывала
+  const pishuVidna = !!vidnaZapis(usePishu(), pathname)
   useEffect(() => {
     const isField = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'color', 'file', 'range'].includes((t as HTMLInputElement).type)) || t.isContentEditable)
     const on = (e: FocusEvent) => { if (isField(e.target)) setTyping(true) }
@@ -235,6 +239,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         </nav>
 
         <div className={`mt-auto ${slim ? 'flex flex-col items-center gap-1' : ''}`}>
+          {/* текст пишется или готов, когда человек ушел с «Написать» (lib/pishetsya) */}
+          {!slim && <PishetsyaMetka place="menu" />}
           {/* остаток: на компьютере один раз, здесь; в режиме фокуса и в свернутом меню его нет */}
           {!slim && materials && <MenuBalance m={materials} until={paidUntil} pay={energy?.paymentsOn === true} />}
 
@@ -260,7 +266,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       </aside>
 
       {/* ─── Основной контент ─── */}
-      <main className={`flex-1 min-w-0 min-h-dvh lg:pb-0 ${onPay || bare ? 'pb-0' : 'pb-[calc(56px+env(safe-area-inset-bottom)+16px)]'} ${slim ? 'lg:ml-[72px]' : 'lg:ml-[240px]'}`}>
+      <main className={`flex-1 min-w-0 min-h-dvh lg:pb-0 ${onPay || bare ? 'pb-0' : pishuVidna ? 'pb-[calc(56px+env(safe-area-inset-bottom)+96px)]' : 'pb-[calc(56px+env(safe-area-inset-bottom)+16px)]'} ${slim ? 'lg:ml-[72px]' : 'lg:ml-[240px]'}`}>
         {/* Шапка телефона: только знак. Остатка тут нет (он под кнопкой «Написать» и в «Настройках»), выход в «Настройках» */}
         {!bare && <header className="lg:hidden sticky top-0 z-30 bg-brand-bg/90 backdrop-blur h-14 box-content pt-[env(safe-area-inset-top)] flex items-center px-4">
           <Link href={homeHref} aria-label="PsyCont" className="h-11 flex items-center">
@@ -278,6 +284,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         {legal && <LegalLine className="mx-auto w-full max-w-5xl px-4 pt-10 pb-6 md:px-6 lg:px-12" />}
       </main>
 
+      {!onPay && !bare && <PishetsyaMetka place="float" deskToo={slim} hidden={typing} />}
       {/* ─── Нижнее меню (телефон): 4 пункта с подписями, высота 56 px (на нее опираются липкие панели MakeFlow и FormatPane). Пока поле в фокусе, уезжает вниз (z: меню 40, листы 50, тост 60) ─── */}
       {!onPay && !bare && (
         <nav aria-label="Разделы" className={`lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-brand-card border-t border-brand-border flex h-14 box-content pb-[env(safe-area-inset-bottom)] transition-transform duration-150 motion-reduce:transition-none ${typing ? 'translate-y-full' : ''}`}

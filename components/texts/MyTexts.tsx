@@ -4,12 +4,13 @@
 // Одна мысль = одна строка: материалы одного запуска сведены по group_id (старые без группы идут по одному).
 // Компьютер (от lg): список слева около 420 px, открытый текст справа (TextView) с вкладками форматов мысли.
 // Телефон: список, тап открывает мысль на экране результата (/dashboard/make?post=<id>&f=<формат>).
-// В строке отметка «Уже в блоге» (зона 44 px), после нажатия строка «Опубликовано» с «Отменить».
+// В строке отметка квадратиком «Опубликовано» (зона 44 px), после нажатия строка «Отмечено, текст в блоге» с «Отменить».
 // Хуки не показываем (отфильтрованы в запросе). Доработанный черновик (rewrite_*) это текст (12.11):
 // в строке видно, что вышло (пост, карусель, рилс, сторис), и метка «из черновика».
 
 import { useFeatureOpen } from '@/lib/analytics/hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { usePishu } from '@/lib/pishetsya'
 import { useRouter } from 'next/navigation'
 import { Search, Check, Loader2, ChevronDown } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -50,6 +51,9 @@ function formatsLine(rows: TextRow[]): string {
 }
 const isDesk = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
 
+// подпись отметки «текст вышел в блоге»: без рода автора (Арина 08.12: «Выложила» не годится мужчинам)
+export const OTMETKA = { label: 'Опубликовано' }
+
 export default function MyTexts() {
   const router = useRouter()
   const [rows, setRows] = useState<TextRow[] | null>(null)
@@ -65,6 +69,16 @@ export default function MyTexts() {
   const fmtRef = useRef<HTMLDivElement>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useFeatureOpen('texts')
+  // текст дописался, пока человек здесь (ушел с «Написать»): список перечитываем, новый текст встает первым
+  // перечитываем только когда готовых стало больше уже после открытия экрана (гидратация не в счет, ревью 08.12)
+  const gotovyh = usePishu().filter(p => p.status === 'gotovo').length
+  const [perechitat, setPerechitat] = useState(0)
+  const bylo = useRef<{ n: number; t: number } | null>(null)
+  useEffect(() => {
+    const b = bylo.current
+    if (b && gotovyh > b.n && Date.now() - b.t > 1500) setPerechitat(x => x + 1)
+    bylo.current = { n: gotovyh, t: b?.t ?? Date.now() }
+  }, [gotovyh])
 
   useEffect(() => {
     let on = true
@@ -79,7 +93,7 @@ export default function MyTexts() {
       setRows((data || []) as TextRow[])
     })()
     return () => { on = false }
-  }, [router])
+  }, [router, perechitat])
 
   // выпадающий список форматов закрывается кликом мимо и Escape
   useEffect(() => {
@@ -192,13 +206,14 @@ export default function MyTexts() {
             {c.draft && ' · из черновика'}
           </span>
         </button>
-        <button type="button" role="switch" aria-checked={c.published} onClick={() => toggleCard(c)}
-          aria-label={c.published ? `«${c.title.slice(0, 60)}» уже в блоге. Снять отметку` : `Отметить «${c.title.slice(0, 60)}»: уже в блоге`}
-          title={c.published ? 'Уже в блоге. Нажми, чтобы снять отметку' : 'Отметить: уже в блоге'}
-          className="w-11 h-11 mr-1.5 shrink-0 inline-flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-accent">
-          <span className={`w-7 h-7 rounded-full inline-flex items-center justify-center ${c.published ? 'bg-brand-accent text-white' : 'border-[1.5px] border-brand-border text-brand-border'}`}>
-            <Check className="w-4 h-4" aria-hidden="true" />
+        {/* отметка «вышел в блоге» квадратиком с подписью (08.12: пустой кружок без подписи был непонятен;
+            подпись без рода автора, текст в OTMETKA) */}
+        <button type="button" role="checkbox" aria-checked={c.published} onClick={() => toggleCard(c)}
+          className="h-11 mr-1 shrink-0 inline-flex items-center gap-2 rounded-xl px-2.5 cursor-pointer hover:bg-brand-soft-2 focus-visible:outline-2 focus-visible:outline-brand-accent">
+          <span aria-hidden className={`w-5 h-5 rounded-[6px] inline-flex items-center justify-center ${c.published ? 'bg-brand-accent text-white' : 'border-[1.5px] border-brand-muted bg-brand-card'}`}>
+            {c.published && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
           </span>
+          <span className={`text-[13px] leading-[18px] ${c.published ? 'text-brand-text' : 'text-brand-muted'}`}>{OTMETKA.label}<span className="sr-only">: {c.title.slice(0, 60)}</span></span>
         </button>
       </li>
     )
@@ -253,7 +268,7 @@ export default function MyTexts() {
         <div aria-live="polite">
           {undo && (
             <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-brand-card border border-brand-border pl-4 pr-2 py-1 text-[15px] text-brand-text">
-              <span className="inline-flex items-center gap-2"><Check className="w-4 h-4 text-brand-accent" aria-hidden="true" />Опубликовано</span>
+              <span className="inline-flex items-center gap-2"><Check className="w-4 h-4 text-brand-accent" aria-hidden="true" />Отмечено, текст в блоге</span>
               <button type="button" onClick={undoLast} className={QUIET_BTN_SM_MUTED}>Отменить</button>
             </div>
           )}

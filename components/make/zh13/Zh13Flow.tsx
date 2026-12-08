@@ -33,6 +33,8 @@ import { track } from '@/lib/track'
 import { goalFirst, prepareFirsts } from '@/lib/metrika'
 import { isMaterials, spendLine, shagov, END, NEDELYA, TARIFF_HREF, TRIAL_SPEND, type Materials } from '@/lib/limit-texts'
 import { GOING, RUN_WAIT_MS, newRunId, sleepMs, zhdatTekst, type Run } from '@/lib/zh13-zapusk'
+import * as pishu from '@/lib/pishetsya'
+import PishetsyaMetka from '@/components/dashboard/PishetsyaMetka'
 import { dateRu } from '@/lib/billing/pay-texts'
 import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { readMakeParam, takeMakeOnce } from '@/lib/make-handoff'
@@ -50,7 +52,7 @@ type Ready = {
   // выбранный формат, замененный из-за мыслей о смерти (01.12, решение Арины: показывать почему)
   zamenaS?: string | null
   // после копирования или сохранения слайдов: строка «Уже в блоге? Отметь»
-  vzyat?: boolean; otmetka?: 'busy' | 'done' | 'fail'
+  vzyat?: boolean; otmetka?: 'busy' | 'done' | 'fail' | 'fail_snyat'
 }
 type Variant = Ready | { status: 'pending'; kod: string | null } | { status: 'failed'; kod: string | null; error: string; limit?: boolean; zanovo?: boolean; fromPostId?: string }
 
@@ -231,6 +233,9 @@ export default function Zh13Flow() {
   // текущий запуск и отмена опроса при уходе с экрана: результат старого опроса не трогает новый запуск
   const runRef = useRef<string | null>(null)
   const pollAbort = useRef<AbortController | null>(null)
+  // экран открыт: итог запуска человек видит здесь; после ухода его покажет оболочка (lib/pishetsya)
+  const zhivoyRef = useRef(true)
+  useEffect(() => { zhivoyRef.current = true; return () => { zhivoyRef.current = false } }, [])
   useEffect(() => () => pollAbort.current?.abort(), [])
   const [formatKod, setFormatKod] = useState<string | null>(null)
   const [formatOpen, setFormatOpen] = useState(false)
@@ -314,19 +319,24 @@ export default function Zh13Flow() {
     if (post) fetch(`/api/generate-post/zh13?post=${encodeURIComponent(post)}`).then(async r => {
       if (r.status === 404) return
       const d = r.ok ? await r.json() : null
-      if (d && typeof d.glavnoe === 'string') { setVarianty([{ status: 'ready', ...d }]); setIdx(0); setView('result') }
+      // отметка «Опубликовано» из базы: иначе квадратик пуст у вышедшего текста, и нажатие затерло бы дату (ревью 08.12)
+      if (d && typeof d.glavnoe === 'string') { setVarianty([{ status: 'ready', ...d, ...(d.opublikovan ? { otmetka: 'done' } : {}) }]); setIdx(0); setView('result') }
       else setComposeError({ text: 'Не получилось открыть текст. Обнови страницу, он сохранен в «Моих текстах»' })
     }).catch(() => setComposeError({ text: 'Не получилось открыть текст. Проверь интернет и обнови страницу' }))
     // страницу обновили, пока писался текст: показываем ожидание и ждем его (26.11)
     const run = post ? null : readRun()
     if (run) {
       runRef.current = run.id
+      pishu.zhdetStranica(run.id)
       const ac = new AbortController()
       pollAbort.current = ac
       setVarianty([{ status: 'pending', kod: null }]); setIdx(0); setView('result')
       void zhdatTekst(run, ac.signal).then(d => {
-        if (ac.signal.aborted || runRef.current !== run.id) return
+        // ушла с экрана, не дождавшись: дальше ждет метка оболочки
+        if (ac.signal.aborted) { pishu.peredat(run.id); return }
+        if (runRef.current !== run.id) return
         clearRun(run.id)
+        pishu.ubrat(run.id)
         if (d) { setVarianty([{ status: 'ready', ...d }]); refreshMe?.() }
         else { setVarianty([]); setView('compose'); setComposeError({ text: `${SBOY} Попробуй через минуту` }) }
       })
@@ -393,6 +403,14 @@ export default function Zh13Flow() {
     const run: Run = { t: Date.now(), id: newRunId() }
     runRef.current = run.id
     markRun(run)
+    pishu.nachat(run.id, opts.kod)
+    // итог для плашки «пишется», если человек ушел с экрана: sboy (ошибка сервера, не списано), otkaz (лимит,
+    // план обновился, нужен факт: только строка сервера), nevedomo (обрыв: сервер мог дописать и списать)
+    const itog = (postId: string | null, vid: 'sboy' | 'otkaz' | 'nevedomo' = 'sboy', text = '') => {
+      if (zhivoyRef.current) pishu.ubrat(run.id)
+      else if (postId) pishu.gotovo(run.id, postId)
+      else pishu.oshibka(run.id, vid, text)
+    }
     // ответ оборвался, а текст мог дописаться: ждем ровно этот запуск до 4 минут, только потом сбой
     const iskat = async (): Promise<boolean> => {
       pollAbort.current?.abort()
@@ -401,6 +419,7 @@ export default function Zh13Flow() {
       const d = await zhdatTekst(run, ac.signal)
       if (!d || runRef.current !== run.id || ac.signal.aborted) return false
       clearRun(run.id)
+      itog(typeof d.postId === 'string' ? d.postId : null)
       setVarianty(prev => prev.map((x, i) => (i === pos ? { status: 'ready', ...d } : x)))
       refreshMe?.()
       return true
@@ -426,8 +445,9 @@ export default function Zh13Flow() {
       if (obryv) {
         if (await iskat()) return
         if (runRef.current !== run.id) return // за это время запустили новый текст
-        // ушла с экрана: отметку оставляем, при возврате за 4 минуты ожидание продолжится (ревью 26.11)
-        if (pollAbort.current?.signal.aborted) return
+        // ушла с экрана: отметку оставляем, при возврате за 4 минуты ожидание продолжится (ревью 26.11);
+        // ждать текст дальше будет оболочка кабинета (lib/pishetsya)
+        if (pollAbort.current?.signal.aborted) { pishu.peredat(run.id); return }
         throw new Error('obryv')
       }
       clearRun(run.id)
@@ -437,6 +457,7 @@ export default function Zh13Flow() {
         const text = typeof d?.message === 'string' && d.message.trim() ? d.message.trim() : END.trial.short
         // остаток перечитываем: при нуле вместо кнопки встанет карточка с тарифом
         refreshMe?.()
+        itog(null, 'otkaz', text)
         if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text, limit: true }) }
         else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: text, limit: true, zanovo: opts.zanovo, fromPostId: opts.fromPostId } : v)))
         return
@@ -446,24 +467,28 @@ export default function Zh13Flow() {
       if (r.status === 409 && d?.error === 'pishetsya') {
         zagruzitPlan()
         const t = typeof d?.message === 'string' ? d.message : NEDELYA.pishetsya
+        itog(null, 'otkaz', t)
         if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: t }) }
         else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: t } : v)))
         return
       }
       if (r.status === 409 && d?.error === 'slot_stale') {
         zagruzitPlan()
+        itog(null, 'otkaz', 'План обновился. Нажми «Написать» еще раз')
         if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: 'План обновился. Нажми «Написать» еще раз' }) }
         else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: 'План обновился. Нажми «Написать» еще раз' } : v)))
         return
       }
       // формат требует фактов о себе или сцены: понятное объяснение, ничего не списано
       if (r.status === 422 && typeof d?.message === 'string') {
+        itog(null, 'otkaz', d.message)
         if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: d.message }) }
         else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: d.message } : v)))
         return
       }
       if (!r.ok || typeof d?.glavnoe !== 'string') throw new Error(String(r.status))
       const v: Ready = { status: 'ready', postId: d.postId, groupId: d.groupId, kod: d.kod, vid: d.vid, imya: d.imya, glavnoe: d.glavnoe, podpis: d.podpis || '', nadpis: d.nadpis || '', kakSnyat: d.kakSnyat || [], podoydet: d.podoydet || [], tema: d.tema, mysl: d.mysl, text: d.text, zamenaS: d.zamenaS || null }
+      itog(v.postId || null)
       setVarianty(prev => prev.map((x, i) => (i === pos ? v : x)))
       void goalFirst('material') // цель Метрики: первый готовый текст
       refreshMe?.()
@@ -471,6 +496,7 @@ export default function Zh13Flow() {
       clearRun(run.id)
       const offline = typeof navigator !== 'undefined' && navigator.onLine === false
       const text = offline ? 'Пропала связь. Проверь интернет и нажми еще раз, мысль на месте' : `${SBOY} ${opts.first ? 'Мысль на месте, попробуй через минуту' : 'Прошлый вариант на месте'}`
+      itog(null, offline || e?.message === 'obryv' ? 'nevedomo' : 'sboy')
       if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text }) }
       else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: text, zanovo: opts.zanovo, fromPostId: opts.fromPostId } : v)))
     }
@@ -514,13 +540,14 @@ export default function Zh13Flow() {
   }
   // «Уже в блоге? Отметь»: published_at, сервер сам пишет material_take how=published (роут published)
   const otmetit = async () => {
-    if (!ready || ready.otmetka === 'busy' || ready.otmetka === 'done') return
+    if (!ready || ready.otmetka === 'busy') return
     const id = ready.postId
+    const snyat = ready.otmetka === 'done' || ready.otmetka === 'fail_snyat'
     patchPost(id, { otmetka: 'busy' })
     try {
-      const r = await fetch('/api/generate-post/published', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId: id }) })
-      patchPost(id, { otmetka: r.ok ? 'done' : 'fail' })
-    } catch { patchPost(id, { otmetka: 'fail' }) }
+      const r = await fetch('/api/generate-post/published', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId: id, ...(snyat ? { undo: true } : {}) }) })
+      patchPost(id, { otmetka: r.ok ? (snyat ? undefined : 'done') : snyat ? 'fail_snyat' : 'fail' })
+    } catch { patchPost(id, { otmetka: snyat ? 'fail_snyat' : 'fail' }) }
   }
   // «Следующая тема»: на ввод с пустой мыслью, тему подберет сервер по кругу
   const sleduyushchaya = () => {
@@ -630,6 +657,8 @@ export default function Zh13Flow() {
               </button>
             )}
           </div>
+          {/* текст дописался, пока человек был на другом экране: итог карточкой в потоке, не плашкой поверх кнопки */}
+          <PishetsyaMetka place="inline" />
           <PlanSegodnya polosa={plan.polosa && !polosaSkryta && !noMaterials && <Polosa vid={plan.polosa} rubrika={plan.rubrikaPredlozhenie} onGone={() => { setPolosaSkryta(true); zagruzitPlan() }} />} plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} netTem={planNetTem} spend={spend}
             onWrite={(sl, bezPrigl) => napisat({ kod: sl.kod, first: true, slot: sl, bezPrigl })}
             onOpen={id => { window.location.href = `/dashboard/make?post=${encodeURIComponent(id)}` }}
@@ -666,6 +695,7 @@ export default function Zh13Flow() {
           )}
           <h1 ref={titleRef} tabIndex={-1} className="outline-none text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">О чем сегодня?</h1>
           <Squiggle variant={0} width="150px" />
+          <PishetsyaMetka place="inline" />
 
           {planEst && slotCur && (
             <div className="mt-3 flex items-center gap-2 text-[14px] leading-5 text-brand-muted">
@@ -879,19 +909,21 @@ export default function Zh13Flow() {
               </div>
             )}
 
-            {/* В3: после копирования отметка «в блоге» (North Star) и следующий шаг */}
-            {ready.vzyat && (
-              <div className="mt-3 rounded-2xl border border-brand-border bg-brand-card px-4 py-3" role="status">
-                {ready.otmetka === 'done' ? (
-                  <p className="min-h-12 flex items-center gap-2 text-[15px] font-semibold text-brand-text"><Check className="w-5 h-5 text-brand-accent" />Отмечено</p>
-                ) : (
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="min-w-0 text-[15px] text-brand-text">{ready.otmetka === 'fail' ? 'Не получилось отметить. Нажми еще раз' : 'Уже выложено? Отметь, и в «Моих текстах» будет видно, что вышло'}</p>
-                    <button type="button" onClick={otmetit} disabled={ready.otmetka === 'busy'} className={`shrink-0 ${BTN_S}`}>
-                      {ready.otmetka === 'busy' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}Отметить
-                    </button>
-                  </div>
-                )}
+            {/* В3: отметка «в блоге» (North Star) и следующий шаг; с 08.12 видна сразу, без копирования (критик) */}
+            {ready.postId && (
+              <div className="mt-3 rounded-2xl border border-brand-border bg-brand-card px-4 py-3">
+                {/* отметка квадратиком «Опубликовано», как в «Текстах» (08.12: без рода автора, понятно как отметка для себя) */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <button type="button" role="checkbox" aria-checked={ready.otmetka === 'done' || ready.otmetka === 'fail_snyat'} aria-busy={ready.otmetka === 'busy'} aria-describedby="otmetka-pod"
+                    onClick={otmetit}
+                    className="h-12 -ml-1 px-1 inline-flex items-center gap-2.5 rounded-xl cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-accent">
+                    <span aria-hidden className={`w-6 h-6 rounded-[7px] inline-flex items-center justify-center ${ready.otmetka === 'done' || ready.otmetka === 'fail_snyat' ? 'bg-brand-accent text-white' : 'border-[1.5px] border-brand-muted bg-brand-card'}`}>
+                      {ready.otmetka === 'busy' ? <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-muted" /> : ready.otmetka === 'done' || ready.otmetka === 'fail_snyat' ? <Check className="w-4 h-4" strokeWidth={3} /> : null}
+                    </span>
+                    <span className="text-[16px] font-semibold text-brand-text">Опубликовано</span>
+                  </button>
+                  <p id="otmetka-pod" aria-live="polite" className="text-[14px] leading-5 text-brand-muted">{ready.otmetka === 'fail' ? 'Отметка не сохранилась. Нажми еще раз' : ready.otmetka === 'fail_snyat' ? 'Отметка не снялась. Нажми еще раз' : ready.otmetka === 'done' ? 'Отмечено, текст в блоге' : 'Отметка для тебя, чтобы видеть, что уже вышло. Сами мы ничего не публикуем'}</p>
+                </div>
                 <button type="button" onClick={sleduyushchaya} disabled={busy} className={`mt-1 -ml-2 ${BTN_T}`}>Следующая тема<ArrowRight className="w-4 h-4" /></button>
               </div>
             )}

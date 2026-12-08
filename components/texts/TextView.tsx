@@ -103,10 +103,12 @@ export default function TextView({ rows, activeId, onActive, onTogglePublished }
           className="h-12 px-6 inline-flex items-center gap-2 rounded-2xl border border-brand-text/70 text-brand-text font-semibold hover:bg-brand-bg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent">
           <PenTool className="w-4 h-4" aria-hidden="true" />Править текст
         </button>
-        <button type="button" role="switch" aria-checked={!!row.published_at} onClick={() => onTogglePublished(row)}
-          className={`h-12 px-6 inline-flex items-center gap-2 rounded-2xl font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent ${row.published_at ? 'bg-brand-bg text-brand-text border border-brand-border' : 'border border-brand-text/70 text-brand-text hover:bg-brand-bg'}`}>
-          <Check className="w-4 h-4" aria-hidden="true" />
-          {row.published_at ? `Опубликовано ${longDay(row.published_at)}` : 'Уже в блоге'}
+        <button type="button" role="checkbox" aria-checked={!!row.published_at} onClick={() => onTogglePublished(row)}
+          className="h-12 px-3 inline-flex items-center gap-2.5 rounded-2xl font-semibold text-brand-text cursor-pointer hover:bg-brand-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent">
+          <span aria-hidden className={`w-6 h-6 rounded-[7px] inline-flex items-center justify-center ${row.published_at ? 'bg-brand-accent text-white' : 'border-[1.5px] border-brand-muted bg-brand-card'}`}>
+            {row.published_at && <Check className="w-4 h-4" strokeWidth={3} />}
+          </span>
+          {row.published_at ? `Опубликовано ${longDay(row.published_at)}` : 'Опубликовано'}
         </button>
       </div>
       {copyFail && <p className="mt-3 text-[14px] text-brand-text" role="status">Не получилось скопировать. Выдели текст и скопируй вручную</p>}
