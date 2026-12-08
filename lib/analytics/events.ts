@@ -176,7 +176,8 @@ export const FEATURES = [
   'add_home',         // раскрыла подсказку «PsyCont на экран Домой» в «Настройках»
   'golos_slova',      // «Сказать своими словами» под «Не совсем» на готовом тексте (26.11)
   'carousel_style_settings', // выбрал стиль каруселей в «Настройках» без карусели (02.12, пишет сервер)
-  'pishetsya_open',   // «Текст готов · Открыть» на плашке «пишется» с другого экрана (08.12)
+  'pishetsya_open',
+  'glavnaya_svoya', 'glavnaya_golosom', 'glavnaya_razbor', 'glavnaya_skan', 'glavnaya_golos', 'glavnaya_tekst', // «Главная» (08.12)   // «Текст готов · Открыть» на плашке «пишется» с другого экрана (08.12)
 ] as const
 export type Feature = typeof FEATURES[number]
 

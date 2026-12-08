@@ -8,6 +8,7 @@ import type { PersonRow, TimelineItem, Period } from './admin-types'
 
 export const FEATURE_RU: Record<string, string> = {
   pishetsya_open: 'Готовый текст с плашки «пишется»',
+  glavnaya_svoya: 'Главная: своя тема', glavnaya_golosom: 'Главная: тема голосом', glavnaya_razbor: 'Главная: открыть разбор', glavnaya_skan: 'Главная: сделать разбор', glavnaya_golos: 'Главная: настроить голос', glavnaya_tekst: 'Главная: последний текст',
   ideas: 'Темы, идеи', plan: 'Темы, план', voice: 'Голос', sozhe: 'Сделать так же', texts: 'Мои тексты',
   carousel_design: 'Оформление карусели', archetype_test: 'Тест-архетип', passport: 'Бренд-паспорт', help: 'Помощь',
 }

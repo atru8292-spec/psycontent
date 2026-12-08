@@ -227,7 +227,7 @@ export default function FormatPane({ item, onChange, onPublished, onMore, moreCo
     </button>
   )
   const blogBtn = (cls: string) => (
-    <button type="button" onClick={togglePublished} disabled={!postId} className={cls}><Check className="w-4 h-4 shrink-0" /><span className="truncate">Отметить как опубликованный</span></button>
+    <button type="button" onClick={togglePublished} disabled={!postId} aria-label="Отметить как опубликованный" className={cls}><Check className="w-4 h-4 shrink-0" /><span className="truncate"><span className="sm:hidden">Отметить</span><span className="hidden sm:inline">Отметить как опубликованный</span></span></button>
   )
   const publishedPill = (cls = '') => (
     <span className={`h-12 pl-3.5 pr-1 rounded-2xl bg-brand-soft-2 inline-flex items-center gap-1.5 min-w-0 ${cls}`} role="status">

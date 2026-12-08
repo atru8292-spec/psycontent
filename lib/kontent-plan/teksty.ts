@@ -330,6 +330,7 @@ const poFormatam = (xs: string[]) => {
   return kakSpisok([...n].map(([t, k]) => { const f = FORMY[t] || [t.toLowerCase(), t.toLowerCase(), t.toLowerCase()]; return k === 1 ? f[0] : `${k} ${pl3(k, f)}` }))
 }
 export const GLAVNAYA_T = {
+  napisat: 'Написать текст',
   zag: 'О чем написать сегодня?',
   zagMark: 'сегодня',
   zagNabrana: 'О чем написать про запас?',
@@ -342,7 +343,9 @@ export const GLAVNAYA_T = {
     const est = poFormatam(vzyato)
     const uzhe = `${n} ${pl3(n, TEKST3)}`
     const d = dalshe.toLowerCase()
-    if (!n) return d ? `На неделю: ${d}${iz > 1 ? ` и еще ${odinDva(iz - 1)}` : ''}` : 'На этой неделе пока пусто'
+    // «пост и еще один» было недосказано (дизайнер 08.12): цель числом и с чего начать
+    const rod: Record<string, string> = { 'пост': 'поста', 'рилс': 'рилса', 'карусель': 'карусели' }
+    if (!n) return d ? (iz > 1 ? `Цель недели: ${iz}, начнем с ${rod[d] || d}` : `На неделю: ${d}`) : 'На этой неделе пока пусто'
     if (n < iz) {
       const vpered = iz - n === 1 && d ? d : `еще ${odinDva(iz - n)}`
       const t = `Есть ${est}, впереди ${vpered}`
@@ -384,6 +387,6 @@ export const GLAVNAYA_T = {
   golos: 'Голос',
   // честно (ревью 08.12): голос пересобирается не после каждой правки, а когда их накопится несколько
   golosPravki: (n: number) => `Сохранены правки в ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'тексте' : 'текстах'}. Голос обновляется, когда их накопится несколько.`,
-  golosNet: 'Правок пока нет. Расскажи о работе голосом или вставь свои посты, и новое будет больше похоже на тебя.',
+  golosNet: 'Правок пока нет. Расскажи о работе голосом или вставь свои посты, и новые тексты будут больше похожи на тебя.',
   golosSsylka: 'Настроить голос',
 }

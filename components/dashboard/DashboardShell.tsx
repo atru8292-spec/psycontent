@@ -6,7 +6,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { LegalLine } from '@/components/site/SiteFooter'
 import { supabase } from '@/lib/supabase'
-import { House, PenLine, Lightbulb, List, User, LogOut, CircleHelp, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { House, PenLine, CalendarDays, List, User, LogOut, CircleHelp, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { DashboardMeContext } from '@/lib/dashboard-me'
 import ScreenTracker from '@/components/analytics/ScreenTracker'
 import { isMaterials, TARIFF_HREF, END, type Materials } from '@/lib/limit-texts'
@@ -23,7 +23,7 @@ type NavItem = { icon: typeof PenLine; label: string; href: string; also: string
 const NAV: NavItem[] = [
   // «Главная» (08.12, Арина: «Сегодня» и «Написать» непонятны): кабинет открывается на ней, там тема дня и неделя
   { icon: House, label: 'Главная', href: '/dashboard/make', also: ['/dashboard/post-generator'] },
-  { icon: Lightbulb, label: 'Темы', href: '/dashboard/content-plan', also: ['/dashboard/research', '/dashboard/osnova', '/dashboard/razbor'] },
+  { icon: CalendarDays, label: 'Темы', href: '/dashboard/content-plan', also: ['/dashboard/research', '/dashboard/osnova', '/dashboard/razbor'] },
   { icon: List, label: 'Тексты', href: '/dashboard/post-history', also: [] },
   { icon: User, label: 'Настройки', href: '/dashboard/settings', also: ['/dashboard/voice', '/dashboard/edit-profile', '/dashboard/pomosch'] },
 ]
@@ -230,7 +230,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             const active = isActive(item) && !pathname.startsWith(HELP_HREF)
             return (
               <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} aria-label={slim ? nazvanie(item) : undefined}
-                className={`group relative flex items-center rounded-xl text-brand-text transition focus-visible:outline-2 focus-visible:outline-brand-accent ${slim ? 'w-12 h-11 justify-center' : 'h-11 gap-3 px-3 text-[15px] font-medium'} ${active ? 'bg-brand-soft' : 'hover:bg-brand-soft-2'}`}>
+                className={`group relative flex items-center rounded-xl transition focus-visible:outline-2 focus-visible:outline-brand-accent ${slim ? 'w-12 h-11 justify-center' : 'h-11 gap-3 px-3 text-[15px] font-medium'} ${active ? 'bg-brand-card border border-brand-border text-brand-accent font-semibold' : 'border border-transparent text-brand-text hover:bg-brand-soft-2'}`}>
                 <item.icon className="w-5 h-5 shrink-0" strokeWidth={active ? 2.1 : 1.8} />
                 {!slim && <span className="truncate">{nazvanie(item)}</span>}
                 {slim && <span role="tooltip" className="absolute left-full ml-3 px-2.5 py-1.5 bg-brand-text text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-events-none whitespace-nowrap z-50 transition-opacity">{nazvanie(item)}</span>}
@@ -294,8 +294,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             const active = isActive(item)
             return (
               <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}
-                className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-brand-accent ${active ? 'text-brand-text' : 'text-brand-muted'}`}>
-                <span className={`flex items-center justify-center w-14 h-7 rounded-full ${active ? 'bg-brand-soft' : ''}`}>
+                className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-brand-accent ${active ? 'text-brand-accent' : 'text-brand-muted'}`}>
+                <span className="flex items-center justify-center w-14 h-7">
                   <item.icon className={`w-6 h-6 ${active ? 'text-brand-accent' : ''}`} strokeWidth={active ? 2.1 : 1.75} />
                 </span>
                 <span className={`text-[12px] leading-[14px] whitespace-nowrap ${active ? 'font-semibold' : 'font-medium'}`}>{nazvanie(item)}</span>
@@ -340,7 +340,7 @@ function MenuBalance({ m, until, pay }: { m: Materials; until: string | null; pa
       {/* пробный при открытой оплате: сразу на оплату (аудит Б4, 2 тапа); платный: к своему тарифу в «Настройках» */}
       {trial && pay
         ? <Link href="/dashboard/oplata?plan=start" className={`mt-2.5 w-full ${QUIET_BTN}`}>Выбрать тариф</Link>
-        : <Link href={TARIFF_HREF} className={`mt-2.5 w-full ${QUIET_BTN}`}>Посмотреть тарифы</Link>}
+        : <Link href={TARIFF_HREF} className={`mt-2.5 w-full whitespace-nowrap ${QUIET_BTN}`}>Посмотреть тарифы</Link>}
     </div>
   )
 }

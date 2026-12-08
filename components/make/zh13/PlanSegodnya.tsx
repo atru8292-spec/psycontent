@@ -3,7 +3,7 @@
 // Одна зеленая кнопка: «Написать» по слоту (или «Открыть текст», если текст по плану готов и еще не взят).
 // «Другая тема», «Другой формат», «Пропустить» ничего не тратят. Счетчик недели только после первого взятого текста.
 import { useEffect, useState } from 'react'
-import { ChevronDown, Loader2 } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, Loader2, RefreshCw } from 'lucide-react'
 import FormatList from './FormatList'
 import VeraScena, { type VeraVid } from './VeraScena'
 import { BTN_P } from './knopki'
@@ -35,7 +35,7 @@ export type PlanDannye = {
 
 const SHADOW = 'shadow-[0_1px_2px_rgba(59,42,34,.05)]'
 // тихие кнопки карточки: свой цвет без BTN_T (там text-brand-accent спорил бы с серым), поле касания 44
-const TIHO = 'h-11 -ml-2 px-2 rounded-xl text-[15px] font-semibold text-brand-text-secondary inline-flex items-center hover:bg-brand-soft-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+const TIHO = 'h-11 -ml-2 px-2 rounded-xl text-[15px] font-medium text-brand-text inline-flex items-center gap-1.5 hover:bg-brand-soft-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
 const GRUPPY = [{ vid: 'reels', imya: 'Рилсы' }, { vid: 'carousel', imya: 'Карусели' }, { vid: 'post', imya: 'Посты' }] as const
 
 export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, busy, zanyat, oshibka, netTem, spend, onWrite, onOpen, onNext, onTema, onFormat, onSkip }: {
@@ -92,14 +92,16 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
 
   return (
     <>
-      <section className="mt-4 lg:mt-6 rounded-[20px] bg-brand-card border border-brand-border shadow-[0_1px_2px_rgba(59,42,34,.05),0_10px_24px_rgba(59,42,34,.06)] overflow-hidden flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_200px] min-[1440px]:grid-cols-[minmax(0,1fr)_250px]" aria-labelledby="plan-tema">
-        <VeraScena vid={vera} metka={metkaSceny} className="xl:order-2" />
-        <div className="p-4 pb-3 lg:p-5 xl:px-7 xl:pt-7 xl:pb-5 min-w-0 flex flex-col">
+      <section className="mt-4 lg:mt-6 rounded-[20px] bg-brand-card border border-brand-border shadow-[0_1px_2px_rgba(59,42,34,.05),0_10px_24px_rgba(59,42,34,.06)] overflow-hidden flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_200px] min-[1440px]:grid-cols-[minmax(0,1fr)_250px]" aria-labelledby="plan-tema">
+        <VeraScena vid={vera} metka={metkaSceny} className="lg:order-2" />
+        <div className="p-4 pb-3 lg:px-7 lg:pt-7 lg:pb-5 min-w-0 flex flex-col">
         {verh && <p className="text-[13px] leading-5 text-brand-muted">{verh}</p>}
         <h2 id="plan-tema" aria-live="polite"
-          className={`${verh ? 'mt-1.5' : ''} text-[21px] leading-[28px] xl:text-[22px] xl:leading-[30px] min-[1440px]:text-[24px] min-[1440px]:leading-8 font-semibold text-brand-text break-words line-clamp-5`}>{sZaglavnoy(s.stroka)}</h2>
-        <p className="mt-2 text-[15px] leading-[22px] text-brand-text-secondary">
-          <span className="font-semibold text-brand-text">{sTipom(s.kod)}</span>
+          className={`${verh ? 'mt-1.5' : ''} text-[21px] leading-[28px] lg:text-[22px] lg:leading-[30px] min-[1440px]:text-[24px] min-[1440px]:leading-8 font-semibold text-brand-text break-words line-clamp-5`}>{sZaglavnoy(s.stroka)}</h2>
+        {/* что человек будет делать, обычными словами (дизайнер 08.12: по «Портрет состояния» не понять) */}
+        {korotkoNaEkrane(s.kod) && <p className="mt-1.5 text-[15px] leading-[22px] text-brand-text">{korotkoNaEkrane(s.kod)}</p>}
+        <p className="mt-1 text-[14px] leading-5 text-brand-text-secondary">
+          <span>{sTipom(s.kod)}</span>
           {metka && <span title={s.metka === 'legkiy' ? PLAN_T.legkiyPodskazka : undefined}> · {metka}</span>}
           {sut && (
             <>
@@ -122,8 +124,8 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
           </p>
         )}
 
-        <div className="flex-1 min-h-0 xl:min-h-4" />
-        <div className="mt-4 lg:flex lg:items-center lg:gap-4 xl:flex-col xl:items-start xl:gap-1.5">
+        <div className="flex-1 min-h-0 lg:min-h-4" />
+        <div className="mt-4 lg:flex lg:flex-col lg:items-start lg:gap-1.5">
           {nez ? (
             <button type="button" onClick={() => onOpen(nez.postId)} className={`w-full lg:w-auto ${BTN_P} lg:px-7 whitespace-nowrap shrink-0`}>{GLAVNAYA_T.otkrytTip(tipPo(nez.kod))}</button>
           ) : (plan.pishu || []).includes(s.id) ? (
@@ -132,17 +134,17 @@ export default function PlanSegodnya({ plan, slot, nezabranSkryt, noMaterials, b
               <Loader2 className="w-4 h-4 animate-spin text-brand-accent" aria-hidden="true" />{NEDELYA.pishetsya}
             </p>
           ) : (
-            <button type="button" onClick={() => onWrite(s, bezPrigl)} disabled={busy} className={`w-full lg:w-auto ${BTN_P} lg:px-7 whitespace-nowrap shrink-0`}>{PLAN_T.napisat}</button>
+            <button type="button" onClick={() => onWrite(s, bezPrigl)} disabled={busy} className={`w-full lg:w-auto ${BTN_P} lg:px-7 whitespace-nowrap shrink-0`}>{GLAVNAYA_T.napisat}</button>
           )}
-          {!nez && <p className="max-lg:mt-1.5 empty:hidden max-lg:text-center text-[14px] leading-5 text-brand-muted" aria-live="polite">{spend}</p>}
+          {!nez && <p className="max-lg:mt-1.5 empty:hidden max-lg:text-center text-balance text-[14px] leading-5 text-brand-muted" aria-live="polite">{spend}</p>}
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-1">
+        <div className="mt-1 flex flex-wrap items-center max-lg:justify-center gap-x-3">
           {nez ? (
             <button type="button" onClick={onNext} className={TIHO}>{PLAN_T.sleduyushchiy}</button>
           ) : (
             <>
-              <button type="button" onClick={onTema} disabled={busy || zanyat} className={TIHO}>{PLAN_T.drugayaTema}</button>
-              <button type="button" onClick={() => setFormatOpen(true)} disabled={busy || zanyat} className={TIHO}>{PLAN_T.drugoyFormat}</button>
+              <button type="button" onClick={onTema} disabled={busy || zanyat} className={TIHO}><RefreshCw className="w-4 h-4" aria-hidden="true" />{PLAN_T.drugayaTema}</button>
+              <button type="button" onClick={() => setFormatOpen(true)} disabled={busy || zanyat} className={TIHO}><ArrowLeftRight className="w-4 h-4" aria-hidden="true" />{PLAN_T.drugoyFormat}</button>
             </>
           )}
         </div>

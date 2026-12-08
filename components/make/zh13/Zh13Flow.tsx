@@ -117,6 +117,13 @@ function zagolovok(v: Ready): string {
 }
 // серая строка над заголовком: «Пост · Признание», «Рилс · Кусок сессии», у карусели просто «Карусель»
 const rubrika = (v: Ready) => sTipom(v.kod)
+// дизайнеру карусели весь текст с подписью: правка слайдов подставляется в content, голую правку не отдаем (ревью 08.12)
+const karuselTekst = (v: Ready): string => {
+  const t = v.text || ''
+  if (v.edited === undefined) return t
+  const k = t.lastIndexOf(v.glavnoe)
+  return k >= 0 ? t.slice(0, k) + v.edited + t.slice(k + v.glavnoe.length) : t
+}
 
 function deystvie(postId: string, action: 'copy' | 'copy_podpis' | 'edit') {
   fetch('/api/generate-post/zh13/deystvie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId, action }) }).catch(() => {})
@@ -284,6 +291,8 @@ export default function Zh13Flow() {
   const pravkaRef = useRef<HTMLTextAreaElement>(null)
   const shirokiy = useShirina1280()
   const sohranennaya = useRef<Record<string, string>>({})
+  const pravkaNomer = useRef<Record<string, number>>({})
+  const pravkaIdet = useRef<Record<string, Promise<unknown>>>({})
   const [pravkaOsh, setPravkaOsh] = useState(false)
   const [polnost, setPolnost] = useState(false) // «Читать дальше» на телефоне
   const [copied, setCopied] = useState(false)
@@ -350,7 +359,7 @@ export default function Zh13Flow() {
       if (r.status === 404) return
       const d = r.ok ? await r.json() : null
       // отметка «Опубликовано» из базы: иначе квадратик пуст у вышедшего текста, и нажатие затерло бы дату (ревью 08.12)
-      if (d && typeof d.glavnoe === 'string') { setVarianty([{ status: 'ready', ...d, ...(d.opublikovan ? { otmetka: 'done' } : {}) }]); setIdx(0); setView('result') }
+      if (d && typeof d.glavnoe === 'string') { if (typeof d.edited === 'string') sohranennaya.current[d.postId] = d.edited; setVarianty([{ status: 'ready', ...d, ...(d.opublikovan ? { otmetka: 'done' } : {}) }]); setIdx(0); setView('result') }
       else setComposeError({ text: 'Не получилось открыть текст. Обнови страницу, он сохранен в «Текстах»' })
     }).catch(() => setComposeError({ text: 'Не получилось открыть текст. Проверь интернет и обнови страницу' }))
     // страницу обновили, пока писался текст: показываем ожидание и ждем его (26.11)
@@ -405,7 +414,7 @@ export default function Zh13Flow() {
     const t = setTimeout(() => setSlow(true), 60000)
     return () => clearTimeout(t)
   }, [busy])
-  useEffect(() => { setEditing(false); setCopied(false); setVseOpen(false); setPolnost(false) }, [idx])
+  useEffect(() => { setEditing(false); setCopied(false); setVseOpen(false); setPolnost(false); setPravkaOsh(false) }, [idx])
 
   // поле правки растет под текст (08.12): без внутренней прокрутки, чтобы правка не перестраивала экран
   const tekstPravki = (() => { const v = varianty[idx]; return v && v.status === 'ready' ? v.edited ?? v.glavnoe : '' })()
@@ -718,7 +727,7 @@ export default function Zh13Flow() {
                 <p id="gl-svoya-p" className="mb-1.5 text-[15px] leading-5 text-brand-text-secondary">{GLAVNAYA_T.svoyaPodpis}</p>
                 <div className="h-[52px] lg:h-14 flex items-center rounded-[14px] border border-brand-border bg-brand-card pl-3.5 lg:pl-4 pr-1 focus-within:border-brand-accent">
                   <button type="button" onClick={() => vMysl(false)} aria-labelledby="gl-svoya-p"
-                    className="min-w-0 flex-1 h-full text-left text-[17px] text-[#A39A8C] truncate cursor-text focus:outline-none">{GLAVNAYA_T.svoyaPrimer}</button>
+                    className="min-w-0 flex-1 h-full text-left text-[17px] text-brand-muted truncate cursor-text focus:outline-none">{GLAVNAYA_T.svoyaPrimer}</button>
                   <button type="button" onClick={() => vMysl(true)} aria-label={GLAVNAYA_T.svoyaMic}
                     className="w-11 h-11 shrink-0 rounded-xl grid place-items-center text-brand-text hover:bg-brand-soft-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-accent">
                     <Mic className="w-5 h-5" />
@@ -739,7 +748,7 @@ export default function Zh13Flow() {
             )}
           </div>
           {shirokiy && (
-            <aside className="pt-[76px]" aria-label={GLAVNAYA_T.blog}>
+            <aside className="pt-[86px]" aria-label={GLAVNAYA_T.blog}>
               <GlavnayaSboku bol={plan.osnova?.bol || null} razbor={plan.razbor || null} skanMozhno={!!plan.skanMozhno} />
             </aside>
           )}
@@ -859,8 +868,16 @@ export default function Zh13Flow() {
     if (ready.edited === undefined || ready.edited === sohranennaya.current[ready.postId]) return
     const { postId, edited } = ready
     setPravkaOsh(false)
-    fetch('/api/generate-post/zh13/deystvie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId, action: 'edit', tekst: edited }) })
-      .then(r => { if (r.ok) sohranennaya.current[postId] = edited; else setPravkaOsh(true) }).catch(() => setPravkaOsh(true))
+    // сохранения одного текста по очереди, ошибку показывает только последнее (ревью 08.12: гонка «Готово» подряд)
+    const nomer = (pravkaNomer.current[postId] || 0) + 1
+    pravkaNomer.current[postId] = nomer
+    const prosh = pravkaIdet.current[postId] || Promise.resolve()
+    pravkaIdet.current[postId] = prosh.then(() => {
+      if (pravkaNomer.current[postId] !== nomer) return
+      return fetch('/api/generate-post/zh13/deystvie', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId, action: 'edit', tekst: edited }) })
+        .then(r => { if (r.ok) sohranennaya.current[postId] = edited; else if (pravkaNomer.current[postId] === nomer) setPravkaOsh(true) })
+        .catch(() => { if (pravkaNomer.current[postId] === nomer) setPravkaOsh(true) })
+    })
   }
 
   return (
@@ -932,7 +949,7 @@ export default function Zh13Flow() {
             {/* карусель: слайды в предложенном стиле на первом экране, главная «Сохранить слайды» (В18) */}
             {karusel && (
               <div className="mt-4">
-                <CarouselDesigner key={ready.postId} postId={ready.postId} text={ready.edited ?? ready.text!} mobileBar="bare" autoStyle
+                <CarouselDesigner key={ready.postId} postId={ready.postId} text={karuselTekst(ready)} mobileBar="bare" autoStyle
                   onTextChange={t => setVarianty(prev => prev.map((v, i) => (i === idx && v.status === 'ready' ? { ...v, text: t } : v)))}
                   onExported={() => { if (!ready.vzyat) patchPost(ready.postId, { vzyat: true }) }}
                   moreItems={[
@@ -960,12 +977,13 @@ export default function Zh13Flow() {
                 <>
                   <label htmlFor="zh13-pravka" className="sr-only">Текст</label>
                   {/* поле растет под текст, а не обрезается окном с прокруткой: под ним видно все остальное, как до правки */}
-                  <textarea id="zh13-pravka" ref={pravkaRef} value={tekst} autoFocus onChange={e => setTekst(e.target.value)} rows={2}
+                  <textarea id="zh13-pravka" ref={pravkaRef} value={tekst} maxLength={20000} autoFocus onChange={e => setTekst(e.target.value)} rows={2}
                     className="block w-[calc(100%+24px)] max-w-none overflow-hidden -mx-3 px-3 py-2 rounded-xl border border-brand-border bg-white text-brand-text text-[16px] lg:text-[17px] leading-[26px] focus:outline-none focus:border-brand-accent resize-none" />
                   {/* липкая панель: над клавиатурой и у нижнего края, пока поле длинное */}
+                  <p className="lg:hidden mt-2 text-[14px] leading-5 text-brand-muted">{PRAVKA_POD}</p>
                   <div ref={doneBar} className="sticky bottom-0 -mx-5 lg:-mx-8 px-5 lg:px-8 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-brand-card rounded-b-[20px] flex items-center gap-2">
                     <button type="button" onClick={gotovo} className={`${BTN_P} max-lg:flex-1`}>Готово</button>
-                    <p className="hidden lg:block text-[14px] leading-5 text-brand-muted">{PRAVKA_POD}</p>
+                    <p className="max-lg:hidden text-[14px] leading-5 text-brand-muted">{PRAVKA_POD}</p>
                   </div>
                 </>
               ) : (
@@ -980,14 +998,14 @@ export default function Zh13Flow() {
             </div>
 
             {ready.podpis && (
-              <div className="mt-3">
+              <div className={`mt-3 ${editing ? 'max-lg:hidden' : ''}`}>
                 <CaptionBlock caption={ready.podpis} format={ready.vid} postId={ready.postId} onCopy={() => deystvie(ready.postId, 'copy_podpis')} />
               </div>
             )}
 
             {/* В3: отметка «в блоге» (North Star) и следующий шаг; с 08.12 видна сразу, без копирования (критик) */}
             {ready.postId && (
-              <div className="mt-3 rounded-2xl border border-brand-border bg-brand-card px-4 py-3">
+              <div className={`mt-3 rounded-2xl border border-brand-border bg-brand-card px-4 py-3 ${editing ? 'max-lg:hidden' : ''}`}>
                 {/* отметка квадратиком «Опубликовано», как в «Текстах» (08.12: без рода автора, понятно как отметка для себя) */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <button type="button" role="checkbox" aria-checked={ready.otmetka === 'done' || ready.otmetka === 'fail_snyat'} aria-busy={ready.otmetka === 'busy'} aria-describedby="otmetka-pod"
@@ -1005,10 +1023,10 @@ export default function Zh13Flow() {
             )}
 
             {/* главный показатель продукта: звучит ли как человек (26.11, на старом экране это было в FormatPane); ниже отметки «в блоге» (North Star) */}
-            {ready.postId && <PohozheNaTebya key={ready.postId} postId={ready.postId} />}
+            {ready.postId && <div className={editing ? 'max-lg:hidden' : ''}><PohozheNaTebya key={ready.postId} postId={ready.postId} /></div>}
 
             {/* Эта же мысль в другом формате */}
-            <section className={`mt-4 rounded-[20px] bg-brand-card ${SHADOW} p-4 lg:p-5 scroll-mt-16`} aria-labelledby="zh13-eshe-h" id="zh13-eshe">
+            <section className={`mt-4 rounded-[20px] bg-brand-card ${SHADOW} p-4 lg:p-5 scroll-mt-16 ${editing ? 'max-lg:hidden' : ''}`} aria-labelledby="zh13-eshe-h" id="zh13-eshe">
               <h2 id="zh13-eshe-h" className="text-[17px] font-semibold text-brand-text">Эта же мысль в другом формате</h2>
               {noMaterials && materials ? (
                 <div className="mt-2"><EndCard materials={materials} planCode={planCode} paymentsOn={paymentsOn} compact /></div>

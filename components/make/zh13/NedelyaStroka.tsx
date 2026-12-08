@@ -8,7 +8,7 @@ import { GLAVNAYA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 import { track } from '@/lib/track'
 
 const DNI = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс']
-const KOROTKO: Record<string, string> = { 'Пост': 'пост', 'Рилс': 'рилс', 'Карусель': 'карус.' }
+const KOROTKO: Record<string, string> = {}
 const DEN = 86400000
 const nachaloMsk = () => { const msk = new Date(Date.now() + 3 * 3600000); return Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate() - (msk.getUTCDay() + 6) % 7) - 3 * 3600000 }
 

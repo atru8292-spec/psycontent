@@ -30,8 +30,15 @@ export async function POST(req: NextRequest) {
       if (!generated || !copied) break
       const kind = classifyCopy(generated, copied)
       if (kind === 'edit') {
+        // та же правка, скопированная повторно (правка теперь хранится и приходит при каждом открытии, 08.12), не
+        // пишется второй раз: иначе раздувала бы счетчик пересборки голоса и дублировала пары в промпте
+        const prosh = postId ? await db.from('voice_events').select('after_text').eq('user_id', user.id).eq('post_id', postId).eq('kind', 'edit_pair')
+          .order('created_at', { ascending: false }).limit(1).maybeSingle() : null
+        if (prosh?.data?.after_text === copied.slice(0, 8000)) break
         await recordEvent(db, user.id, { kind: 'edit_pair', postId, before: generated, after: copied, data: { change_ratio: changeRatio(generated, copied) } })
-        if (postId) await db.from('generated_posts').update({ content: copied }).eq('id', postId).eq('user_id', user.id)
+        // у zh13 content собран из надписи, текста и подписи и правку в нем ведет /api/generate-post/zh13/deystvie:
+        // голым основным текстом его не затираем (ревью 08.12)
+        if (postId) await db.from('generated_posts').update({ content: copied }).eq('id', postId).eq('user_id', user.id).or('pipeline_version.is.null,pipeline_version.neq.zh13')
         rebuild = true
       } else {
         await recordEvent(db, user.id, { kind: 'copied_clean', postId, data: { placeholders: kind === 'placeholders_only' } })

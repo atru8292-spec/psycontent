@@ -22,8 +22,9 @@ export async function POST(req: NextRequest) {
   if (!url || !key) return NextResponse.json({ error: 'server_error' }, { status: 500 })
   const db = createClient(url, key)
   if (action === 'edit' && typeof body?.tekst === 'string') {
-    const tekst = body.tekst.slice(0, 20000)
+    const tekst: string = body.tekst
     if (!tekst.trim()) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
+    if (tekst.length > 20000) return NextResponse.json({ error: 'too_long' }, { status: 413 })
     const r = await db.from('generated_posts').select('content, check_result, pipeline_version').eq('id', postId).eq('user_id', user.id).maybeSingle()
     const z = r.data?.check_result?.zh13
     if (r.error) return NextResponse.json({ error: 'server_error' }, { status: 500 })
@@ -31,7 +32,10 @@ export async function POST(req: NextRequest) {
     const bylo = typeof z.pravka === 'string' ? z.pravka : z.glavnoe
     const zh13 = { ...z }
     if (tekst === z.glavnoe) delete zh13.pravka; else zh13.pravka = tekst
-    const content = typeof r.data.content === 'string' && r.data.content.includes(bylo) ? r.data.content.replace(bylo, tekst) : r.data.content
+    // заменяем последнее вхождение (основной текст идет после надписи) и без разбора спецсимволов $ (ревью 08.12)
+    const c = typeof r.data.content === 'string' ? r.data.content : ''
+    const k = c.lastIndexOf(bylo)
+    const content = k >= 0 ? c.slice(0, k) + tekst + c.slice(k + bylo.length) : r.data.content
     const u = await db.from('generated_posts').update({ check_result: { ...r.data.check_result, zh13 }, content }).eq('id', postId).eq('user_id', user.id)
     if (u.error) return NextResponse.json({ error: 'server_error' }, { status: 500 })
     await zapisatDeystvie(db, user.id, postId, action).catch(() => false)

@@ -47,7 +47,7 @@ export default function GlavnayaSboku({ bol, razbor, skanMozhno }: {
         supabase.from('generated_posts').select('id, topic, format, created_at, core, published_at')
           .eq('user_id', user.id).neq('format', NOT_MATERIAL_FORMAT).order('created_at', { ascending: false }).limit(3),
         // число текстов с правками (не копирований): один текст, скопированный дважды, это одна правка
-        supabase.from('voice_events').select('post_id').eq('user_id', user.id).eq('kind', 'edit_pair').order('created_at', { ascending: false }).limit(500),
+        supabase.from('voice_events').select('id, post_id').eq('user_id', user.id).eq('kind', 'edit_pair').order('created_at', { ascending: false }).limit(500),
       ])
       if (!on) return
       setTeksty(t.error ? [] : (t.data || []) as Stroka[])

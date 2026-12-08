@@ -133,6 +133,7 @@ export default function VoicePage() {
 
   // Блог
   const [tg, setTg] = useState('')
+  const [tgOpen, setTgOpen] = useState(false)
   // разбор Instagram по нику (08.12): включен ли и сделан ли; манера из него уже идет в голос (lib/skan/golos.ts)
   const [insta, setInsta] = useState<{ vklyuchen: boolean; gotov: boolean; uchten: boolean; idet: boolean } | null>(null)
   useEffect(() => {
@@ -498,17 +499,22 @@ export default function VoicePage() {
               <a href={insta.gotov ? '/dashboard/razbor' : '/onboarding/blog'} className="font-semibold text-brand-accent underline underline-offset-2">{insta.gotov ? 'Открыть разбор' : 'Посмотреть, как идет'}</a></p>
           ) : (
             <div className="space-y-3">
-              <p className="text-sm text-brand-muted leading-relaxed">По разбору Instagram голос подстроится под твою манеру. Публикации читаются по нику, темы не берутся.</p>
+              <p className="text-sm text-brand-muted leading-relaxed">По разбору Instagram голос подстроится под твою манеру. Публикации читаются по нику. Чужие темы в твои тексты не попадут, берется только манера.</p>
               <a href="/onboarding/blog" className={`${primary(true)} inline-flex`}>Сделать разбор Instagram</a>
             </div>
           ))}
-          <p className="text-sm text-brand-muted leading-relaxed">{insta?.vklyuchen ? 'Или Telegram: дай ссылку на открытый канал.' : 'Дай ссылку на открытый Telegram-канал, прочитаются последние посты. Темы не берутся, только манера.'}</p>
+          {/* при Instagram главный путь один, Telegram за ссылкой (дизайнер 08.12: три пути в одном блоке) */}
+          {insta?.vklyuchen && !tgOpen ? (
+            <button type="button" onClick={() => setTgOpen(true)} aria-expanded={false} className={`text-left ${QUIET_BTN}`}>Или Telegram-канал</button>
+          ) : (<>
+          <p className="text-sm text-brand-muted leading-relaxed">{insta?.vklyuchen ? 'Дай ссылку на открытый Telegram-канал, прочитаются последние посты.' : 'Дай ссылку на открытый Telegram-канал, прочитаются последние посты. Темы не берутся, только манера.'}</p>
           <div className="flex flex-col sm:flex-row gap-2">
             <input value={tg} onChange={e => setTg(e.target.value)} placeholder="t.me/твой_канал" className={field} />
             <button type="button" disabled={!tg.trim() || importing} onClick={importTg} className={`${primary(!!tg.trim() && !importing)} shrink-0`}>
               {importing ? <><Loader2 className="w-4 h-4 animate-spin" /> Читается</> : 'Прочитать'}
             </button>
           </div>
+          </>)}
           <button type="button" onClick={() => setPasteOpen(!pasteOpen)} aria-expanded={pasteOpen} className={`text-left ${QUIET_BTN}`}>
             {pasteOpen ? 'Свернуть' : 'Вставить 2-3 поста вручную'}
           </button>
