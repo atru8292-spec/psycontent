@@ -38,7 +38,7 @@ import * as pishu from '@/lib/pishetsya'
 import PishetsyaMetka from '@/components/dashboard/PishetsyaMetka'
 import { dateRu } from '@/lib/billing/pay-texts'
 import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
-import { readMakeParam, takeMakeOnce, pometitZh13Post } from '@/lib/make-handoff'
+import { readMakeParam, takeMakeOnce, pometitZh13Post, etoZh13Post } from '@/lib/make-handoff'
 import { useRouter } from 'next/navigation'
 import PlanSegodnya, { type PlanDannye, type PlanSlot } from './PlanSegodnya'
 import NedelyaStroka from './NedelyaStroka'
@@ -363,7 +363,8 @@ export default function Zh13Flow() {
     // свой текст из «Моих текстов» (?post=<id>): сразу результат; старый текст (404) открывает прежний экран (make/page.tsx)
     if (post) fetch(`/api/generate-post/zh13?post=${encodeURIComponent(post)}`).then(async r => {
       setPostZhdu(false)
-      if (r.status === 404) return
+      // свой текст по помете, а его нет (удален): говорим прямо, а не молча показываем Главную
+      if (r.status === 404) { if (etoZh13Post(post)) setComposeError({ text: 'Этот текст не найден. Его могли удалить' }); return }
       const d = r.ok ? await r.json() : null
       // отметка «Опубликовано» из базы: иначе квадратик пуст у вышедшего текста, и нажатие затерло бы дату (ревью 08.12)
       if (d && typeof d.glavnoe === 'string') { if (typeof d.edited === 'string') sohranennaya.current[d.postId] = d.edited; setVarianty([{ status: 'ready', ...d, vTekste: typeof d.edited === 'string' ? d.edited : d.glavnoe, ...(d.opublikovan ? { otmetka: 'done' } : {}) }]); setIdx(0); setView('result') }
@@ -897,7 +898,7 @@ export default function Zh13Flow() {
           if (!r.ok) { if (pravkaNomer.current[postId] === nomer) setPravkaOsh(true); return }
           sohranennaya.current[postId] = edited
           // в text теперь сохраненная правка: карусель дальше подставляет новые правки на ее место
-          setVarianty(prev => prev.map(v => (v.status === 'ready' && v.postId === postId ? { ...v, text: karuselTekst({ ...v, edited }), vTekste: edited } : v)))
+          setVarianty(prev => prev.map(v => (v.status === 'ready' && v.postId === postId ? { ...v, ...(v.vid === 'carousel' && v.text ? { text: karuselTekst({ ...v, edited }) } : {}), vTekste: edited } : v)))
         })
         .catch(() => { if (pravkaNomer.current[postId] === nomer) setPravkaOsh(true) })
     })

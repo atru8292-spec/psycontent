@@ -181,8 +181,10 @@ function MakeContent() {
       .catch(() => { if (on) setPostCheck({ id: postParam, old: false }) })
     return () => { on = false }
   }, [zh13, postParam, postCheck?.id])
-  const checkingPost = zh13 && !!postParam && postCheck?.id !== postParam
-  const oldPost = zh13 && !!postParam && postCheck?.id === postParam && postCheck?.old === true
+  // свой новый текст (помета перехода) не проверяем вовсе: ни одного кадра с кружком (ревью 08.12)
+  const pomechen = !!postParam && etoZh13Post(postParam)
+  const checkingPost = zh13 && !!postParam && postCheck?.id !== postParam && !pomechen
+  const oldPost = zh13 && !!postParam && !pomechen && postCheck?.id === postParam && postCheck?.old === true
   const [loading, setLoading] = useState(true)
   const [selectedFormat, setSelectedFormat] = useState('post')
   // Reels: «Подберу сама» по умолчанию. Юмор и «как на консультации» лучше заходят сценкой, остальное рассказом в камеру
