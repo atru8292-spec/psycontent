@@ -16,7 +16,7 @@ const PLAN_HREF = '/dashboard/content-plan'
 
 export function rhythmCaption(r: Rhythm): string {
   if (r.written === 0 && r.inBlog === 0) return 'В этом месяце текстов пока нет. Ритм начнется с первого.'
-  if (r.inBlog === 0) return 'В блоге пока ничего не отмечено. Выложишь, нажми «Уже в блоге»'
+  if (r.inBlog === 0) return 'В блоге пока ничего не отмечено. Когда опубликуешь, отметь «Опубликовано»'
   if (r.inBlog < RHYTHM_GOAL) return `${r.inBlog} из ${RHYTHM_GOAL} в блоге, ритм складывается`
   if (r.inBlog === RHYTHM_GOAL) return `${RHYTHM_GOAL} из ${RHYTHM_GOAL}. Ритм есть`
   return `${r.inBlog} в блоге за месяц. Ритм есть`

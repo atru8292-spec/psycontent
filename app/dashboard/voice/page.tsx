@@ -133,6 +133,14 @@ export default function VoicePage() {
 
   // Блог
   const [tg, setTg] = useState('')
+  // разбор Instagram по нику (08.12): включен ли и сделан ли; манера из него уже идет в голос (lib/skan/golos.ts)
+  const [insta, setInsta] = useState<{ vklyuchen: boolean; gotov: boolean } | null>(null)
+  useEffect(() => {
+    let on = true
+    fetch('/api/skan', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))
+      .then(d => { if (on) setInsta({ vklyuchen: d?.vklyuchen === true, gotov: !!d?.skan?.rezultat }) }).catch(() => {})
+    return () => { on = false }
+  }, [])
   const [importing, setImporting] = useState(false)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [texts, setTexts] = useState<string[]>([''])
@@ -483,7 +491,17 @@ export default function VoicePage() {
         {/* Блог */}
         <section className={card}>
           <h2 className="text-lg font-bold text-brand-text">Есть блог</h2>
-          <p className="text-sm text-brand-muted leading-relaxed">Дай ссылку на открытый Telegram-канал, прочитаются последние посты. Темы не берутся, только манера.</p>
+          {/* Instagram первым (08.12, Арина: «почему тут только Telegram»): разбор по нику уже передает манеру в голос */}
+          {insta?.vklyuchen && (insta.gotov ? (
+            <p className="text-sm text-brand-text leading-relaxed">Манера из Instagram уже учтена.{' '}
+              <a href="/dashboard/razbor" className="font-semibold text-brand-accent underline underline-offset-2">Открыть разбор</a></p>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm text-brand-muted leading-relaxed">По разбору Instagram голос подстроится под твою манеру. Публикации читаются по нику, темы не берутся.</p>
+              <a href="/onboarding/blog" className={`${primary(true)} inline-flex`}>Сделать разбор Instagram</a>
+            </div>
+          ))}
+          <p className="text-sm text-brand-muted leading-relaxed">{insta?.vklyuchen ? 'Или Telegram: дай ссылку на открытый канал.' : 'Дай ссылку на открытый Telegram-канал, прочитаются последние посты. Темы не берутся, только манера.'}</p>
           <div className="flex flex-col sm:flex-row gap-2">
             <input value={tg} onChange={e => setTg(e.target.value)} placeholder="t.me/твой_канал" className={field} />
             <button type="button" disabled={!tg.trim() || importing} onClick={importTg} className={`${primary(!!tg.trim() && !importing)} shrink-0`}>
@@ -491,7 +509,7 @@ export default function VoicePage() {
             </button>
           </div>
           <button type="button" onClick={() => setPasteOpen(!pasteOpen)} aria-expanded={pasteOpen} className={`text-left ${QUIET_BTN}`}>
-            {pasteOpen ? 'Свернуть' : 'Канала нет или он закрыт? Вставь 2-3 поста'}
+            {pasteOpen ? 'Свернуть' : 'Вставить 2-3 поста вручную'}
           </button>
           {pasteOpen && (
             <div className="space-y-3">

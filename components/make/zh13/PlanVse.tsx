@@ -14,6 +14,7 @@ import { BTN_P } from './knopki'
 import { sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { OKNO, OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 import { newRunId, zhdatTekst } from '@/lib/zh13-zapusk'
+import * as pishu from '@/lib/pishetsya'
 import { useDashboardMe } from '@/lib/dashboard-me'
 import { track } from '@/lib/track'
 import { RubrikaList } from './PlanOsnova'
@@ -92,12 +93,16 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
   // календарь показывают «Пишется», а «Написать всю неделю» ждет. Сервер свою отметку ставит сам (vRabote)
   const { refresh } = useDashboardMe()
   const [pishuLok, setPishuLok] = useState<string[]>([])
+  const zhivRef = useRef(true)
+  useEffect(() => { zhivRef.current = true; return () => { zhivRef.current = false } }, [])
   const [oshSlot, setOshSlot] = useState<Record<string, string>>({})
   const napisatVOkne = async (slot: PlanSlot) => {
     if (pishuLok.includes(slot.id)) return
     setPishuLok(p => [...p, slot.id])
     setOshSlot(o => { const n = { ...o }; delete n[slot.id]; return n })
     const run = { t: Date.now(), id: newRunId() }
+    // «пишется» на любом экране кабинета (lib/pishetsya, 08.12): ушла из «Блога», плашка доведет до готового текста
+    pishu.nachat(run.id, slot.kod)
     let d: any = null, status = 0
     try {
       const r = await fetch('/api/generate-post/zh13', {
@@ -114,6 +119,12 @@ export default function PlanVse({ plan, onReload, sboy }: { plan: PlanDannye; on
     }
     setPishuLok(p => p.filter(x => x !== slot.id))
     onReload(); refresh?.()
+    const okno = oknoRef.current
+    const vidno = zhivRef.current && !!okno && 'slot' in okno && okno.slot.id === slot.id
+    if (status === 200 && d?.glavnoe && d.postId) {
+      if (vidno) pishu.ubrat(run.id); else pishu.gotovo(run.id, d.postId)
+    } else if (vidno || zhivRef.current) pishu.ubrat(run.id)
+    else pishu.oshibka(run.id, !status ? 'nevedomo' : status === 429 || status === 409 || status === 422 ? 'otkaz' : 'sboy', typeof d?.message === 'string' ? d.message : '')
     if (status === 200 && d?.glavnoe && d.postId) {
       const cur = oknoRef.current
       // окно этой темы еще открыто: показываем готовый текст; закрыто или открыто другое: текст ждет в плане

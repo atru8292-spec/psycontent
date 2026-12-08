@@ -6,7 +6,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { LegalLine } from '@/components/site/SiteFooter'
 import { supabase } from '@/lib/supabase'
-import { PenLine, Lightbulb, List, User, LogOut, CircleHelp, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { House, PenLine, Lightbulb, List, User, LogOut, CircleHelp, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { DashboardMeContext } from '@/lib/dashboard-me'
 import ScreenTracker from '@/components/analytics/ScreenTracker'
 import { isMaterials, TARIFF_HREF, END, type Materials } from '@/lib/limit-texts'
@@ -21,9 +21,10 @@ import { usePishu, vidnaZapis } from '@/lib/pishetsya'
 // убран 26.11 (решение Арины): /dashboard/brand-passport уводит в «Настройки».
 type NavItem = { icon: typeof PenLine; label: string; href: string; also: string[] }
 const NAV: NavItem[] = [
-  { icon: PenLine, label: 'Написать', href: '/dashboard/make', also: ['/dashboard/post-generator'] },
+  // «Главная» (08.12, Арина: «Сегодня» и «Написать» непонятны): кабинет открывается на ней, там тема дня и неделя
+  { icon: House, label: 'Главная', href: '/dashboard/make', also: ['/dashboard/post-generator'] },
   { icon: Lightbulb, label: 'Темы', href: '/dashboard/content-plan', also: ['/dashboard/research', '/dashboard/osnova', '/dashboard/razbor'] },
-  { icon: List, label: 'Мои тексты', href: '/dashboard/post-history', also: [] },
+  { icon: List, label: 'Тексты', href: '/dashboard/post-history', also: [] },
   { icon: User, label: 'Настройки', href: '/dashboard/settings', also: ['/dashboard/voice', '/dashboard/edit-profile', '/dashboard/pomosch'] },
 ]
 const HELP_HREF = '/dashboard/pomosch'

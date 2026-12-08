@@ -53,7 +53,7 @@ export default function InWork({ items, firstTime, onChanged }: {
         <h2 className="hidden lg:block text-[18px] leading-[26px] font-semibold text-brand-text">Здесь будут тексты, которые ты напишешь</h2>
         <p className="mt-1 text-[14px] leading-5 text-brand-muted">
           <span className="lg:hidden">Тексты сохранятся сами в «Моих текстах»</span>
-          <span className="hidden lg:inline">Все сохраняется само в «Моих текстах». Скопируй, выложи и отметь «Уже в блоге», так виден ритм месяца.</span>
+          <span className="hidden lg:inline">Все сохраняется само в «Моих текстах». Скопируй, опубликуй и отметь «Опубликовано», так виден ритм месяца.</span>
         </p>
       </section>
     )
@@ -100,9 +100,9 @@ export default function InWork({ items, firstTime, onChanged }: {
                     className={`ml-1 ${QUIET_BTN_SM_MUTED}`}>Отменить</button>
                 </span>
               ) : (
-                <button type="button" onClick={() => toggle(x)} disabled={busy === x.key} aria-label={`Уже в блоге: ${x.title}`}
+                <button type="button" onClick={() => toggle(x)} disabled={busy === x.key} aria-label={`Опубликовано: ${x.title}`}
                   className="shrink-0 h-11 inline-flex items-center gap-1.5 pl-2.5 pr-3.5 rounded-full border border-brand-border bg-white text-[13px] font-medium text-brand-text-secondary hover:border-brand-accent hover:text-brand-text cursor-pointer transition">
-                  {busy === x.key ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4 text-brand-muted" />}Уже в блоге
+                  {busy === x.key ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4 text-brand-muted" />}Опубликовано
                 </button>
               )}
               <Link href={`/dashboard/make?post=${x.firstId}`} aria-label={`Открыть: ${x.title}`} className="flex w-7 sm:w-8 h-11 items-center justify-center text-brand-muted hover:text-brand-text shrink-0">

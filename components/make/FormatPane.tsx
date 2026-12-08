@@ -227,7 +227,7 @@ export default function FormatPane({ item, onChange, onPublished, onMore, moreCo
     </button>
   )
   const blogBtn = (cls: string) => (
-    <button type="button" onClick={togglePublished} disabled={!postId} className={cls}><Check className="w-4 h-4 shrink-0" /><span className="truncate">Уже в блоге</span></button>
+    <button type="button" onClick={togglePublished} disabled={!postId} className={cls}><Check className="w-4 h-4 shrink-0" /><span className="truncate">Опубликовано</span></button>
   )
   const publishedPill = (cls = '') => (
     <span className={`h-12 pl-3.5 pr-1 rounded-2xl bg-brand-soft-2 inline-flex items-center gap-1.5 min-w-0 ${cls}`} role="status">
@@ -386,7 +386,7 @@ export default function FormatPane({ item, onChange, onPublished, onMore, moreCo
             <button type="button" onClick={() => { copy(); setMoreOpen(false) }} className="lg:hidden w-full h-[52px] text-left text-[16px] text-brand-text cursor-pointer">Скопировать текст</button>
           )}
           {!published && !copiedOnce && postId && (
-            <button type="button" onClick={() => { togglePublished(); setMoreOpen(false) }} className="lg:hidden w-full h-[52px] text-left text-[16px] text-brand-text cursor-pointer">Уже в блоге</button>
+            <button type="button" onClick={() => { togglePublished(); setMoreOpen(false) }} className="lg:hidden w-full h-[52px] text-left text-[16px] text-brand-text cursor-pointer">Опубликовано</button>
           )}
           {postId && !code.startsWith('reels_scenka') && (
             <button type="button" onClick={() => { setMoreOpen(false); otherVariant() }} className="w-full h-[52px] text-left text-[16px] text-brand-text cursor-pointer">Другой вариант</button>

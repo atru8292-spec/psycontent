@@ -302,7 +302,7 @@ export const OKNO = {
   opisanie: 'Описание',
   skopirovat: 'Скопировать',
   skopirovano: 'Скопировано',
-  uzheVylozheno: 'Уже в блоге',
+  uzheVylozheno: 'Опубликовано',
   vylozheno: 'Опубликовано',
   celikom: 'Открыть целиком',
   neVyshlo: 'Текст не дописался из-за сбоя в PsyCont. Ничего не списано, нажми еще раз',
@@ -312,4 +312,69 @@ export const OKNO = {
   obryv: 'Связь прервалась. Если текст успел дописаться, он появится в плане, загляни через минуту',
   otmetkaOsh: 'Не получилось отметить. Нажми еще раз',
   gruzhu: 'Загрузка',
+}
+
+// «Главная» (08.12, макет; строки copywriter-psycont 08.12). Без тире, ё и рода автора; сервис о себе безлично.
+// Неделя считает взятое (отметка «Опубликовано» или копирование), как счет недели в плане. Слово «есть», а не «вышел»:
+// публикацию система не знает (копирайтер 08.12).
+const kakSpisok = (xs: string[]) => xs.length <= 1 ? (xs[0] || '') : `${xs.slice(0, -1).join(', ')} и ${xs[xs.length - 1]}`
+const sZagl = (x: string) => x.charAt(0).toUpperCase() + x.slice(1)
+const odinDva = (n: number) => (n === 1 ? 'один' : n === 2 ? 'два' : String(n))
+export const GLAVNAYA_T = {
+  zag: 'О чем написать сегодня?',
+  zagMark: 'сегодня',
+  zagNabrana: 'О чем написать про запас?',
+  zagNabranaMark: 'про запас',
+  // vzyato: форматы взятого на неделе («Пост», «Рилс»), dalshe: формат темы дня
+  nedelya: (vzyato: string[], ritm: 1 | 2 | 4, dalshe: string): string => {
+    const iz = ritm === 4 ? 3 : ritm
+    const n = vzyato.length
+    const est = kakSpisok([...new Set(vzyato.map(x => x.toLowerCase()))])
+    const d = dalshe.toLowerCase()
+    if (!n) return d ? `На неделю: ${d}${iz > 1 ? ` и еще ${odinDva(iz - 1)}` : ''}` : 'На этой неделе пока пусто'
+    if (n < iz) {
+      const vpered = iz - n === 1 && d ? d : `еще ${odinDva(iz - n)}`
+      const t = `Есть ${est}, впереди ${vpered}`
+      return t.length > 32 ? `Уже ${n}, впереди ${vpered}` : t
+    }
+    if (ritm === 4 && n <= 4) return `Неделя в ритме: ${n} из 4`
+    if (n === iz) return `Неделя в ритме: ${est}`
+    const t = `${sZagl(est)}, больше плана`
+    return t.length > 32 ? `Уже ${n}, больше плана` : t
+  },
+  nedelyaSr: 'Отмечены тексты, которые скопированы или отмечены «Опубликовано»',
+  denVzyat: (xs: string[]) => `есть ${kakSpisok(xs.map(x => x.toLowerCase()))}`,
+  denSegodnya: 'сегодня',
+  metkaTema: 'Готовая тема',
+  metkaPishetsya: 'Пишется',
+  // рилс это сценарий, карусель оформляет сам человек (Арина 02.12 и 08.12)
+  metkaGotovo: (tip: string) => (tip === 'Рилс' ? 'Сценарий готов' : tip === 'Карусель' ? 'Текст для карусели готов' : 'Пост готов'),
+  metkaNabrana: 'Тема про запас',
+  otkrytTip: (tip: string) => (tip === 'Рилс' ? 'Открыть сценарий' : tip === 'Карусель' ? 'Открыть текст' : 'Открыть пост'),
+  eshe: (tip: string) => `Еще одна тема, ${tip.toLowerCase()}`,
+  napered: (tip: string) => `На следующую неделю, ${tip.toLowerCase()}`,
+  napisatZaranee: 'Написать заранее',
+  svoyaPodpis: 'Или своя тема',
+  svoyaPrimer: 'Например: тревога после отпуска',
+  svoyaMic: 'Наговорить тему голосом',
+  blog: 'Твой блог',
+  dlyaKogo: (bol: string) => `Пишешь ${bol.replace(/^Для /, 'для ')}`,
+  dlyaKogoNet: 'Еще не выбрано, для кого блог.',
+  dlyaKogoNetSsylka: 'Выбрать',
+  razborEst: 'Разбор Instagram готов',
+  razborNet: 'Разбора Instagram еще нет',
+  razobrat: 'Сделать разбор',
+  otkryt: 'Открыть',
+  shapka: { ok: 'Шапка профиля в порядке', mozhno: 'Шапку профиля можно сделать лучше', pravit: 'Шапку профиля стоит поправить' } as Record<'ok' | 'mozhno' | 'pravit', string>,
+  posmotret: 'Посмотреть',
+  poslednie: 'Последние тексты',
+  vse: 'Все тексты',
+  posledniePusto: 'Здесь появятся посты, рилсы и карусели, которые напишешь. Первый можно начать с темы выше.',
+  bezTemy: 'Без темы',
+  otmetka: 'Опубликовано',
+  otmetkaOshibka: 'Отметка не сохранилась. Нажми еще раз',
+  golos: 'Голос',
+  golosPravki: (n: number) => `Учтены твои правки в ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'тексте' : 'текстах'}. Новое пишется уже с ними.`,
+  golosNet: 'Правок пока нет. Расскажи о работе голосом или вставь свои посты, и новое будет больше похоже на тебя.',
+  golosSsylka: 'Настроить голос',
 }

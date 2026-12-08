@@ -13,7 +13,7 @@
 // Тап по формату пишет новый вариант на ту же тему или мысль (на пробном один раз за сессию спрашиваем про трату),
 // прошлые остаются (стрелки и лист «Прошлые варианты»). Каждый формат это 1 текст. Генерация /api/generate-post/zh13.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ChevronLeft, ChevronRight, ChevronDown, Mic, Loader2, Check, MoreHorizontal, ArrowRight, Copy, PenLine } from 'lucide-react'
@@ -39,11 +39,14 @@ import { dateRu } from '@/lib/billing/pay-texts'
 import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { readMakeParam, takeMakeOnce } from '@/lib/make-handoff'
 import PlanSegodnya, { type PlanDannye, type PlanSlot } from './PlanSegodnya'
+import NedelyaStroka from './NedelyaStroka'
+import GlavnayaSboku from './GlavnayaSboku'
+import Accent from '@/components/landing/Accent'
 import { Polosa } from './PlanOsnova'
 import FormatList from './FormatList'
 import { PLAN_SLOT_KEY } from './PlanVse'
 import { BEZ_LICA_PLAN } from '@/lib/kontent-plan/semka'
-import { PLAN_T } from '@/lib/kontent-plan/teksty'
+import { GLAVNAYA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 
 type Ready = {
   status: 'ready'; postId: string; groupId: string; kod: string; vid: 'reels' | 'carousel' | 'post'; imya: string
@@ -91,6 +94,7 @@ const AUTO = { imya: 'Под тему', korotko: 'PsyCont выберет фор�
 const imyaFormata = (kod: string | null) => (kod ? sTipom(kod) : AUTO.imya)
 const vidFormata = (kod: string | null) => (kod ? FORMATY.find(f => f.kod === kod)?.vid || null : null)
 const SBOY = 'Текст не дописался из-за сбоя в PsyCont.'
+const PRAVKA_POD = 'Правки учтутся в голосе, когда скопируешь текст'
 const FAKTY = 'Тут нужна твоя история. Впиши в «Свою мысль», что с тобой было'
 const POVOD = 'Тут нужен повод. Впиши в «Свою мысль», что тебя задело'
 const TREBUET: Record<string, string> = { fakty: 'Нужна твоя история, впиши ее в «Свою мысль»', scena: 'Сработает, если под тему найдется подходящий фильм', mysl: 'Нужен повод, впиши в «Свою мысль», что тебя задело' }
@@ -218,6 +222,26 @@ function KakSnyat({ v, open, onToggle, aside }: { v: Ready; open: boolean; onTog
   )
 }
 
+// шапка «Главной»: дата по Москве и заголовок с маркером на главном слове (макет 08.12)
+function Shapka({ nabrana, titleRef }: { nabrana: boolean; titleRef?: React.RefObject<HTMLHeadingElement | null> }) {
+  const [data, setData] = useState('')
+  useEffect(() => {
+    const d = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' })
+    setData(d.charAt(0).toUpperCase() + d.slice(1))
+  }, [])
+  const zag = nabrana ? GLAVNAYA_T.zagNabrana : GLAVNAYA_T.zag
+  const mark = nabrana ? GLAVNAYA_T.zagNabranaMark : GLAVNAYA_T.zagMark
+  const k = zag.indexOf(mark)
+  return (
+    <div>
+      <p className="min-h-5 text-[15px] leading-5 text-brand-text-secondary">{data}</p>
+      <h1 ref={titleRef} tabIndex={-1} className="mt-0.5 outline-none text-[28px] leading-[34px] lg:text-[34px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">
+        {k < 0 ? zag : <>{zag.slice(0, k)}<Accent on="cream">{mark}</Accent>{zag.slice(k + mark.length)}</>}
+      </h1>
+    </div>
+  )
+}
+
 export default function Zh13Flow() {
   const { me, loaded: meLoaded, typing, refresh: refreshMe } = useDashboardMe()
   // ответ базы «было ли раньше» нужен до первого нажатия «Написать» (цели Метрики make_first_click, first_material)
@@ -255,6 +279,7 @@ export default function Zh13Flow() {
   const [moreOpen, setMoreOpen] = useState(false)
   const [spisokOpen, setSpisokOpen] = useState(false)
   const [editing, setEditing] = useState(false)
+  const pravkaRef = useRef<HTMLTextAreaElement>(null)
   const [polnost, setPolnost] = useState(false) // «Читать дальше» на телефоне
   const [copied, setCopied] = useState(false)
   const [slow, setSlow] = useState(false)
@@ -376,6 +401,14 @@ export default function Zh13Flow() {
     return () => clearTimeout(t)
   }, [busy])
   useEffect(() => { setEditing(false); setCopied(false); setVseOpen(false); setPolnost(false) }, [idx])
+
+  // поле правки растет под текст (08.12): без внутренней прокрутки, чтобы правка не перестраивала экран
+  useLayoutEffect(() => {
+    const el = pravkaRef.current
+    if (!editing || !el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  })
 
   // правка на телефоне: клавиатура кладется поверх, «Готово» держим над ней (тот же прием, что в анкете express)
   useEffect(() => {
@@ -632,53 +665,70 @@ export default function Zh13Flow() {
   // пока план грузится, заготовка карточки «Сегодня» (дизайнер 02.12: мелькал экран «Своя мысль» с темами, по ним уходили мимо плана)
   if (view === 'compose' && plan === undefined && !topic && !mysl.trim()) {
     return (
-      <div className={`${PAD} xl:max-w-[752px]`} aria-busy="true">
-        <h1 className="text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">О чем сегодня?</h1>
-        <Squiggle variant={0} width="150px" />
-        <div className={`mt-4 lg:mt-5 rounded-[20px] bg-brand-card ${SHADOW} p-4 lg:p-5`}>
+      <div className={`${PAD} xl:max-w-[1160px]`} aria-busy="true">
+        <Shapka nabrana={false} />
+        <div className={`mt-4 lg:mt-6 xl:mr-[380px] rounded-[20px] bg-brand-card ${SHADOW} p-4 lg:p-5`}>
           <div className="h-4 w-24 rounded bg-brand-soft-2" /><div className="mt-3 h-6 w-4/5 rounded bg-brand-soft-2" /><div className="mt-2 h-6 w-3/5 rounded bg-brand-soft-2" /><div className="mt-5 h-12 rounded-xl bg-brand-soft-2" />
         </div>
       </div>
     )
   }
   if (view === 'compose' && planVid && plan) {
+    // «Главная» по макету 08.12: дата, заголовок с маркером, карточка темы со сценой Веры, поле своей темы, неделя;
+    // с 1280 справа «Твой блог», последние тексты и голос. Одна зеленая кнопка на экран (в карточке темы)
+    const nabrana = plan.nedelya >= (plan.ritm === 4 ? 3 : plan.ritm) && !plan.nezabran
+    const kodDnya = (!nezSkryt && plan.nezabran?.kod) || slotCur?.kod || null
+    const vMysl = (golosom: boolean) => {
+      setPlanRezhim('mysl'); setMysl(myslPlanDraft.current)
+      if (golosom) { rec.reset(); setVoiceOpen(true) } else setTimeout(() => area.current?.focus(), 50)
+    }
     return (
-      <div className={`${PAD} xl:max-w-[752px]`}>
-        <div className="min-w-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 ref={titleRef} tabIndex={-1} className="outline-none text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">О чем сегодня?</h1>
-              <Squiggle variant={0} width="150px" />
-            </div>
+      <div className={`${PAD} xl:max-w-[1160px]`}>
+        <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-10 xl:items-start">
+          <div className="min-w-0">
+            <Shapka nabrana={nabrana} titleRef={titleRef} />
+            {/* текст дописался, пока человек был на другом экране: итог карточкой в потоке, не плашкой поверх кнопки */}
+            <PishetsyaMetka place="inline" />
+            <PlanSegodnya plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} netTem={planNetTem} spend={spend}
+              onWrite={(sl, bezPrigl) => napisat({ kod: sl.kod, first: true, slot: sl, bezPrigl })}
+              onOpen={id => { window.location.href = `/dashboard/make?post=${encodeURIComponent(id)}` }}
+              onNext={() => setNezSkryt(true)} onTema={planTema} onFormat={planFormat} onSkip={planSkip} />
+            {composeError && !(composeError.limit && noMaterials) && (
+              <div role="status" className="mt-4 rounded-2xl bg-brand-card border border-brand-border p-4 text-[15px] text-brand-text">
+                <p>{composeError.text}</p>
+                {composeError.limit && <Link href={TARIFF_HREF} className={`mt-3 ${BTN_S}`}>{END.button}</Link>}
+              </div>
+            )}
+            {noMaterials && materials && <div className="mt-4 lg:mt-6"><EndCard materials={materials} planCode={planCode} paymentsOn={paymentsOn} /></div>}
+            {/* своя тема: поле ведет в режим своей мысли (там формат и запись голосом), набранное до «Вернуться» сохранено */}
             {!noMaterials && (
-              <button type="button" onClick={() => { setPlanRezhim('mysl'); setMysl(myslPlanDraft.current); setTimeout(() => area.current?.focus(), 50) }}
-                className="shrink-0 mt-1 h-11 px-3.5 inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-card text-[15px] font-semibold text-brand-text cursor-pointer hover:bg-brand-soft-2">
-                <PenLine className="w-4 h-4" />{PLAN_T.svoyaMysl}
-              </button>
+              <div className="mt-4 lg:mt-5">
+                <label htmlFor="gl-svoya" className="block mb-1.5 text-[15px] leading-5 text-brand-text-secondary">{GLAVNAYA_T.svoyaPodpis}</label>
+                <div className="h-[52px] lg:h-14 flex items-center rounded-[14px] border border-brand-border bg-brand-card pl-3.5 lg:pl-4 pr-1 focus-within:border-brand-accent">
+                  <input id="gl-svoya" readOnly onFocus={() => vMysl(false)} onClick={() => vMysl(false)} placeholder={GLAVNAYA_T.svoyaPrimer}
+                    className="min-w-0 flex-1 bg-transparent text-[17px] text-brand-text placeholder:text-[#A39A8C] focus:outline-none cursor-text" />
+                  <button type="button" onClick={() => vMysl(true)} aria-label={GLAVNAYA_T.svoyaMic}
+                    className="w-11 h-11 shrink-0 rounded-xl grid place-items-center text-brand-text hover:bg-brand-soft-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-accent">
+                    <Mic className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+            )}
+            <NedelyaStroka className="mt-5 lg:mt-6 xl:rounded-[20px] xl:border xl:border-brand-border xl:bg-brand-card xl:px-5 xl:py-[18px]"
+              vzyato={plan.nedelyaSpisok || []} nachalo={plan.nedelyaNachalo} ritm={plan.ritm} segodnyaKod={kodDnya} />
+            {/* одна полоска-предложение за заход (для кого, профиль, рубрика): под неделей, после главного */}
+            {plan.polosa && !polosaSkryta && !noMaterials && <Polosa vid={plan.polosa} rubrika={plan.rubrikaPredlozhenie} onGone={() => { setPolosaSkryta(true); zagruzitPlan() }} />}
+            {/* тост над нижним меню (дизайнер 01.12: в потоке на 375 он уходил ниже первого экрана) */}
+            {tost && (
+              <div role="status" className="fixed z-40 inset-x-4 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-8 lg:bottom-8 lg:w-[380px] flex items-center justify-between gap-3 rounded-xl border border-brand-border bg-brand-card px-4 py-1 text-[14px] text-brand-text shadow-[0_4px_16px_rgba(59,42,34,.12)]">
+                <span className="min-w-0">{PLAN_T.tostPropusk}</span>
+                <button type="button" onClick={planVernut} className="shrink-0 h-11 px-2 font-semibold text-brand-accent cursor-pointer">{PLAN_T.vernut}</button>
+              </div>
             )}
           </div>
-          {/* текст дописался, пока человек был на другом экране: итог карточкой в потоке, не плашкой поверх кнопки */}
-          <PishetsyaMetka place="inline" />
-          <PlanSegodnya polosa={plan.polosa && !polosaSkryta && !noMaterials && <Polosa vid={plan.polosa} rubrika={plan.rubrikaPredlozhenie} onGone={() => { setPolosaSkryta(true); zagruzitPlan() }} />} plan={plan} slot={slotCur} nezabranSkryt={nezSkryt} noMaterials={!!noMaterials} busy={busy} zanyat={planZanyat} oshibka={planOsh} netTem={planNetTem} spend={spend}
-            onWrite={(sl, bezPrigl) => napisat({ kod: sl.kod, first: true, slot: sl, bezPrigl })}
-            onOpen={id => { window.location.href = `/dashboard/make?post=${encodeURIComponent(id)}` }}
-            onNext={() => setNezSkryt(true)} onTema={planTema} onFormat={planFormat} onSkip={planSkip} />
-          {/* одна полоска под «Сегодня», не вместо нее (дизайнер 02.12) */}
-          {/* полоска передается в «Сегодня» и встает между карточкой и «Дальше» (дизайнер 02.12) */}
-          {/* тост над нижним меню (дизайнер 01.12: в потоке на 375 он уходил ниже первого экрана) */}
-          {tost && (
-            <div role="status" className="fixed z-40 inset-x-4 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-8 lg:bottom-8 lg:w-[380px] flex items-center justify-between gap-3 rounded-xl border border-brand-border bg-brand-card px-4 py-1 text-[14px] text-brand-text shadow-[0_4px_16px_rgba(59,42,34,.12)]">
-              <span className="min-w-0">{PLAN_T.tostPropusk}</span>
-              <button type="button" onClick={planVernut} className="shrink-0 h-11 px-2 font-semibold text-brand-accent cursor-pointer">{PLAN_T.vernut}</button>
-            </div>
-          )}
-          {composeError && !(composeError.limit && noMaterials) && (
-            <div role="status" className="mt-4 rounded-2xl bg-brand-card border border-brand-border p-4 text-[15px] text-brand-text">
-              <p>{composeError.text}</p>
-              {composeError.limit && <Link href={TARIFF_HREF} className={`mt-3 ${BTN_S}`}>{END.button}</Link>}
-            </div>
-          )}
-          {noMaterials && materials && <div className="mt-4 lg:mt-6"><EndCard materials={materials} planCode={planCode} paymentsOn={paymentsOn} /></div>}
+          <aside className="hidden xl:block pt-[76px]" aria-label={GLAVNAYA_T.blog}>
+            <GlavnayaSboku bol={plan.osnova?.bol || null} razbor={plan.razbor || null} skanMozhno={!!plan.skanMozhno} />
+          </aside>
         </div>
       </div>
     )
@@ -797,7 +847,7 @@ export default function Zh13Flow() {
         {bare && <Image src="/brand/psycont-icon.svg" alt="" width={32} height={32} className="lg:hidden w-8 h-8 shrink-0" />}
         <button type="button" onClick={() => (izTekstov ? (window.location.href = '/dashboard/post-history') : novayaMysl())} disabled={busy && !izTekstov}
           className="h-11 pl-1 pr-2 lg:-ml-2 inline-flex items-center gap-0.5 text-[15px] font-medium text-brand-text cursor-pointer shrink-0 rounded-xl hover:bg-brand-soft-2 disabled:opacity-40">
-          <ChevronLeft className="w-5 h-5" />{izTekstov ? 'Мои тексты' : 'Новая мысль'}
+          <ChevronLeft className="w-5 h-5" />{izTekstov ? 'Тексты' : 'Новая мысль'}
         </button>
         <span className="flex-1" />
         {copied ? (
@@ -873,7 +923,8 @@ export default function Zh13Flow() {
             <div className="xl:hidden"><KakSnyat v={ready} open={kakOpen} onToggle={() => setKakOpen(o => !o)} /></div>
 
             {/* компьютер: действия над текстом, чтобы «Скопировать» не уезжала под длинный текст */}
-            {!editing && !karusel && (
+            {/* во время правки ряд остается на месте: карточка не прыгает (Арина 08.12: «будто перестраивает») */}
+            {!karusel && (
               <div className="hidden lg:flex mt-4 flex-wrap items-center gap-2.5">
                 <button type="button" onClick={copyText} className={`${BTN_P} min-w-[220px]`}><Copy className="w-5 h-5" />{copied ? 'Скопировано' : 'Скопировать текст'}</button>
                 <button type="button" onClick={zanovo} disabled={busy || noMaterials} className={BTN_S}>Сделать заново · 1 текст</button>
@@ -885,12 +936,13 @@ export default function Zh13Flow() {
               {editing ? (
                 <>
                   <label htmlFor="zh13-pravka" className="sr-only">Текст</label>
-                  <textarea id="zh13-pravka" value={tekst} autoFocus onChange={e => setTekst(e.target.value)}
-                    rows={Math.min(24, Math.max(8, tekst.split('\n').length + 2))}
-                    className="block w-full max-h-[50dvh] overflow-y-auto px-3 py-2.5 rounded-xl border border-brand-border bg-white text-brand-text text-[16px] leading-relaxed focus:outline-none focus:border-brand-accent resize-none" />
+                  {/* поле растет под текст, а не обрезается окном с прокруткой: под ним видно все остальное, как до правки */}
+                  <textarea id="zh13-pravka" ref={pravkaRef} value={tekst} autoFocus onChange={e => setTekst(e.target.value)} rows={2}
+                    className="block w-[calc(100%+24px)] max-w-none overflow-hidden -mx-3 px-3 py-2 rounded-xl border border-brand-border bg-white text-brand-text text-[16px] lg:text-[17px] leading-[26px] focus:outline-none focus:border-brand-accent resize-none" />
                   {/* липкая панель: над клавиатурой и у нижнего края, пока поле длинное */}
                   <div ref={doneBar} className="sticky bottom-0 -mx-5 lg:-mx-8 px-5 lg:px-8 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-brand-card rounded-b-[20px] flex items-center gap-2">
                     <button type="button" onClick={gotovo} className={`${BTN_P} max-lg:flex-1`}>Готово</button>
+                    <p className="hidden lg:block text-[14px] leading-5 text-brand-muted">{PRAVKA_POD}</p>
                   </div>
                 </>
               ) : (

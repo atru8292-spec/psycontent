@@ -26,6 +26,10 @@ async function profil(db: ReturnType<typeof admin>, userId: string) {
 // «Основа блога» для экранов: фраза, куда записываться, приглашения, рубрика; когда показать карточку «Для кого твой
 // блог» (после первого взятого текста, «Позже» повторяет через 2 текста, не больше 2 показов, критик 01.12) и когда
 // предложить рубрику (после 3 текстов по плану на боль). Грани на экран не идут
+const shapkaVyvod = (r: Record<string, unknown>): 'ok' | 'mozhno' | 'pravit' | null => {
+  const v = (r.shapka as { vyvod?: unknown } | undefined)?.vyvod
+  return v === 'ok' || v === 'mozhno' || v === 'pravit' ? v : null
+}
 function osnovaDlyaEkrana(d: Awaited<ReturnType<typeof dannyePlana>>, razborVidno = false) {
   const os: Osnova = d.hran.osnova || {}
   const n = d.vhod.nTekstov
@@ -49,7 +53,9 @@ function osnovaDlyaEkrana(d: Awaited<ReturnType<typeof dannyePlana>>, razborVidn
     },
     bolKartochka, rubrikaPredlozhenie, profil, polosa,
     // разбор блога по нику (07.12): строка в «Блоге» ведет на полный разбор, только когда он собран
-    razbor: razborVidno && d.hran.skan?.rezultat ? { nik: d.hran.skan.nik } : null,
+    // shapka: итог проверки шапки профиля (ok / mozhno / pravit) для «Главной»; skanMozhno: разбор включен, можно запустить
+    razbor: razborVidno && d.hran.skan?.rezultat ? { nik: d.hran.skan.nik, shapka: shapkaVyvod(d.hran.skan.rezultat) } : null,
+    skanMozhno: razborVidno,
     // форматы, которые психологу заходят (опубликованы, в избранном, «мое»)
     tvoi: Object.entries(d.vhod.lichno).filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1]).map(([k]) => k).slice(0, 3),
   }

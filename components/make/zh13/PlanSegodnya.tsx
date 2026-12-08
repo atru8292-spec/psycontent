@@ -3,15 +3,16 @@
 // Одна зеленая кнопка: «Написать» по слоту (или «Открыть текст», если текст по плану готов и еще не взят).
 // «Другая тема», «Другой формат», «Пропустить» ничего не тратят. Счетчик недели только после первого взятого текста.
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
-import { Check, ChevronDown, ChevronRight, Loader2 } from 'lucide-react'
+import { ChevronDown, Loader2 } from 'lucide-react'
 import FormatList from './FormatList'
+import VeraScena, { type VeraVid } from './VeraScena'
 import { BTN_P } from './knopki'
-import { FORMATY, SUT, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
+import { FORMATY, SUT, korotkoNaEkrane, sTipom, sZaglavnoy, tipPo } from '@/lib/generation/zh13/formaty'
 import { dozvoleny, type Semka } from '@/lib/kontent-plan/semka'
-import { OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
+import { GLAVNAYA_T, OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 import { NEDELYA } from '@/lib/limit-texts'
 import { track } from '@/lib/track'
+import { usePishu } from '@/lib/pishetsya'
 
 export type PlanSlot = { id: string; tema: string; stroka: string; kod: string; metka: string | null; zapret?: string[]; vid?: string; rubrika?: string; prigl?: boolean }
 export type PlanNezabran = { slot: string; tema: string; stroka: string; kod: string; postId: string; metka: string | null }
@@ -27,7 +28,8 @@ export type PlanDannye = {
   bolKartochka?: boolean
   polosa?: 'bol' | 'profil' | 'rubrika' | null
   profil?: { sobrano: boolean; gotovo: number }
-  razbor?: { nik: string } | null
+  razbor?: { nik: string; shapka?: 'ok' | 'mozhno' | 'pravit' | null } | null
+  skanMozhno?: boolean
   tvoi?: string[]
   rubrikaPredlozhenie?: { imya: string; kak: string; kod: string } | null
 }
@@ -59,6 +61,7 @@ export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMate
   const [formatOpen, setFormatOpen] = useState(false)
   // «Убрать в этот раз»: приглашение не встанет в этот текст (сервер проверит, что оно там вообще было)
   const [bezPrigl, setBezPrigl] = useState(false)
+  const pishuSeychas = usePishu().some(p => p.status === 'idet')
   const nez = !nezabranSkryt ? plan.nezabran : null
   const s = nez ? { id: nez.slot, tema: nez.tema, stroka: nez.stroka, kod: nez.kod, metka: nez.metka } : slot
   // новый слот: приглашение снова на месте
@@ -69,8 +72,11 @@ export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMate
   const nabrana = plan.nedelya >= iz
   const rubrika = !nez && slot?.rubrika && slot.kod === s.kod ? slot.rubrika : ''
   const prigl = !nez && !!slot?.prigl
-  const verh = nez ? PLAN_T.nezabranMetka : rubrika ? OSNOVA_T.metkaRubrika(rubrika) : nabrana ? PLAN_T.nedelyaNabrana : PLAN_T.metka
-  const schet = !nez && !nabrana && plan.nedelya > 0 ? PLAN_T.nedelya(plan.nedelya, iz) : ''
+  // над темой: рубрика или «на эту неделю хватит»; что происходит, говорит метка на сцене (макет 08.12)
+  const verh = nez ? '' : rubrika ? OSNOVA_T.metkaRubrika(rubrika) : nabrana ? PLAN_T.nedelyaNabrana : ''
+  const pishetsyaTema = !nez && (plan.pishu || []).includes(s.id)
+  const vera: VeraVid = nez ? 'pokazyvaet' : pishetsyaTema || pishuSeychas ? 'slushaet' : nabrana ? 'raduetsya' : 'privet'
+  const metkaSceny = nez ? GLAVNAYA_T.metkaGotovo(tipPo(nez.kod)) : pishetsyaTema ? GLAVNAYA_T.metkaPishetsya : nabrana ? GLAVNAYA_T.metkaNabrana : GLAVNAYA_T.metkaTema
   const f = FORMATY.find(x => x.kod === s.kod)
   const sut = f?.vid === 'reels' ? SUT[s.kod] : ''
   const metka = s.metka ? PLAN_T.metki[s.metka] : ''
@@ -89,13 +95,12 @@ export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMate
 
   return (
     <>
-      <section className={`mt-4 lg:mt-5 rounded-[20px] bg-brand-card ${SHADOW} p-4 lg:p-5`} aria-labelledby="plan-tema">
-        <div className="flex items-baseline justify-between gap-3 text-[13px] leading-5 text-brand-muted">
-          <span className="min-w-0">{verh}</span>
-          {schet && <span className="shrink-0">{schet}</span>}
-        </div>
-        <h2 id="plan-tema" title={s.stroka} aria-live="polite"
-          className="mt-1.5 text-[20px] leading-[26px] font-semibold text-brand-text break-words line-clamp-3">{sZaglavnoy(s.stroka)}</h2>
+      <section className="mt-4 lg:mt-6 rounded-[20px] bg-brand-card border border-brand-border shadow-[0_1px_2px_rgba(59,42,34,.05),0_10px_24px_rgba(59,42,34,.06)] overflow-hidden flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_200px] min-[1440px]:grid-cols-[minmax(0,1fr)_250px]" aria-labelledby="plan-tema">
+        <VeraScena vid={vera} metka={metkaSceny} className="xl:order-2" />
+        <div className="p-4 pb-3 lg:p-5 xl:px-7 xl:pt-7 xl:pb-5 min-w-0 flex flex-col">
+        {verh && <p className="text-[13px] leading-5 text-brand-muted">{verh}</p>}
+        <h2 id="plan-tema" aria-live="polite"
+          className={`${verh ? 'mt-1.5' : ''} text-[21px] leading-[28px] xl:text-[22px] xl:leading-[30px] min-[1440px]:text-[24px] min-[1440px]:leading-8 font-semibold text-brand-text break-words line-clamp-5`}>{sZaglavnoy(s.stroka)}</h2>
         <p className="mt-2 text-[15px] leading-[22px] text-brand-text-secondary">
           <span className="font-semibold text-brand-text">{sTipom(s.kod)}</span>
           {metka && <span title={s.metka === 'legkiy' ? PLAN_T.legkiyPodskazka : undefined}> · {metka}</span>}
@@ -120,16 +125,17 @@ export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMate
           </p>
         )}
 
-        <div className="mt-4 lg:flex lg:items-center lg:gap-4">
+        <div className="flex-1 min-h-0 xl:min-h-4" />
+        <div className="mt-4 lg:flex lg:items-center lg:gap-4 xl:flex-col xl:items-start xl:gap-1.5">
           {nez ? (
-            <button type="button" onClick={() => onOpen(nez.postId)} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{PLAN_T.otkryt}</button>
+            <button type="button" onClick={() => onOpen(nez.postId)} className={`w-full lg:w-auto ${BTN_P} lg:px-7 whitespace-nowrap shrink-0`}>{GLAVNAYA_T.otkrytTip(tipPo(nez.kod))}</button>
           ) : (plan.pishu || []).includes(s.id) ? (
             // тема уже пишется кнопкой «Написать всю неделю» в «Блоге»: второй раз не запускаем (02.12)
             <p className="w-full lg:w-auto min-h-12 px-4 rounded-xl bg-brand-soft-2 border border-brand-border-soft inline-flex items-center justify-center gap-2 text-[15px] font-semibold text-brand-text" role="status">
               <Loader2 className="w-4 h-4 animate-spin text-brand-accent" aria-hidden="true" />{NEDELYA.pishetsya}
             </p>
           ) : (
-            <button type="button" onClick={() => onWrite(s, bezPrigl)} disabled={busy} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}>{PLAN_T.napisat}</button>
+            <button type="button" onClick={() => onWrite(s, bezPrigl)} disabled={busy} className={`w-full lg:w-auto ${BTN_P} lg:px-7 whitespace-nowrap shrink-0`}>{PLAN_T.napisat}</button>
           )}
           {!nez && <p className="max-lg:mt-1.5 empty:hidden max-lg:text-center text-[14px] leading-5 text-brand-muted" aria-live="polite">{spend}</p>}
         </div>
@@ -152,29 +158,10 @@ export default function PlanSegodnya({ polosa, plan, slot, nezabranSkryt, noMate
             <button type="button" onClick={onSkip} disabled={busy || zanyat} className="min-h-11 font-semibold text-brand-text-secondary underline-offset-2 hover:underline cursor-pointer">{PLAN_T.otlozhit}</button>
           </p>
         )}
+        </div>
       </section>
 
       {polosa}
-      {/* «Весь план» видно всегда (дизайнер 02.12): там ритм и очередь */}
-      {(
-        <div className="mt-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-[13px] text-brand-muted">{PLAN_T.dalshe}</p>
-            <Link href="/dashboard/content-plan" onClick={() => track('plan_full_open')} className="shrink-0 min-h-11 -my-3 inline-flex items-center text-[13px] font-semibold text-brand-accent">
-              {PLAN_T.vesPlan}<ChevronRight className="w-4 h-4" />
-            </Link>
-          </div>
-          {plan.dalshe.length > 0 && <ul className="mt-1.5 divide-y divide-brand-border">
-            {plan.dalshe.slice(0, 2).map(d => (
-              <li key={d.id} className="py-2 min-w-0">
-                <p className="text-[14px] leading-5 text-brand-text-secondary truncate">{sZaglavnoy(d.stroka)}</p>
-                <p className="text-[13px] text-brand-muted">{sTipom(d.kod)}{d.metka ? ` · ${PLAN_T.metki[d.metka]}` : ''}</p>
-              </li>
-            ))}
-          </ul>}
-        </div>
-      )}
-
       <FormatList open={formatOpen} onClose={() => setFormatOpen(false)} tekushiy={s.kod} onPick={k => { if (k) onFormat(k) }} mozhno={mozhno} planKod={slot?.kod || s.kod} tvoi={plan.tvoi || []} bezLicaChip={plan.semka === 'v_kadre'} />
     </>
   )

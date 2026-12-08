@@ -36,7 +36,7 @@ type Card = { key: string; title: string; date: string; motive: boolean; draft: 
 const STATUS = [
   { id: 'all', label: 'Все' },
   { id: 'unpublished', label: 'Еще не в блоге' },
-  { id: 'mine', label: 'Звучит как я' },
+  { id: 'mine', label: 'Понравились' },
 ] as const
 type Status = typeof STATUS[number]['id']
 
@@ -236,7 +236,7 @@ export default function MyTexts() {
   return (
     <div className="lg:grid lg:grid-cols-[440px_minmax(0,1fr)] lg:h-dvh">
       <div className="max-w-[560px] mx-auto px-4 pt-4 pb-8 lg:max-w-none lg:mx-0 lg:px-5 lg:pt-8 lg:overflow-y-auto lg:border-r lg:border-brand-border">
-        <h1 className="text-[22px] leading-7 lg:text-[24px] lg:leading-8 font-semibold text-brand-text">Мои тексты</h1>
+        <h1 className="text-[22px] leading-7 lg:text-[24px] lg:leading-8 font-semibold text-brand-text">Тексты</h1>
 
         <label className="mt-3 lg:mt-4 h-12 flex items-center gap-2 px-3 rounded-xl bg-brand-card border border-brand-border focus-within:border-brand-accent">
           <Search className="w-5 h-5 text-brand-muted shrink-0" aria-hidden="true" />
