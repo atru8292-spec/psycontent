@@ -20,4 +20,4 @@ export async function zhdatTekst(run: Run, signal?: AbortSignal): Promise<any | 
   return null
 }
 // что пишется (02.12, Арина: «Рилс пишется» неточно, пишется сценарий)
-export const GOING: Record<string, string> = { reels: 'Пишется сценарий рилса', carousel: 'Собираются слайды карусели', post: 'Пишется пост' }
+export const GOING: Record<string, string> = { reels: 'Пишется сценарий рилса', carousel: 'Пишется текст для карусели', post: 'Пишется пост' }

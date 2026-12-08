@@ -97,7 +97,7 @@ export function usePishu(): Pishu[] {
 export function slova(kod: string | null) {
   const vid = (kod && FORMATY.find(f => f.kod === kod)?.vid) || null
   if (vid === 'reels') return { idet: GOING.reels, gotov: 'Сценарий рилса готов', ne: 'Сценарий рилса не получился' }
-  if (vid === 'carousel') return { idet: 'Пишется карусель', gotov: 'Карусель готова', ne: 'Карусель не получилась' }
+  if (vid === 'carousel') return { idet: GOING.carousel, gotov: 'Текст для карусели готов', ne: 'Текст для карусели не получился' }
   if (vid === 'post') return { idet: GOING.post, gotov: 'Пост готов', ne: 'Пост не получился' }
   return { idet: 'Пишется текст', gotov: 'Текст готов', ne: 'Текст не получился' }
 }
