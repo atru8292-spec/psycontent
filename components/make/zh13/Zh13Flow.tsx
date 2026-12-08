@@ -53,6 +53,7 @@ type Ready = {
   status: 'ready'; postId: string; groupId: string; kod: string; vid: 'reels' | 'carousel' | 'post'; imya: string
   glavnoe: string; podpis: string; nadpis: string; kakSnyat: string[]; podoydet: { kod: string; imya: string; pochemu: string }[]
   tema: string | null; mysl: string | null; edited?: string; text?: string
+  vTekste?: string // какой основной текст сейчас стоит в text (content): исходный или сохраненная правка
   // выбранный формат, замененный из-за мыслей о смерти (01.12, решение Арины: показывать почему)
   zamenaS?: string | null
   // после копирования или сохранения слайдов: строка «Уже в блоге? Отметь»
@@ -121,8 +122,9 @@ const rubrika = (v: Ready) => sTipom(v.kod)
 const karuselTekst = (v: Ready): string => {
   const t = v.text || ''
   if (v.edited === undefined) return t
-  const k = t.lastIndexOf(v.glavnoe)
-  return k >= 0 ? t.slice(0, k) + v.edited + t.slice(k + v.glavnoe.length) : t
+  const base = v.vTekste ?? v.glavnoe
+  const k = t.lastIndexOf(base)
+  return k >= 0 ? t.slice(0, k) + v.edited + t.slice(k + base.length) : t
 }
 
 function deystvie(postId: string, action: 'copy' | 'copy_podpis' | 'edit') {
@@ -359,7 +361,7 @@ export default function Zh13Flow() {
       if (r.status === 404) return
       const d = r.ok ? await r.json() : null
       // отметка «Опубликовано» из базы: иначе квадратик пуст у вышедшего текста, и нажатие затерло бы дату (ревью 08.12)
-      if (d && typeof d.glavnoe === 'string') { if (typeof d.edited === 'string') sohranennaya.current[d.postId] = d.edited; setVarianty([{ status: 'ready', ...d, ...(d.opublikovan ? { otmetka: 'done' } : {}) }]); setIdx(0); setView('result') }
+      if (d && typeof d.glavnoe === 'string') { if (typeof d.edited === 'string') sohranennaya.current[d.postId] = d.edited; setVarianty([{ status: 'ready', ...d, vTekste: typeof d.edited === 'string' ? d.edited : d.glavnoe, ...(d.opublikovan ? { otmetka: 'done' } : {}) }]); setIdx(0); setView('result') }
       else setComposeError({ text: 'Не получилось открыть текст. Обнови страницу, он сохранен в «Текстах»' })
     }).catch(() => setComposeError({ text: 'Не получилось открыть текст. Проверь интернет и обнови страницу' }))
     // страницу обновили, пока писался текст: показываем ожидание и ждем его (26.11)
@@ -875,7 +877,12 @@ export default function Zh13Flow() {
     pravkaIdet.current[postId] = prosh.then(() => {
       if (pravkaNomer.current[postId] !== nomer) return
       return fetch('/api/generate-post/zh13/deystvie', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId, action: 'edit', tekst: edited }) })
-        .then(r => { if (r.ok) sohranennaya.current[postId] = edited; else if (pravkaNomer.current[postId] === nomer) setPravkaOsh(true) })
+        .then(r => {
+          if (!r.ok) { if (pravkaNomer.current[postId] === nomer) setPravkaOsh(true); return }
+          sohranennaya.current[postId] = edited
+          // в text теперь сохраненная правка: карусель дальше подставляет новые правки на ее место
+          setVarianty(prev => prev.map(v => (v.status === 'ready' && v.postId === postId ? { ...v, text: karuselTekst({ ...v, edited }), vTekste: edited } : v)))
+        })
         .catch(() => { if (pravkaNomer.current[postId] === nomer) setPravkaOsh(true) })
     })
   }

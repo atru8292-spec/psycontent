@@ -344,8 +344,7 @@ export const GLAVNAYA_T = {
     const uzhe = `${n} ${pl3(n, TEKST3)}`
     const d = dalshe.toLowerCase()
     // «пост и еще один» было недосказано (дизайнер 08.12): цель числом и с чего начать
-    const rod: Record<string, string> = { 'пост': 'поста', 'рилс': 'рилса', 'карусель': 'карусели' }
-    if (!n) return d ? (iz > 1 ? `Цель недели: ${iz}, начнем с ${rod[d] || d}` : `На неделю: ${d}`) : 'На этой неделе пока пусто'
+    if (!n) return d ? (iz > 1 ? `Цель недели: ${iz}, сначала ${d}` : `На неделю: ${d}`) : 'На этой неделе пока пусто'
     if (n < iz) {
       const vpered = iz - n === 1 && d ? d : `еще ${odinDva(iz - n)}`
       const t = `Есть ${est}, впереди ${vpered}`

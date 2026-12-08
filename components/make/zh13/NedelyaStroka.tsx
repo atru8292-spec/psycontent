@@ -8,7 +8,6 @@ import { GLAVNAYA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 import { track } from '@/lib/track'
 
 const DNI = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс']
-const KOROTKO: Record<string, string> = {}
 const DEN = 86400000
 const nachaloMsk = () => { const msk = new Date(Date.now() + 3 * 3600000); return Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate() - (msk.getUTCDay() + 6) % 7) - 3 * 3600000 }
 
@@ -45,7 +44,7 @@ export default function NedelyaStroka({ vzyato, nachalo, ritm, segodnyaKod, clas
           const est = poDnyam[i]
           const seg = i === segodnya
           // подпись короткая, ячейка на 320 около 41 px (ревью 08.12); несколько текстов за день: число в кружке
-          const podpis = est.length ? KOROTKO[est[0]] || est[0] : seg && segodnyaKod ? KOROTKO[tipPo(segodnyaKod)] || tipPo(segodnyaKod) : ''
+          const podpis = est.length ? est[0] : seg && segodnyaKod ? tipPo(segodnyaKod) : ''
           const chto = est.length ? GLAVNAYA_T.denVzyat(est) : seg ? GLAVNAYA_T.denSegodnya : ''
           return (
             <li key={d} className="grid justify-items-center gap-[5px]" aria-current={seg ? 'date' : undefined}>

@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
     const c = typeof r.data.content === 'string' ? r.data.content : ''
     const k = c.lastIndexOf(bylo)
     const content = k >= 0 ? c.slice(0, k) + tekst + c.slice(k + bylo.length) : r.data.content
+    if (k < 0) console.warn('zh13 pravka: content_bez_teksta', postId)
     const u = await db.from('generated_posts').update({ check_result: { ...r.data.check_result, zh13 }, content }).eq('id', postId).eq('user_id', user.id)
     if (u.error) return NextResponse.json({ error: 'server_error' }, { status: 500 })
     await zapisatDeystvie(db, user.id, postId, action).catch(() => false)
