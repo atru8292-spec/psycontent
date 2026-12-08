@@ -40,10 +40,10 @@ export default function PishetsyaMetka({ place, deskToo = false, hidden = false 
   const w = slova(p.kod)
   // otkaz (лимит, план обновился): только строка сервера; nevedomo: не дождались, обещать «не списан» нельзя
   const zag = p.status === 'idet' ? `${w.idet}, около минуты` : p.status === 'gotovo' ? w.gotov
-    : p.vid === 'otkaz' ? (p.tekst || w.ne) : p.vid === 'nevedomo' ? 'Не дождались ответа' : w.ne
+    : p.vid === 'otkaz' ? (p.tekst || w.ne) : p.vid === 'nevedomo' ? 'Ответ задерживается' : w.ne
   const pod = p.status === 'idet' ? 'Можно уйти с экрана, текст сохранится'
     : p.status === 'gotovo' ? ''
-      : p.vid === 'otkaz' ? '' : p.vid === 'nevedomo' ? 'Загляни в «Тексты» через пару минут' : (p.tekst || 'В счет он не пошел')
+      : p.vid === 'otkaz' ? '' : p.vid === 'nevedomo' ? 'Проверь «Тексты» через пару минут, он может появиться там' : (p.tekst || 'Эта попытка в лимит не засчитана')
 
   const box = place === 'float'
     ? `${deskToo ? '' : 'lg:hidden'} fixed left-2 right-2 lg:left-auto lg:right-6 lg:w-[380px] z-40 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:bottom-6 rounded-2xl flex`

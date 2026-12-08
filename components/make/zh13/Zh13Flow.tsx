@@ -922,7 +922,7 @@ export default function Zh13Flow() {
                     </span>
                     <span className="text-[16px] font-semibold text-brand-text">Опубликовано</span>
                   </button>
-                  <p id="otmetka-pod" aria-live="polite" className="text-[14px] leading-5 text-brand-muted">{ready.otmetka === 'fail' ? 'Отметка не сохранилась. Нажми еще раз' : ready.otmetka === 'fail_snyat' ? 'Отметка не снялась. Нажми еще раз' : ready.otmetka === 'done' ? 'Отмечено, текст в блоге' : 'Отметка для тебя, чтобы видеть, что уже вышло. Сами мы ничего не публикуем'}</p>
+                  <p id="otmetka-pod" aria-live="polite" className="text-[14px] leading-5 text-brand-muted">{ready.otmetka === 'fail' ? 'Отметка не сохранилась. Нажми еще раз' : ready.otmetka === 'fail_snyat' ? 'Отметка не снялась. Нажми еще раз' : ready.otmetka === 'done' ? 'Отмечено, текст в блоге' : 'Отметь, что уже вышло в блоге, чтобы не путаться. Сам PsyCont ничего не публикует'}</p>
                 </div>
                 <button type="button" onClick={sleduyushchaya} disabled={busy} className={`mt-1 -ml-2 ${BTN_T}`}>Следующая тема<ArrowRight className="w-4 h-4" /></button>
               </div>
