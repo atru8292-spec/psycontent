@@ -97,6 +97,10 @@ export const EVENTS = {
   auth_link_ok: ['kind'],                            // ссылка из письма сработала: kind signup|email_change|magiclink|recovery
   auth_reset_done: [],                               // сохранила новый пароль
 
+  // ---- экран «Голос» (/dashboard/voice, спецификация 09.12); сами тексты и значения в событие не идут ----
+  golos_dal: ['sposob', 'place'],                    // клиент: дала голос; sposob rech|fraza|povtor|tg|posty|insta, place shag (блок «Следующий шаг») | spisok («Еще способы»)
+  golos_nastroyka: ['pole'],                         // клиент: поменяла ручку «Как писать» (один раз за заход на ручку); pole manera|mat|emocii|obrashchenie|rod|auditoriya|ton
+
   // ---- ошибки и функции ----
   error_shown: ['code', 'screen'],                   // клиент: показана плашка ошибки
   feature_open: ['feature'],                         // клиент: открыта функция из FEATURES

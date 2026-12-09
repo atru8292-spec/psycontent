@@ -31,8 +31,8 @@ const PILL = `h-11 px-4 rounded-full border border-brand-border bg-white text-[1
 const NOTE = 'text-[14px] leading-5 text-brand-text-secondary'
 type Golos = 'ok' | 'saved' | 'short' | 'copy'
 const GOLOS_TEKST: Record<Golos, string> = {
-  ok: 'Записали. Следующий текст будет ближе к тому, как ты говоришь.',
-  saved: 'Записали. Это войдет в твой голос при следующей настройке.',
+  ok: 'Записано. Следующий текст будет ближе к тому, как ты говоришь.',
+  saved: 'Записано. Это войдет в голос при следующем обновлении описания.',
   short: 'Вышло совсем коротко. Для голоса нужно хотя бы полминуты речи.',
   copy: 'Похоже на чтение текста вслух. Расскажи эту мысль своими словами.',
 }
@@ -76,7 +76,7 @@ export default function PohozheNaTebya({ postId }: { postId: string }) {
 
   const golosBlok = (
     <div aria-live="polite" className="mt-1">
-      {idet && <p className={`${NOTE} inline-flex items-center gap-1.5`}><Loader2 className="w-3.5 h-3.5 animate-spin" />Расшифровываем запись</p>}
+      {idet && <p className={`${NOTE} inline-flex items-center gap-1.5`}><Loader2 className="w-3.5 h-3.5 animate-spin" />Запись расшифровывается</p>}
       {!idet && rec.state === 'error' && rec.errorKind === 'network' && (
         <p className={NOTE}>Не получилось расшифровать.{' '}<button type="button" onClick={rec.retry} className={`font-semibold text-brand-accent underline underline-offset-2 cursor-pointer rounded ${FOCUS}`}>Еще раз</button></p>
       )}
@@ -125,12 +125,12 @@ export default function PohozheNaTebya({ postId }: { postId: string }) {
       )}
       {shag === 'net' && (
         <div className="mt-1">
-          <p role="status" className={NOTE}>{uchtem ? 'Спасибо, учтем в следующем тексте.' : 'Спасибо, разберемся.'}</p>
+          <p role="status" className={NOTE}>{uchtem ? 'Спасибо, это учтется в следующем тексте.' : 'Спасибо, разберемся.'}</p>
           {!golosOk && (
             <>
               <p className={NOTE}>Тексты звучат ближе, когда у нас есть твои слова.</p>
               {golosKnopka}
-              <div><Link href="/dashboard/voice" className={`-ml-2 px-2 inline-flex min-h-11 items-center rounded-xl text-[15px] font-semibold text-brand-accent hover:bg-brand-soft-2 ${FOCUS}`}>Покажи, как ты говоришь</Link></div>
+              <div><Link href="/dashboard/voice?from=tekst" className={`-ml-2 px-2 inline-flex min-h-11 items-center rounded-xl text-[15px] font-semibold text-brand-accent hover:bg-brand-soft-2 ${FOCUS}`}>Покажи, как ты говоришь</Link></div>
             </>
           )}
         </div>
