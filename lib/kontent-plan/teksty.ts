@@ -321,7 +321,7 @@ const kakSpisok = (xs: string[]) => xs.length <= 1 ? (xs[0] || '') : `${xs.slice
 const sZagl = (x: string) => x.charAt(0).toUpperCase() + x.slice(1)
 const odinDva = (n: number) => (n === 1 ? 'один' : n === 2 ? 'два' : String(n))
 const pl3 = (n: number, f: [string, string, string]) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? f[0] : a >= 2 && a <= 4 && (b < 12 || b > 14) ? f[1] : f[2] }
-const FORMY: Record<string, [string, string, string]> = { 'Пост': ['пост', 'поста', 'постов'], 'Рилс': ['рилс', 'рилса', 'рилсов'], 'Карусель': ['карусель', 'карусели', 'каруселей'] }
+const FORMY: Record<string, [string, string, string]> = { 'Пост': ['пост', 'поста', 'постов'], 'Рилс': ['рилс', 'рилса', 'рилсов'], 'Карусель': ['карусель', 'карусели', 'каруселей'], 'Текст': ['текст', 'текста', 'текстов'] }
 const TEKST3: [string, string, string] = ['текст', 'текста', 'текстов']
 // «пост и рилс», «2 поста и рилс»: два поста не читаются как один (ревью 08.12)
 const poFormatam = (xs: string[]) => {

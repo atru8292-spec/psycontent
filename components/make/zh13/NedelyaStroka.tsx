@@ -29,7 +29,8 @@ export default function NedelyaStroka({ vzyato, nachalo, ritm, segodnyaKod, clas
     const d = Math.floor((v.kogda - n0) / DEN)
     if (d >= 0 && d <= 6) poDnyam[d].push(tipPo(v.kod) || 'Текст')
   }
-  const zagolovok = GLAVNAYA_T.nedelya(vzyato.map(v => tipPo(v.kod)).filter(Boolean), ritm, segodnyaKod ? tipPo(segodnyaKod) : '')
+  // каждый взятый текст в счет, как «Эта неделя · N из M» в «Блоге»; формат без типа идет словом «текст»
+  const zagolovok = GLAVNAYA_T.nedelya(vzyato.map(v => tipPo(v.kod) || 'Текст'), ritm, segodnyaKod ? tipPo(segodnyaKod) : '')
   return (
     <section className={className} aria-labelledby="nedelya-zag">
       <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
