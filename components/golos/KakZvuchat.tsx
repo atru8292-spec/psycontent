@@ -114,7 +114,7 @@ export default function KakZvuchat({ heard, heardErr, onReload, sostoyanie, flas
         </div>
       )}
 
-      {heard?.changeLine && (
+      {heard?.changeLine && (!heard.updatedAt || Date.now() - Date.parse(heard.updatedAt) < 7 * 86400000) && (
         <div className={`mt-4 rounded-2xl bg-brand-soft-2 border px-4 py-3 transition-colors duration-500 motion-reduce:transition-none ${flash ? 'border-brand-text' : 'border-brand-border-soft'}`}>
           <p className="text-[14px] font-semibold text-brand-text">{T.chtoPomenyalos}</p>
           <p className="mt-0.5 text-[15px] leading-6 text-brand-text">{heard.changeLine}</p>
