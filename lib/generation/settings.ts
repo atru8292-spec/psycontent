@@ -14,6 +14,13 @@ export type Story = { text: string; level: StoryLevel }
 export const istoriiOSebe = <T extends { level?: StoryLevel | string | null }>(st: T[]): T[] => st.filter(x => x.level === 'personal' || x.level === 'work')
 export type VoiceSample = { text: string; fit?: boolean | null; note?: string; source?: string }
 
+// «Эмоции» с экрана «Голос» (onboarding_profiles.intensity) одной строкой; общая для старого мозга и zh13 (09.12)
+export const emotionText = (profile: any): string => ({
+  calm: 'спокойно и ровно: без восклицаний и резких слов',
+  live: 'живо, как в разговоре: разговорные словечки, изредка восклицание',
+  hot: 'на эмоциях: можно резко, с иронией, одно слово капсом на материал',
+} as Record<string, string>)[String(profile?.intensity || '')] || ''
+
 export type AuthorSettings = {
   baseSettings: string
   genderForms: string
@@ -197,11 +204,7 @@ export function buildAuthorSettings(profile: any, opts?: { rotation?: number }):
   const profanity = profile.profanity === 'free'
     ? 'свободно, как автор говорит в жизни; в Instagram со звездочкой в середине слова, в Telegram как у автора в образцах'
     : profile.profanity === 'light' ? 'иногда, точечно, со звездочкой в середине слова' : 'нет' // light в интерфейсе «Иногда, со звездочкой»
-  const emotion = ({
-    calm: 'спокойно и ровно: без восклицаний и резких слов',
-    live: 'живо, как в разговоре: разговорные словечки, изредка восклицание',
-    hot: 'на эмоциях: можно резко, с иронией, одно слово капсом на материал',
-  } as Record<string, string>)[String(profile.intensity || '')] || ''
+  const emotion = emotionText(profile)
   const address = addressOf(profile)
   const genderForms = gender === 'female' ? 'женском роде' : 'мужском роде'
 
