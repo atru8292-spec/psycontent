@@ -53,8 +53,9 @@ export async function POST(req: NextRequest) {
     if (tekst !== z.glavnoe && classifyCopy(z.glavnoe, tekst) === 'edit') {
       // одна пара на текст (ревью 09.12): повторное «Готово» обновляет ее, а не плодит промежуточные версии;
       // пересборка голоса только на новой паре
-      const prosh = await db.from('voice_events').select('id, after_text').eq('user_id', user.id).eq('post_id', postId).eq('kind', 'edit_pair').order('created_at', { ascending: false }).limit(1).maybeSingle()
-      if (!prosh.error && !prosh.data) {
+      const prosh = await db.from('voice_events').select('id, before_text, after_text').eq('user_id', user.id).eq('post_id', postId).eq('kind', 'edit_pair').order('created_at', { ascending: false }).limit(1).maybeSingle()
+      // исходный текст сменился (была быстрая правка): это новая пара, ранняя правка автора остается в памяти
+      if (!prosh.error && (!prosh.data || prosh.data.before_text !== z.glavnoe.slice(0, 8000))) {
         await recordEvent(db, user.id, { kind: 'edit_pair', postId, before: z.glavnoe, after: tekst, data: { change_ratio: changeRatio(z.glavnoe, tekst) } })
         after(() => maybeRebuildVoice(db, user.id).then(() => {}, () => {}))
       } else if (!prosh.error && prosh.data && prosh.data.after_text !== tekst.slice(0, 8000)) {
