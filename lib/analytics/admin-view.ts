@@ -6,6 +6,10 @@ import { FORMAT_RU, MODE_RU } from './events'
 import { STATUS_RU, type Status } from './definitions'
 import type { PersonRow, TimelineItem, Period } from './admin-types'
 
+// экран «Голос» (09.12): события golos_dal и golos_nastroyka
+const GOLOS_SPOSOB_RU: Record<string, string> = { rech: 'рассказала голосом', fraza: 'сказала фразу по-своему', povtor: 'что повторяет клиентам', tg: 'Telegram-канал', posty: 'свои посты', insta: 'пошла в разбор Instagram' }
+const GOLOS_POLE_RU: Record<string, string> = { manera: 'Манера', mat: 'Мат', emocii: 'Эмоции', obrashchenie: 'К читателю', rod: 'О себе пишешь', auditoriya: 'Кто тебя читает', ton: 'Тон' }
+
 export const FEATURE_RU: Record<string, string> = {
   pishetsya_open: 'Готовый текст с плашки «пишется»',
   glavnaya_svoya: 'Главная: своя тема', glavnaya_golosom: 'Главная: тема голосом', glavnaya_razbor: 'Главная: открыть разбор', glavnaya_skan: 'Главная: сделать разбор', glavnaya_golos: 'Главная: настроить голос', glavnaya_tekst: 'Главная: последний текст',
@@ -161,6 +165,8 @@ export function timelineLine(t: TimelineItem): { text: string; kind: TimelineKin
     case 'auth_reset_done': return { text: 'сменила пароль по ссылке из письма', kind: 'other' }
     case 'error_shown': return { text: `показали ошибку${p.screen ? ` на экране «${SCREEN_RU[String(p.screen)] || p.screen}»` : ''}`, kind: 'trouble' }
     case 'feature_open': return { text: `открыла «${FEATURE_RU[String(p.feature)] || p.feature}»`, kind: 'other' }
+    case 'golos_dal': return { text: `голос: ${GOLOS_SPOSOB_RU[String(p.sposob)] || p.sposob}${p.place === 'shag' ? ' (следующий шаг)' : ''}`, kind: 'other' }
+    case 'golos_nastroyka': return { text: `голос: поменяла «${GOLOS_POLE_RU[String(p.pole)] || p.pole}»`, kind: 'other' }
     default: return { text: t.event, kind: 'other' }
   }
 }

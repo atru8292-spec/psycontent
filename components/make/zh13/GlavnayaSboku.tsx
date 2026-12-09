@@ -129,7 +129,7 @@ export default function GlavnayaSboku({ bol, razbor, skanMozhno }: {
         <div className="flex-1 min-w-0">
           <h2 id="gl-golos" className="text-[17px] leading-[22px] font-semibold text-brand-text">{GLAVNAYA_T.golos}</h2>
           <p className="mt-1 text-[15px] leading-5 text-brand-text-secondary">{pravok ? GLAVNAYA_T.golosPravki(pravok) : GLAVNAYA_T.golosNet}</p>
-          <Link href="/dashboard/voice" onClick={() => track('feature_open', { feature: 'glavnaya_golos' })} className="mt-2 min-h-11 -mb-2 inline-flex items-center text-[15px] font-semibold text-brand-accent hover:text-brand-accent-hover">{GLAVNAYA_T.golosSsylka}</Link>
+          <Link href="/dashboard/voice?from=glavnaya" onClick={() => track('feature_open', { feature: 'glavnaya_golos' })} className="mt-2 min-h-11 -mb-2 inline-flex items-center text-[15px] font-semibold text-brand-accent hover:text-brand-accent-hover">{GLAVNAYA_T.golosSsylka}</Link>
         </div>
       </section>
     </div>

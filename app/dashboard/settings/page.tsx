@@ -178,7 +178,7 @@ export default function SettingsPage() {
           <div className="order-1 lg:col-start-1 lg:row-start-1 lg:row-span-3 min-w-0">
             {desk ? (
               <div className="space-y-4">
-                <Card id="voice" title="Голос" status={voiceStatus} action={<Link href="/dashboard/voice" className={BTN_SM}>Открыть</Link>}>
+                <Card id="voice" title="Голос" status={voiceStatus} action={<Link href="/dashboard/voice?from=nastroyki" className={BTN_SM}>Открыть</Link>}>
                   <p className="mt-2.5 text-sm leading-5 text-brand-text">Здесь можно сказать по-своему или показать свои посты.</p>
                   {!newPipe && (
                     <div id="archetype" className="scroll-mt-20 mt-4 pt-4 border-t border-brand-border">
@@ -196,7 +196,7 @@ export default function SettingsPage() {
             ) : (
               <>
                 <div className="rounded-[20px] bg-brand-card border border-brand-border px-4 divide-y divide-brand-border">
-                  <RowLink id="voice" href="/dashboard/voice" title="Голос" status={voiceStatus} />
+                  <RowLink id="voice" href="/dashboard/voice?from=nastroyki" title="Голос" status={voiceStatus} />
                   <RowLink href="/dashboard/edit-profile" title="Практика" status={practiceStatus} />
                   <RowToggle id="carousel" title="Оформление каруселей" status={carouselStatus} open={openRow === 'carousel'} onToggle={() => setOpenRow(r => (r === 'carousel' ? null : 'carousel'))}>
                     <MyCarouselDesign />
