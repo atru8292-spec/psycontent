@@ -224,7 +224,7 @@ export function ShagBody({ id, s, glavnaya }: { id: ShagId; s: Shagi; glavnaya: 
         ) : (
           <div className="flex flex-col sm:flex-row gap-2">
             <button type="button" onClick={() => r.zapisat(place)} disabled={idet} className={MAIN}>
-              {r.itog === 'korotko' ? T.dobavitEshche : T.zapisat}
+              {r.itog === 'korotko' ? T.dobavitEshche : s.progress('rech') ? T.zapisatEshche : T.zapisat}
             </button>
             <button type="button" onClick={() => r.setTekstom(true)} disabled={idet} className={SEC}>{T.napisatTekstom}</button>
           </div>
@@ -300,7 +300,7 @@ export function ShagiSheet({ s }: { s: Shagi }) {
   const r = s.rech
   const close = useCallback(() => r.setSheet(false), [r])
   return (
-    <VoiceSheet open={r.sheet} rec={r.rec} onClose={close} prompt={T.sheetPrompt}
+    <VoiceSheet open={r.sheet} rec={r.rec} onClose={close} prompt={`${T.sheetPrompt} ${T.tolkoSebya}`}
       onWriteText={() => { r.setSheet(false); r.rec.reset(); r.setTekstom(true) }} />
   )
 }
@@ -309,6 +309,7 @@ export function ShagiSheet({ s }: { s: Shagi }) {
 export function SleduyushchiyShag({ s, from }: { s: Shagi; from: From }) {
   const id = s.tekushiy
   const shag = T.shagi[id === 'povtor' ? 'gotovo' : id]
+  const gotovShag = id !== 'gotovo' && id !== 'povtor' && s.progress(id) && !(id === 'rech' && s.rech.itog === 'korotko')
   return (
     <section aria-labelledby="golos-b-h" className={`${CARD} p-5 sm:p-6`}>
       <p className="inline-flex rounded-full bg-brand-soft-2 border border-brand-border-soft px-3 py-1 text-[13px] leading-4 font-medium text-brand-text">{T.metka}</p>
@@ -321,11 +322,16 @@ export function SleduyushchiyShag({ s, from }: { s: Shagi; from: From }) {
           <Link href="/dashboard/make" className={`${BTN_P} w-full sm:w-auto`}>{T.shagi.gotovo.knopka}</Link>
         ) : (
           <>
-            <ShagBody id={id} s={s} glavnaya />
-            <button type="button" onClick={() => s.dalshe(id)}
-              className={`mt-1 -ml-2 h-11 px-2 rounded-xl inline-flex items-center text-[15px] font-medium text-brand-text-secondary hover:text-brand-text hover:bg-brand-soft-2 cursor-pointer ${FOCUS}`}>
-              {s.progress(id) ? T.dalshe : T.propustit}
-            </button>
+            {/* шаг сделан (дизайнер 09.12): главной становится «Дальше», запись и поле вторичные; коротко: «Добавить еще» главной */}
+            <ShagBody id={id} s={s} glavnaya={!gotovShag} />
+            {gotovShag ? (
+              <button type="button" onClick={() => s.dalshe(id)} className={`mt-3 ${BTN_P} w-full sm:w-auto`}>{T.dalshe}</button>
+            ) : (
+              <button type="button" onClick={() => s.dalshe(id)}
+                className={`mt-1 -ml-2 h-11 px-2 rounded-xl inline-flex items-center text-[15px] font-medium text-brand-text-secondary hover:text-brand-text hover:bg-brand-soft-2 cursor-pointer ${FOCUS}`}>
+                {T.propustit}
+              </button>
+            )}
           </>
         )}
       </div>

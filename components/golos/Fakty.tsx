@@ -80,6 +80,7 @@ export default function Fakty({ userId, start }: { userId: string; start: FaktyS
   const discl = T.disclosure.find(d => d.v === f.disclosure)
   const oSebeStatus = [discl?.label, nIst ? T.istoriy(nIst) : ''].filter(Boolean).join(' · ')
     || (f.position.trim() || f.character.trim() ? T.zapolneno : T.neZapolneno)
+  useEffect(() => { if (itog !== 'ok') return; const t = setTimeout(() => setItog(i => (i === 'ok' ? null : i)), 2000); return () => clearTimeout(t) }, [itog])
   const pokazatPanel = dirty || itog === 'ok' || itog === 'err'
 
   return (

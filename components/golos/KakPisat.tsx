@@ -89,7 +89,7 @@ export default function KakPisat({ userId, start }: { userId: string; start: Kak
             })}
           </div>
           <p className="mt-2 text-[14px] leading-5 text-brand-text-secondary" role="status">
-            {maneraLimit ? T.maneraLimit : manera.length ? MANERY.filter(m => manera.includes(m.kod)).map(m => `«${m.primer}»`).join(' ') : ''}
+            {maneraLimit ? T.maneraLimit : manera.length ? MANERY.filter(m => manera.includes(m.kod)).map(m => <span key={m.kod} className="block">{m.imya}: «{m.primer}»</span>) : ''}
           </p>
         </div>
 
@@ -142,6 +142,7 @@ export default function KakPisat({ userId, start }: { userId: string; start: Kak
               void sohranit({ author_gender: v }, setMRod, () => setGender(prev), 'rod')
             }} />
           </div>
+          {!gender && <p className="mt-2 text-[14px] leading-5 text-brand-text-secondary">{T.rodPusto}</p>}
         </div>
 
         {/* тон свернут: это тонкая настройка, значение видно справа */}
