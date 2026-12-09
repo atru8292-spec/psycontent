@@ -237,8 +237,10 @@ export function buildAuthorSettings(profile: any, opts?: { rotation?: number }):
     profile.tone_verbal ? `Как автор сам описывает свою манеру: ${clip(String(profile.tone_verbal), 600)}` : '',
     profile.idols ? `На кого похож по манере, по словам автора: ${clip(String(profile.idols), 200)}` : '',
   ].filter(Boolean).join('\n')
-  const corrections = String(profile.voice_corrections || '').trim()
-  const voiceCore = (core || fallbackCore) + (corrections ? `\n\nАвтор сама уточнила про свой голос: ${clip(corrections, 600)}` : '')
+  // поправки дописываются в конец: берем последние 600 знаков по границе строки (ревью 09.12: свежая отрезалась)
+  const corrAll = String(profile.voice_corrections || '').trim()
+  const corrections = corrAll.length > 600 ? corrAll.slice(corrAll.indexOf('\n', corrAll.length - 600) + 1 || corrAll.length - 600) : corrAll
+  const voiceCore = (core || fallbackCore) + (corrections ? `\n\nАвтор сама уточнила про свой голос: ${corrections}` : '')
 
   // Образцы: годные из voice_samples; если их нет, live_voice как один образец.
   const stored: VoiceSample[] = Array.isArray(profile.voice_samples) ? profile.voice_samples : []
@@ -279,7 +281,7 @@ export function buildAuthorSettings(profile: any, opts?: { rotation?: number }):
     name: String(profile.full_name || '').trim().split(/\s+/)[0] || '',
     niche,
     booking: String(profile.booking_info || '').trim(),
-    voiceCorrections: corrections ? clip(corrections, 600) : '',
+    voiceCorrections: corrections,
     voiceBrief: voiceBriefOf(core),
     intensity: String(profile.intensity || ''),
     toneVerbal: clip(String(profile.tone_verbal || '').trim(), 400),

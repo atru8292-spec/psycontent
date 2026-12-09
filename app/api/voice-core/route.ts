@@ -20,7 +20,8 @@ export async function GET() {
     summary: p?.voice_summary || '',
     signatures: Array.isArray(p?.signature_phrases) ? p!.signature_phrases.slice(0, 4) : [],
     updatedAt: p?.voice_core_updated_at || null,
-    changeLine: p?.voice_change_line || '',
+    // строки до 09.12 писались от первого лица сервиса в женском роде («Обновила твой голос: пишу...»): их не показываем
+    changeLine: p?.voice_change_line && Date.parse(p.voice_core_updated_at || '') >= Date.parse('2026-12-09T00:00:00+03:00') && !/^(обновила|пишу|стала|сделала|убрала|добавила)(?![а-яё])/i.test(p.voice_change_line.trim()) ? p.voice_change_line : '',
     tgChannel: p?.tg_channel || '',
     samplesCount: samples.filter((s: any) => s?.fit !== false).length,
   })

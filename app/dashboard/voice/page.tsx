@@ -174,7 +174,7 @@ export default function VoicePage() {
     return () => { ro.disconnect(); window.removeEventListener('resize', calc) }
   }, [status])
 
-  const s = useShagi({ uid: userId, from, hasSummary: !!heard?.summary, onZapisano: zhdat })
+  const s = useShagi({ uid: userId, from, hasSummary: !!heard?.summary, hasCore: !!heard?.updatedAt, onZapisano: zhdat })
 
   const nazad = from === 'tekst'
     ? <button type="button" onClick={() => (window.history.length > 1 ? router.back() : router.push('/dashboard/make'))} className={BACK}><ArrowLeft className="w-4 h-4" aria-hidden="true" />{GOLOS_T.nazadTekst}</button>

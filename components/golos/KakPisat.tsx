@@ -51,12 +51,23 @@ export default function KakPisat({ userId, start }: { userId: string; start: Kak
   const nastroyka = (pole: string) => { if (!tracked.current.has(pole)) { tracked.current.add(pole); track('golos_nastroyka', { pole }) } }
 
   // запись одной ручки: при ошибке откат и строка у этой ручки
-  const sohranit = async (patch: Record<string, unknown>, mark: (m: { kind: 'ok' | 'err'; text: string } | null) => void, otkat: () => void, pole: string) => {
+  // записи одной ручки идут по очереди (ревью 09.12: ползунок и быстрые нажатия ложились в базу не по порядку);
+  // итог показывает только последнее нажатие
+  const ochered = useRef<Record<string, Promise<unknown>>>({})
+  const nomer = useRef<Record<string, number>>({})
+  const sohranit = (patch: Record<string, unknown>, mark: (m: { kind: 'ok' | 'err'; text: string } | null) => void, otkat: () => void, pole: string) => {
+    const n = (nomer.current[pole] || 0) + 1
+    nomer.current[pole] = n
     mark(null)
-    const { error } = await supabase.from('onboarding_profiles').update(patch).eq('user_id', userId)
-    if (error) { otkat(); mark({ kind: 'err', text: T.neSohranilos }); return }
-    mark({ kind: 'ok', text: T.sohraneno })
-    nastroyka(pole)
+    const p = (ochered.current[pole] || Promise.resolve()).then(async () => {
+      const { error } = await supabase.from('onboarding_profiles').update(patch).eq('user_id', userId)
+      if (nomer.current[pole] !== n) return
+      if (error) { otkat(); mark({ kind: 'err', text: T.neSohranilos }); return }
+      mark({ kind: 'ok', text: T.sohraneno })
+      nastroyka(pole)
+    }).catch(() => {})
+    ochered.current[pole] = p
+    return p
   }
 
   const toneProfile = { ...tone, profanity, intensity }
