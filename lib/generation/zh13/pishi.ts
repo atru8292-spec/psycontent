@@ -6,7 +6,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import dannye from './dannye.json'
 import { callModel } from '../ai'
-import { buildAuthorSettings } from '../settings'
+import { buildAuthorSettings, emotionText } from '../settings'
+import { toneText } from '../tone'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
 import { FORMATY, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
@@ -162,11 +163,15 @@ export function avtorIz(profile: any): Avtor13 {
   const s = buildAuthorSettings(profile)
   const k = parseKlienty(profile?.klienty)
   const gruppy = k.groups.map(c => GRUPPY.find(g => g.kod === c)?.imya.replace(/\s*\(.*\)$/, '')).filter((x): x is string => !!x)
-  const golos = s.voiceBrief ? s.voiceBrief.replace(/\n+/g, '; ')
+  // поправка автора к описанию голоса («Не совсем» на экране «Голос», voice_corrections): к описанию (09.12)
+  const golosBez = s.voiceBrief ? s.voiceBrief.replace(/\n+/g, '; ')
     // голос из знакомства это речь на сессии (28.11: «Давайте не будем торопиться» и «Слушай, давай без паники» уходили
     // в тексты дословно, а тон сессии делал из блога утешение): берем манеру и словечки, фразы целиком нет
     : s.toneVerbal ? `так ты говоришь с клиентами на сессии: «${s.toneVerbal}». Для блога бери отсюда манеру и свои словечки, фразы целиком не повторяй` : manera(profile?.manera).length ? 'разговорный' : 'спокойный, разговорный'
+  const golos = s.voiceCorrections ? `${golosBez}; автор поправил это описание так: ${s.voiceCorrections.replace(/\n+/g, ' ')}` : golosBez
   return {
+    ...(emotionText(profile) ? { emocii: emotionText(profile) } : {}),
+    ...(toneText(profile) ? { ton: toneText(profile) } : {}),
     rod: profile?.author_gender === 'male' ? 'm' : 'f',
     vy: /на вы/.test(s.address),
     golos,
@@ -356,7 +361,9 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const huk = HUK_TEKST[vybor.huk] || ''
   const avtor0 = avtorIz(profile)
   const popravki = popravkiIz(feedback, avtor0.rod === 'm' ? 'ty-m' : 'ty-f')
-  const avtor: Avtor13 = { ...avtor0, ...(popravki ? { popravki } : {}) }
+  // свои фразы клиентам (signature_phrases) примерно в каждом третьем тексте: иначе одна и та же фраза в каждом посте
+  const frazy = (buildAuthorSettings(profile).signatures || []).map(x => String(x).trim()).filter(x => x && x.length <= 120).slice(0, 3)
+  const avtor: Avtor13 = { ...avtor0, ...(popravki ? { popravki } : {}), ...(frazy.length && (n + sdvig) % 3 === 0 ? { frazy } : {}) }
   const nedavnieObr = new Set<string>(rows.slice(0, 3).flatMap(r => r.z.obrazcy || []))
   // образцы и живой кусок по кругу со своим сдвигом у каждого психолога (27.11): от одного n у всех новых выходили одни и те же
   const obrazcy = podobrat(f, tema || mysl || '', tema ? situaciiTemy(tema) : [], (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), n + sdvig, nedavnieObr, avtor.manera)
