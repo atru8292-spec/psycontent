@@ -361,9 +361,15 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const huk = HUK_TEKST[vybor.huk] || ''
   const avtor0 = avtorIz(profile)
   const popravki = popravkiIz(feedback, avtor0.rod === 'm' ? 'ty-m' : 'ty-f')
-  // свои фразы клиентам (signature_phrases) примерно в каждом третьем тексте: иначе одна и та же фраза в каждом посте
-  const frazy = (buildAuthorSettings(profile).signatures || []).map(x => String(x).trim()).filter(x => x && x.length <= 120).slice(0, 3)
-  const avtor: Avtor13 = { ...avtor0, ...(popravki ? { popravki } : {}), ...(frazy.length && (n + sdvig) % 3 === 0 ? { frazy } : {}) }
+  // свои фразы клиентам только из «Что ты чаще всего повторяешь клиентам» (repeat_phrases; не словечки из слепка), примерно
+  // в каждом третьем тексте. В текстах о мыслях о смерти эмоции, тон и фразы не подаем: спорят с PRAVILO_SMERT (ревью 09.12)
+  let frazy: string[] = []
+  if ((n + sdvig) % 3 === 0 && !usl.smert) {
+    const rp = await db.from('voice_events').select('after_text').eq('user_id', userId).eq('kind', 'repeat_phrases').order('created_at', { ascending: false }).limit(3)
+    frazy = [...new Set((rp.data || []).flatMap((r: any) => String(r.after_text || '').split(/[\n;]+/)).map((x: string) => x.replace(/[«»"]/g, '').trim()).filter((x: string) => x.split(/\s+/).length >= 2 && x.length <= 120))].slice(0, 3)
+  }
+  const { emocii: _e, ton: _t, ...avtorBezTona } = avtor0
+  const avtor: Avtor13 = { ...(usl.smert ? avtorBezTona : avtor0), ...(popravki ? { popravki } : {}), ...(frazy.length ? { frazy } : {}) }
   const nedavnieObr = new Set<string>(rows.slice(0, 3).flatMap(r => r.z.obrazcy || []))
   // образцы и живой кусок по кругу со своим сдвигом у каждого психолога (27.11): от одного n у всех новых выходили одни и те же
   const obrazcy = podobrat(f, tema || mysl || '', tema ? situaciiTemy(tema) : [], (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), n + sdvig, nedavnieObr, avtor.manera)

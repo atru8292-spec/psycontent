@@ -189,14 +189,15 @@ export async function rebuildVoice(db: SupabaseClient, userId: string, profile: 
     voice_summary: typeof brief.summary === 'string' ? brief.summary : profile?.voice_summary || null,
     voice_change_line: typeof brief.change_line === 'string' && brief.change_line.trim() ? brief.change_line.trim() : null,
   }
-  // Настройки из образцов, только если психолог их не задала сама
-  if (!profile?.author_gender && (brief.gender === 'female' || brief.gender === 'male')) update.author_gender = brief.gender
-  if (!profile?.reader_address && (brief.address === 'ty' || brief.address === 'vy')) update.reader_address = brief.address
-  // 'no' сам не ставим (27.11): явное «Нет» теперь строгое (даже «блин» нельзя), его выбирает только человек
-  if (!profile?.profanity && brief.profanity === 'light') update.profanity = brief.profanity
-
   const upd = await db.from('onboarding_profiles').update(update).eq('user_id', userId)
   if (upd.error) throw new Error('Не получилось сохранить голос: ' + upd.error.message)
+  // Настройки из образцов, только если психолог их не задала сама. Отдельно и условием на пустое поле в базе (ревью
+  // 09.12): пересборка идет 30-60 с, за это время на экране «Голос» человек мог выбрать сам, снимок профиля устарел
+  const pustoe = async (pole: string, znach: string) => { await db.from('onboarding_profiles').update({ [pole]: znach }).eq('user_id', userId).is(pole, null) }
+  if (brief.gender === 'female' || brief.gender === 'male') await pustoe('author_gender', brief.gender)
+  if (brief.address === 'ty' || brief.address === 'vy') await pustoe('reader_address', brief.address)
+  // 'no' сам не ставим (27.11): явное «Нет» теперь строгое (даже «блин» нельзя), его выбирает только человек
+  if (brief.profanity === 'light') await pustoe('profanity', brief.profanity)
   return {
     summary: update.voice_summary || '',
     signatures: Array.isArray(brief.signatures) && brief.signatures.length ? brief.signatures.slice(0, 4) : signatures.slice(0, 4),

@@ -52,10 +52,12 @@ export type Shagi = ReturnType<typeof useShagi>
 
 // onZapisano: шаг что-то записал; loud = пересборка точно пошла, блок А пишет «собирается»;
 // loud false: описание может обновиться позже, блок А тихо проверяет
-export function useShagi({ uid, from, hasSummary, onZapisano }: {
+export function useShagi({ uid, from, hasSummary, hasCore, onZapisano }: {
   uid: string | null
   from: From
   hasSummary: boolean
+  // описание голоса уже собиралось (voice_core_updated_at): тогда текстом пересборка ждет порога, «через минуту» не обещаем
+  hasCore: boolean
   onZapisano: (loud: boolean) => void
 }) {
   const [sdelano, setSdelano] = useState<ShagId[]>([])
@@ -85,7 +87,10 @@ export function useShagi({ uid, from, hasSummary, onZapisano }: {
 
   const onZapRef = useRef(onZapisano); onZapRef.current = onZapisano
   const hasSumRef = useRef(hasSummary); hasSumRef.current = hasSummary
+  const hasCoreRef = useRef(hasCore); hasCoreRef.current = hasCore
   const dal = (sposob: ShagId, place: Place) => track('golos_dal', { sposob, place })
+  // onResult записи создан один раз: свежие sdelat (с uid) берет через ref, иначе отметка «Сделано» терялась (ревью 09.12)
+  const sdelatRef = useRef(sdelat); sdelatRef.current = sdelat
 
   // ---- речь ----
   const [rech, setRech] = useState('')            // все, что записалось за этот заход (голосом и текстом)
@@ -112,10 +117,10 @@ export function useShagi({ uid, from, hasSummary, onZapisano }: {
     if (d?.golos === 'ok') {
       setRechItog(hasSumRef.current ? 'okEst' : 'okNet')
       onZapRef.current(true)
-      sdelat('rech', place)
+      sdelatRef.current('rech', place)
     } else if (d?.golos === 'saved') {
       setRechItog('saved')
-      sdelat('rech', place)
+      sdelatRef.current('rech', place)
     } else setRechItog('korotko')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -129,7 +134,7 @@ export function useShagi({ uid, from, hasSummary, onZapisano }: {
     setRechSaving(false)
     if (!ok) { setRechErr(true); return }
     dal('rech', place)
-    const loud = !hasSumRef.current
+    const loud = !hasCoreRef.current
     onZapRef.current(loud)
     setRech(r => (r ? r + '\n\n' : '') + text)
     setRechSohr(true)
@@ -155,7 +160,7 @@ export function useShagi({ uid, from, hasSummary, onZapisano }: {
     dal('fraza', place)
     const n = frazDone + 1
     // без описания пересборка идет со второй перефразировки (maybeRebuildVoice), раньше «появится» не обещаем
-    const loud = !hasSumRef.current && n >= 2
+    const loud = !hasCoreRef.current && n >= 2
     onZapRef.current(loud)
     setFrazaItog(loud ? 'okNet' : null)
     setFrazDone(n); setFraza(''); setFrazaIdx(i => (i + 1) % SMOOTH.length)
