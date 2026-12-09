@@ -591,9 +591,9 @@ export function popravitGuard(before: string, after: string, allowMat: boolean):
   if (allowMat && hasMat(before) && !hasMat(after)) return 'пропал мат'
   return ''
 }
-export async function zh6Popravit(ctx: GenContext, text: string, prosba: string, kod?: string | null): Promise<{ text: string; used: boolean; reason?: string }> {
+export async function zh6Popravit(ctx: GenContext, text: string, prosba: string, kod?: string | null, operation = 'adjust_zh6'): Promise<{ text: string; used: boolean; reason?: string }> {
   const s = ctx.settings
-  const fixed = remarki(finalNet(stripServiceTags(await callModel({ system: POPRAVIT_SYSTEM, user: `<текст>\n${text}\n</текст>\n\n<просьба>\n${prosba}\n</просьба>`, effort: 'low', verbosity: 'medium', maxTokens: 6000, timeoutMs: 60000, writer: true, userId: ctx.userId, operation: 'adjust_zh6', knownNames: s.knownNames }))))
+  const fixed = remarki(finalNet(stripServiceTags(await callModel({ system: POPRAVIT_SYSTEM, user: `<текст>\n${text}\n</текст>\n\n<просьба>\n${prosba}\n</просьба>`, effort: 'low', verbosity: 'medium', maxTokens: 6000, timeoutMs: 60000, writer: true, userId: ctx.userId, operation, knownNames: s.knownNames }))))
   const out = allowMatOf(s) && matZvezdy(s) ? zvezdochki(fixed) : fixed
   const why = popravitGuard(text, out, allowMatOf(s))
   // пометку собирательной истории модель могла выронить: код возвращает ее на место

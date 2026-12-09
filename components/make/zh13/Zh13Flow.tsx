@@ -56,6 +56,7 @@ type Ready = {
   tema: string | null; mysl: string | null; edited?: string; text?: string
   vTekste?: string // какой основной текст сейчас стоит в text (content): исходный или сохраненная правка
   vernut?: boolean // была быстрая правка, ее можно отменить
+  bezBystroy?: boolean // карусель и тексты о мыслях о смерти: только ручная правка
   // выбранный формат, замененный из-за мыслей о смерти (01.12, решение Арины: показывать почему)
   zamenaS?: string | null
   // после копирования или сохранения слайдов: строка «Уже в блоге? Отметь»
@@ -98,7 +99,7 @@ const AUTO = { imya: 'Под тему', korotko: 'PsyCont выберет фор�
 const imyaFormata = (kod: string | null) => (kod ? sTipom(kod) : AUTO.imya)
 const vidFormata = (kod: string | null) => (kod ? FORMATY.find(f => f.kod === kod)?.vid || null : null)
 const SBOY = 'Текст не дописался из-за сбоя в PsyCont.'
-const PRAVKA_POD = 'Правка сохранится в «Текстах». В голосе учтется, когда скопируешь текст'
+const PRAVKA_POD = 'Правка сохранится в «Текстах» и учтется в голосе'
 const PRAVKA_OSH = 'Правка не сохранилась. Нажми «Править текст» и «Готово» еще раз'
 const BYSTRO = {
   pod: 'Быстрая правка этого текста, лимит не тратит',
@@ -894,13 +895,16 @@ export default function Zh13Flow() {
   const popravit = async (kak: string) => {
     if (!ready || popravlyayu) return
     const { postId } = ready
+    const editedDo = ready.edited
     setPopravlyayu(kak); setPopravkaOsh(null)
     try {
+      // ручная правка еще сохраняется: ждем ее, иначе быстрая правка взяла бы старый текст (ревью 09.12)
+      await pravkaIdet.current[postId]?.catch(() => {})
       const r = await fetch('/api/generate-post/zh13/popravit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId, kak }) })
       const d = await r.json().catch(() => null)
       if (!r.ok || typeof d?.glavnoe !== 'string') { setPopravkaOsh(typeof d?.message === 'string' ? d.message : BYSTRO.sboy); return }
       delete sohranennaya.current[postId]
-      setVarianty(prev => prev.map(v => (v.status === 'ready' && v.postId === postId ? { ...v, glavnoe: d.glavnoe, edited: undefined, vTekste: d.glavnoe, vernut: d.vernut === true } : v)))
+      setVarianty(prev => prev.map(v => (v.status === 'ready' && v.postId === postId ? { ...v, glavnoe: d.glavnoe, vTekste: d.glavnoe, vernut: d.vernut === true, ...(v.edited === editedDo ? { edited: undefined } : {}) } : v)))
       setPolnost(true)
     } catch { setPopravkaOsh(BYSTRO.sboy) } finally { setPopravlyayu(null) }
   }
@@ -1038,11 +1042,11 @@ export default function Zh13Flow() {
                 <>
                   <Svernutyi key={`${idx}:${tekst.length}`} open={polnost} onOpen={() => setPolnost(true)}><Glavnoe text={tekst} /></Svernutyi>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                    <button type="button" onClick={() => { setPolnost(true); setEditing(true) }} className={BTN_S}><PenLine className="w-[18px] h-[18px]" />Править текст</button>
+                    <button type="button" onClick={() => { setPolnost(true); setEditing(true) }} disabled={!!popravlyayu} className={BTN_S}><PenLine className="w-[18px] h-[18px]" />Править текст</button>
                     {pravkaOsh && <p role="status" className="text-[14px] leading-5 text-brand-text">{PRAVKA_OSH}</p>}
                   </div>
                   {/* быстрая правка (09.12): переписывает этот же текст, лимит не тратит; у карусели слайды правятся в оформлении */}
-                  {!karusel && (
+                  {!karusel && !ready.bezBystroy && (
                     <div className="mt-3 pt-3 border-t border-brand-border">
                       <p className="text-[13px] leading-[18px] text-brand-muted">{BYSTRO.pod}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">

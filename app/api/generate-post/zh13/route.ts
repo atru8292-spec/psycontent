@@ -15,6 +15,7 @@ import { errTag } from '@/lib/safe-error'
 import { zh13Dlya } from '@/lib/generation/zh13/flag'
 import { napisat, VERSIYA, KodOshibki, sleduyushchayaTema, triTemy } from '@/lib/generation/zh13/pishi'
 import { formatPo } from '@/lib/generation/zh13/formaty'
+import { bezBystroy } from '@/lib/generation/zh13/bystro'
 import { dannyePlana, planV2, proveritSlot, zanyatSlot, osvoboditSlot } from '@/lib/kontent-plan/db'
 import { sobrat, nedelyaPishetsya } from '@/lib/kontent-plan/plan'
 import { strokaPriglasheniya, vstavitPriglashenie } from '@/lib/kontent-plan/osnova'
@@ -219,5 +220,6 @@ function otvet(row: any) {
     ...(typeof m.pravka === 'string' && m.pravka !== m.glavnoe ? { edited: m.pravka } : {}),
     // быстрая правка (09.12): можно вернуть, как было до нее
     ...(typeof m.dopravki === 'string' ? { vernut: true } : {}),
+    ...(bezBystroy(m) ? { bezBystroy: true } : {}),
   }
 }
