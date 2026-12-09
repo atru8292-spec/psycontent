@@ -55,6 +55,7 @@ type Ready = {
   glavnoe: string; podpis: string; nadpis: string; kakSnyat: string[]; podoydet: { kod: string; imya: string; pochemu: string }[]
   tema: string | null; mysl: string | null; edited?: string; text?: string
   vTekste?: string // какой основной текст сейчас стоит в text (content): исходный или сохраненная правка
+  vernut?: boolean // была быстрая правка, ее можно отменить
   // выбранный формат, замененный из-за мыслей о смерти (01.12, решение Арины: показывать почему)
   zamenaS?: string | null
   // после копирования или сохранения слайдов: строка «Уже в блоге? Отметь»
@@ -99,6 +100,13 @@ const vidFormata = (kod: string | null) => (kod ? FORMATY.find(f => f.kod === ko
 const SBOY = 'Текст не дописался из-за сбоя в PsyCont.'
 const PRAVKA_POD = 'Правка сохранится в «Текстах». В голосе учтется, когда скопируешь текст'
 const PRAVKA_OSH = 'Правка не сохранилась. Нажми «Править текст» и «Готово» еще раз'
+const BYSTRO = {
+  pod: 'Быстрая правка этого текста, лимит не тратит',
+  knopki: [{ kak: 'korotche', imya: 'Короче' }, { kak: 'proshche', imya: 'Проще' }, { kak: 'zhivee', imya: 'Живее' }],
+  vernut: 'Вернуть как было',
+  idet: 'Переписывается, около 20 секунд',
+  sboy: 'Поправить не получилось. Проверь интернет и попробуй еще раз',
+}
 const FAKTY = 'Тут нужна твоя история. Впиши в «Свою мысль», что с тобой было'
 const POVOD = 'Тут нужен повод. Впиши в «Свою мысль», что тебя задело'
 const TREBUET: Record<string, string> = { fakty: 'Нужна твоя история, впиши ее в «Свою мысль»', scena: 'Сработает, если под тему найдется подходящий фильм', mysl: 'Нужен повод, впиши в «Свою мысль», что тебя задело' }
@@ -300,6 +308,8 @@ export default function Zh13Flow() {
   const pravkaNomer = useRef<Record<string, number>>({})
   const pravkaIdet = useRef<Record<string, Promise<unknown>>>({})
   const [pravkaOsh, setPravkaOsh] = useState(false)
+  const [popravlyayu, setPopravlyayu] = useState<string | null>(null)
+  const [popravkaOsh, setPopravkaOsh] = useState<string | null>(null)
   const [polnost, setPolnost] = useState(false) // «Читать дальше» на телефоне
   const [copied, setCopied] = useState(false)
   const [slow, setSlow] = useState(false)
@@ -422,7 +432,7 @@ export default function Zh13Flow() {
     const t = setTimeout(() => setSlow(true), 60000)
     return () => clearTimeout(t)
   }, [busy])
-  useEffect(() => { setEditing(false); setCopied(false); setVseOpen(false); setPolnost(false); setPravkaOsh(false) }, [idx])
+  useEffect(() => { setEditing(false); setCopied(false); setVseOpen(false); setPolnost(false); setPravkaOsh(false); setPopravkaOsh(null) }, [idx])
 
   // поле правки растет под текст (08.12): без внутренней прокрутки, чтобы правка не перестраивала экран
   const tekstPravki = (() => { const v = varianty[idx]; return v && v.status === 'ready' ? v.edited ?? v.glavnoe : '' })()
@@ -880,6 +890,20 @@ export default function Zh13Flow() {
   const karusel = ready?.vid === 'carousel' && !!ready.text
   const tekst = ready ? ready.edited ?? ready.glavnoe : ''
   const setTekst = (t: string) => setVarianty(prev => prev.map((v, i) => (i === idx && v.status === 'ready' ? { ...v, edited: t } : v)))
+  // быстрая правка (09.12): сервер переписывает и сохраняет, результат становится новым исходным текстом
+  const popravit = async (kak: string) => {
+    if (!ready || popravlyayu) return
+    const { postId } = ready
+    setPopravlyayu(kak); setPopravkaOsh(null)
+    try {
+      const r = await fetch('/api/generate-post/zh13/popravit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId, kak }) })
+      const d = await r.json().catch(() => null)
+      if (!r.ok || typeof d?.glavnoe !== 'string') { setPopravkaOsh(typeof d?.message === 'string' ? d.message : BYSTRO.sboy); return }
+      delete sohranennaya.current[postId]
+      setVarianty(prev => prev.map(v => (v.status === 'ready' && v.postId === postId ? { ...v, glavnoe: d.glavnoe, edited: undefined, vTekste: d.glavnoe, vernut: d.vernut === true } : v)))
+      setPolnost(true)
+    } catch { setPopravkaOsh(BYSTRO.sboy) } finally { setPopravlyayu(null) }
+  }
   // «Готово»: правка сохраняется на сервере (08.12), иначе пропадала после ухода с экрана; не сохранилась: говорим прямо
   const gotovo = () => {
     if (!ready) return
@@ -1017,6 +1041,22 @@ export default function Zh13Flow() {
                     <button type="button" onClick={() => { setPolnost(true); setEditing(true) }} className={BTN_S}><PenLine className="w-[18px] h-[18px]" />Править текст</button>
                     {pravkaOsh && <p role="status" className="text-[14px] leading-5 text-brand-text">{PRAVKA_OSH}</p>}
                   </div>
+                  {/* быстрая правка (09.12): переписывает этот же текст, лимит не тратит; у карусели слайды правятся в оформлении */}
+                  {!karusel && (
+                    <div className="mt-3 pt-3 border-t border-brand-border">
+                      <p className="text-[13px] leading-[18px] text-brand-muted">{BYSTRO.pod}</p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        {BYSTRO.knopki.map(k => (
+                          <button key={k.kak} type="button" onClick={() => popravit(k.kak)} disabled={!!popravlyayu || busy} aria-busy={popravlyayu === k.kak}
+                            className="h-11 px-4 rounded-full border border-brand-border bg-white text-[15px] font-medium text-brand-text inline-flex items-center gap-1.5 hover:border-brand-text cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-brand-accent">
+                            {popravlyayu === k.kak && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}{k.imya}
+                          </button>
+                        ))}
+                        {ready.vernut && <button type="button" onClick={() => popravit('vernut')} disabled={!!popravlyayu} className={`${BTN_T} text-[15px]`}>{BYSTRO.vernut}</button>}
+                      </div>
+                      <p role="status" aria-live="polite" className="mt-1.5 empty:hidden text-[14px] leading-5 text-brand-text">{popravlyayu && popravlyayu !== 'vernut' ? BYSTRO.idet : popravkaOsh || ''}</p>
+                    </div>
+                  )}
                 </>
               )}
             </div>

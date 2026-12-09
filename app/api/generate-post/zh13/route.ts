@@ -217,5 +217,7 @@ function otvet(row: any) {
     tema: m.tema || null, mysl: m.mysl || null, text: row.content, zamenaS: m.zamenaS || null,
     // сохраненная правка (08.12): экран показывает ее, исходный glavnoe остается для пары «было → стало»
     ...(typeof m.pravka === 'string' && m.pravka !== m.glavnoe ? { edited: m.pravka } : {}),
+    // быстрая правка (09.12): можно вернуть, как было до нее
+    ...(typeof m.dopravki === 'string' ? { vernut: true } : {}),
   }
 }

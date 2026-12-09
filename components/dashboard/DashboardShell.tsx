@@ -243,7 +243,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           {/* текст пишется или готов, когда человек ушел с «Написать» (lib/pishetsya) */}
           {!slim && <PishetsyaMetka place="menu" />}
           {/* остаток: на компьютере один раз, здесь; в режиме фокуса и в свернутом меню его нет */}
-          {!slim && materials && <MenuBalance m={materials} until={paidUntil} pay={energy?.paymentsOn === true} />}
+          {/* на «Главной» остаток уже стоит строкой под кнопкой «Написать текст»: второй раз в меню не показываем (Арина 09.12) */}
+          {!slim && materials && !pathname.startsWith('/dashboard/make') && <MenuBalance m={materials} until={paidUntil} pay={energy?.paymentsOn === true} />}
 
           <Link href={HELP_HREF} aria-current={pathname.startsWith(HELP_HREF) ? 'page' : undefined} aria-label={slim ? 'Помощь' : undefined}
             className={`group relative flex items-center rounded-xl hover:text-brand-text transition focus-visible:outline-2 focus-visible:outline-brand-accent ${slim ? 'w-12 h-11 justify-center' : 'h-11 gap-2 px-3 mt-2 text-[13px] font-medium'} ${pathname.startsWith(HELP_HREF) ? 'text-brand-text bg-brand-soft' : 'text-brand-muted'}`}>

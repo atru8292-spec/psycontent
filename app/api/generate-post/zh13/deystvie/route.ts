@@ -32,6 +32,8 @@ export async function POST(req: NextRequest) {
     const bylo = typeof z.pravka === 'string' ? z.pravka : z.glavnoe
     const zh13 = { ...z }
     if (tekst === z.glavnoe) delete zh13.pravka; else zh13.pravka = tekst
+    // ручная правка поверх быстрой: «Вернуть как было» больше не предлагаем, он стер бы слова автора
+    delete zh13.dopravki
     // заменяем последнее вхождение (основной текст идет после надписи) и без разбора спецсимволов $ (ревью 08.12)
     const c = typeof r.data.content === 'string' ? r.data.content : ''
     const k = c.lastIndexOf(bylo)
