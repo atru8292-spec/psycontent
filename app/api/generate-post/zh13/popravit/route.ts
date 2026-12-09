@@ -21,7 +21,6 @@ import { oSmerti, estSposob } from '@/lib/mysli-o-smerti'
 import { bezBystroy } from '@/lib/generation/zh13/bystro'
 import { serverTrack } from '@/lib/track-server'
 import { errTag } from '@/lib/safe-error'
-import { recordEvent, changeRatio } from '@/lib/generation/learning'
 
 const KAK: Record<string, string> = {
   korotche: 'Сократи примерно вдвое. Оставь заход, одну мысль и финал. Ничего нового не добавляй.',
@@ -105,19 +104,14 @@ export async function POST(req: NextRequest) {
     if (bron === 'pomenyalsya') return NextResponse.json({ error: 'pomenyalsya', message: POMENYALSYA }, { status: 409 })
     if (bron === 'sboy') return NextResponse.json({ error: 'server_error' }, { status: 500 })
 
-    // ручная правка автора перед быстрой: сначала в память голоса (это ее слова), потом текст переписывается
-    if (typeof z.pravka === 'string' && z.pravka !== z.glavnoe) {
-      const prosh = await db.from('voice_events').select('after_text').eq('user_id', user.id).eq('post_id', postId).eq('kind', 'edit_pair').order('created_at', { ascending: false }).limit(1).maybeSingle()
-      if (!prosh.error && prosh.data?.after_text !== z.pravka.slice(0, 8000)) await recordEvent(db, user.id, { kind: 'edit_pair', postId, before: z.glavnoe, after: z.pravka, data: { change_ratio: changeRatio(z.glavnoe, z.pravka) } })
-    }
-
+    // ручная правка автора уже в памяти голоса: ее пишет сохранение правки (deystvie edit), здесь второй раз не нужно
     const ctx = await buildContext(db, user.id, prof.data)
     const fixed = await zh6Popravit(ctx, seychas, KAK[kak], null, OPERACIYA)
     serverTrack(user.id, 'material_adjust', { action: `popravit_${kak}`, post: postId })
     const novyy = fixed.text
     const ploho = !fixed.used || novyy.trim() === seychas.trim()
       || (estSposob(novyy) && !estSposob(seychas))
-      || oSmerti(novyy)
+      || oSmerti(novyy, true)
       || (!allowMatOf(ctx.settings) && hasMat(novyy) && !hasMat(seychas))
       || (estNeA(novyy) && !estNeA(seychas))
     if (ploho) return NextResponse.json({ error: 'ne_vyshlo', message: 'Поправить аккуратно не получилось, текст остался прежним. Попробуй другую кнопку' }, { status: 422 })

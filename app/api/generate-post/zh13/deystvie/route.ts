@@ -51,10 +51,14 @@ export async function POST(req: NextRequest) {
     await zapisatDeystvie(db, user.id, postId, action).catch(() => false)
     // правка автора сразу в память голоса (не только при копировании); та же правка второй раз не пишется
     if (tekst !== z.glavnoe && classifyCopy(z.glavnoe, tekst) === 'edit') {
-      const prosh = await db.from('voice_events').select('after_text').eq('user_id', user.id).eq('post_id', postId).eq('kind', 'edit_pair').order('created_at', { ascending: false }).limit(1).maybeSingle()
-      if (!prosh.error && prosh.data?.after_text !== tekst.slice(0, 8000)) {
+      // одна пара на текст (ревью 09.12): повторное «Готово» обновляет ее, а не плодит промежуточные версии;
+      // пересборка голоса только на новой паре
+      const prosh = await db.from('voice_events').select('id, after_text').eq('user_id', user.id).eq('post_id', postId).eq('kind', 'edit_pair').order('created_at', { ascending: false }).limit(1).maybeSingle()
+      if (!prosh.error && !prosh.data) {
         await recordEvent(db, user.id, { kind: 'edit_pair', postId, before: z.glavnoe, after: tekst, data: { change_ratio: changeRatio(z.glavnoe, tekst) } })
         after(() => maybeRebuildVoice(db, user.id).then(() => {}, () => {}))
+      } else if (!prosh.error && prosh.data && prosh.data.after_text !== tekst.slice(0, 8000)) {
+        await db.from('voice_events').update({ before_text: z.glavnoe.slice(0, 8000), after_text: tekst.slice(0, 8000), data: { change_ratio: changeRatio(z.glavnoe, tekst) } }).eq('id', prosh.data.id).eq('user_id', user.id)
       }
     }
     return NextResponse.json({ ok: true, saved: true })

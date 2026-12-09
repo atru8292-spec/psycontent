@@ -154,6 +154,7 @@ export async function POST(req: NextRequest) {
       glavnoe: it.rez.glavnoe, podpis: it.rez.podpis, nadpis: it.rez.nadpis, kakSnyat: it.rez.kakSnyat,
       podoydet: it.rez.podoydet.map(p => ({ ...p, imya: formatPo(p.kod)?.imya || p.kod })),
       tema: it.meta.tema, mysl: it.meta.mysl, text: it.rez.tekst, zamenaS: it.meta.zamenaS || null,
+      ...(bezBystroy({ ...it.meta, vid: it.f.vid, glavnoe: it.rez.glavnoe, podpis: it.rez.podpis }) ? { bezBystroy: true } : {}),
     })
   } catch (e: any) {
     // формат требует фактов о себе или сцены из фильма: не сбой, человеку понятное объяснение, ничего не списано
