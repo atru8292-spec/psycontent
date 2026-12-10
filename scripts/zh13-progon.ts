@@ -17,7 +17,7 @@ import { MODEL_PRICES, USD_TO_RUB_DRAFT } from '../lib/energy'
 const argv = process.argv.slice(2)
 const flag = (n: string) => (argv.find(a => a.startsWith(`--${n}=`)) || '').split('=').slice(1).join('=')
 const NABOR = flag('nabor') || 'zh13'
-const DIR = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', ...(NABOR === 'zh14' ? ['zh14'] : NABOR === 'zh14b' ? ['zh14b'] : NABOR === 'zhivye' ? ['zhivye'] : NABOR === 'zhivye2' ? ['zhivye2'] : NABOR === 'zhivye3' ? ['zhivye3'] : NABOR === 'podpisi' ? ['podpisi'] : NABOR === 'podpisi2' ? ['podpisi2'] : NABOR === 'podpisi3' ? ['podpisi3'] : NABOR === 'podpisA' ? ['podpisA'] : NABOR === 'podpisB' ? ['podpisB2'] : NABOR === 'mysl' ? [`mysl-${flag('papka') || 'novoe'}`] : NABOR === 'zhivoy' ? [`zhivoy-${flag('papka') || 'do'}`] : NABOR === 'rol' ? ['rol'] : NABOR === 'smert' ? ['smert'] : NABOR === 'rol-depr' ? ['rol-depr'] : NABOR === 'tri' ? ['tri'] : NABOR === 'malysh' ? ['malysh'] : NABOR === 'napaltsah' ? ['napaltsah'] : NABOR === 'napaltsah2' ? ['napaltsah2'] : NABOR === 'novye' ? ['novye'] : NABOR === 'trendy' ? ['trendy'] : []))
+const DIR = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', ...(NABOR === 'zh14' ? ['zh14'] : NABOR === 'zh14b' ? ['zh14b'] : NABOR === 'zhivye' ? ['zhivye'] : NABOR === 'zhivye2' ? ['zhivye2'] : NABOR === 'zhivye3' ? ['zhivye3'] : NABOR === 'podpisi' ? ['podpisi'] : NABOR === 'podpisi2' ? ['podpisi2'] : NABOR === 'podpisi3' ? ['podpisi3'] : NABOR === 'podpisA' ? ['podpisA'] : NABOR === 'podpisB' ? ['podpisB2'] : NABOR === 'mysl' ? [`mysl-${flag('papka') || 'novoe'}`] : NABOR === 'zhivoy' ? [`zhivoy-${flag('papka') || 'do'}`] : NABOR === 'rol' ? ['rol'] : NABOR === 'smert' ? ['smert'] : NABOR === 'rol-depr' ? ['rol-depr'] : NABOR === 'tri' ? ['tri'] : NABOR === 'malysh' ? ['malysh'] : NABOR === 'napaltsah' ? ['napaltsah'] : NABOR === 'napaltsah2' ? ['napaltsah2'] : NABOR === 'novye' ? ['novye'] : NABOR === 'trendy' ? ['trendy'] : NABOR === 'opyt15' ? ['opyt15', 'A'] : []))
 // zh14b: 5 текстов zh14 заново после правок 19.11; прошлый текст психолога (для «Слушай» и совета подряд) из zh14
 const ZH14 = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', 'zh14', 'rezultaty.json')
 const USAGE = join(DIR, 'usage.jsonl')
@@ -39,7 +39,7 @@ const FAKTY = 'В 20 лет я вышла замуж за первого пар�
 // mysl (28.11): шесть текстов-мыслей до и после правки «сцена не обязательна» (--papka=staroe в копии main, --papka=novoe в ветке)
 // zhivoy (28.11, Арина: «писать как живые, и с матом, и без, и бережно»): три психолога разного тона, у каждого голос так,
 // как его пишут в знакомстве («как ты говоришь с клиентами»); сравнение всегда с живыми залетевшими того же тона
-const PROFILI: Record<string, any> = {
+export const PROFILI: Record<string, any> = {
   pryamo: { full_name: 'Ольга', author_gender: 'female', reader_address: 'ty', profanity: 'free', manera: ['pryamo'], approaches: ['КПТ'],
     klienty: { groups: ['otnosheniya', 'rabota', 'trevoga'], age: ['25-45'], gender: 'В основном женщины', format: ['Онлайн'] },
     tone_verbal: 'Смотри, давай честно. Ты опять тащишь все на себе и ждешь, что кто-то заметит. Никто не заметит, пока сама не скажешь.' },
@@ -57,7 +57,16 @@ if (NABOR === 'trendy') {
   PROFILI.etomath4 = { ...o.profile, full_name: 'Ольга Северина', author_gender: 'female',
     tone_verbal: 'Слушай, давай без паники. Ты опять тащишь работу в кровать и думаешь, что если отпустишь, все рухнет. Не рухнет.' }
 }
-const ZADANIYA: { kod: string; mysl?: string; tema?: string; tolkoVybor?: boolean; n?: number; pred?: string; u?: string; prof?: string }[] = NABOR === 'trendy' ? [
+// opyt15 (10.12, Арина: «нам не робот нужен»): 10 тем у трех психологов, разные стороны жизни; тот же набор пишут
+// новые писатели Б и В (scripts/zh15-opyt.ts) с теми же образцами, сравнение вслепую
+export const ZADANIYA_OPYT15 = [
+  { kod: 'scenka', tema: 'Выгорание', u: 'olga', prof: 'pryamo' }, { kod: 'perevod', tema: 'Тревога и накручивание', u: 'marina', prof: 'berezhno' },
+  { kod: 'mysl', tema: 'Вина после «нет»', u: 'dmitriy', prof: 'ironiya' }, { kod: 'sessiya', tema: 'Тревожная привязанность', u: 'olga', prof: 'pryamo' },
+  { kod: 'voprosy', tema: 'Мамы и взрослые дочери', u: 'marina', prof: 'berezhno' }, { kod: 'spisok', tema: 'Перфекционизм', u: 'dmitriy', prof: 'ironiya' },
+  { kod: 'p_paradoks', tema: 'Неумение отдыхать и вина за отдых', u: 'olga', prof: 'pryamo' }, { kod: 'golos', tema: 'Ревность', u: 'dmitriy', prof: 'ironiya' },
+  { kod: 'p_portret', tema: 'Одиночество без пары', u: 'marina', prof: 'berezhno' }, { kod: 'mysl', tema: 'Свекровь и родня', u: 'olga', prof: 'pryamo' },
+]
+const ZADANIYA: { kod: string; mysl?: string; tema?: string; tolkoVybor?: boolean; n?: number; pred?: string; u?: string; prof?: string }[] = NABOR === 'opyt15' ? ZADANIYA_OPYT15 : NABOR === 'trendy' ? [
   { kod: 'p_portret', tema: 'Тревожная привязанность', u: 'etomath4', prof: 'etomath4' },
   { kod: 'karusel', tema: 'Тревожная привязанность', u: 'etomath4', prof: 'etomath4' },
   { kod: 'mysl', tema: 'Неумение отдыхать и вина за отдых', u: 'etomath4', prof: 'etomath4' },
