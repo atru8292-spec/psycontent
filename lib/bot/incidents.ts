@@ -5,6 +5,7 @@
 // Тексты ошибок, ответы модели и токены сюда не идут: код чистится до [A-Za-z0-9_.:-] и 60 знаков.
 import { getSupabaseAdmin } from '@/lib/generation/db'
 import { isGenFailure } from './report'
+import { deadSignal } from './balans-signal'
 
 export type IncidentKind = 'gen' | 'openai' | 'pay_webhook' | 'billing' | 'bot' | 'db'
 
@@ -29,8 +30,14 @@ export function noteMakeError(userId: string | null | undefined, code: unknown):
   if (isGenFailure(code)) logIncident('gen', code, userId)
 }
 
-// ответ OpenAI с ошибкой: в журнал только то, что требует Арины (ключ, деньги, частота)
+// ответ OpenAI с ошибкой: в журнал только то, что требует Арины (ключ, деньги, частота).
+// Кончились деньги или ключ не принят: сразу одно сообщение Арине (lib/bot/balans.ts, не чаще раза в час на вид).
+// Единственная точка для всех путей генерации: lib/generation/ai.ts callModel, lib/openrouter.ts, analyze-competitor.
+// Без await и без исключений: сигнал не задерживает и не роняет ответ человеку.
 export function noteOpenAiError(e: { code?: unknown; status?: unknown } | null | undefined, userId?: string | null): void {
-  const status = Number(e?.status)
-  if (status === 401 || status === 403 || status === 429) logIncident('openai', e?.code || `openai_${status}`, userId)
+  try {
+    const status = Number(e?.status)
+    if (status === 401 || status === 403 || status === 429) logIncident('openai', e?.code || `openai_${status}`, userId)
+    deadSignal.note(e).catch(() => {})
+  } catch {}
 }
