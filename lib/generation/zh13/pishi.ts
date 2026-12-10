@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import dannye from './dannye.json'
 import { callModel } from '../ai'
+import { g15, g15Obrazcy, g15KusokPosta, g15Privychka } from './g15'
 import { buildAuthorSettings, emotionText } from '../settings'
 import { toneText } from '../tone'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
@@ -372,9 +373,13 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const avtor: Avtor13 = { ...(smert ? avtorBezTona : avtor0), ...(popravki ? { popravki } : {}), ...(frazy.length ? { frazy } : {}) }
   const nedavnieObr = new Set<string>(rows.slice(0, 3).flatMap(r => r.z.obrazcy || []))
   // образцы и живой кусок по кругу со своим сдвигом у каждого психолога (27.11): от одного n у всех новых выходили одни и те же
-  const obrazcy = podobrat(f, tema || mysl || '', tema ? situaciiTemy(tema) : [], (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), n + sdvig, nedavnieObr, avtor.manera)
+  const g15Klyuch = `${userId}|${tema || mysl || ''}|${f.kod}`
+  const obrazcy = (g15() && g15Obrazcy(f, g15Klyuch)) || podobrat(f, tema || mysl || '', tema ? situaciiTemy(tema) : [], (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), n + sdvig, nedavnieObr, avtor.manera)
   const kuski = D.kuski[f.vid]
-  const kusok = kuski[(n + sdvig) % kuski.length]
+  const kusok0 = kuski[(n + sdvig) % kuski.length]
+  // опыт g15: у поста кусок ритма из живого поста (wolica 3/5 и evidence 5 сами похожи на нейросеть)
+  const kusok = g15() && f.vid === 'post' ? { ...kusok0, id: 'g15-post', tekst: g15KusokPosta(g15Klyuch) || kusok0.tekst } : kusok0
+  const privychka = g15() && !smert ? g15Privychka(tema || mysl || '', g15Klyuch) : null
 
   // при «Подбери сам» тройка «Подойдет еще» это следующие за выбранным форматы из ранжирования (с причиной модели)
   const podoydetIzRanga = (rez: Rezultat13) => {
@@ -528,7 +533,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     return { f, rez, meta, proverka, syroe, groupId: origin?.group_id || null, avtor }
   }
 
-  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka, rubrika: z.rubrika && z.formatKod === f.kod ? z.rubrika : null })
+  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka, rubrika: z.rubrika && z.formatKod === f.kod ? z.rubrika : null, privychka })
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
       const ms = Math.min(max, deadline - Date.now())
@@ -613,7 +618,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // в конце и пересказ прятались за ней, а начало подписи у таких текстов было бы всегда одинаковым)
   const podpisDoPred = rez.podpis
   dobavitSobir(rez)
-  const pred = dobavitPredstavlenie(rez)
+  // опыт g15: без шаблонного представления (Арина 10.12: «живые темы не перечисляют»)
+  const pred = g15() ? false : dobavitPredstavlenie(rez)
 
   const proverka = proverit({
     f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: obrazcy.map(x => x.tekst), kusok: kusok.tekst,

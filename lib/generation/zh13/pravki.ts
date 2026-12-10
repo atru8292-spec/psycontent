@@ -73,7 +73,8 @@ function sluchayno(seed?: number): () => number {
   return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296 }
 }
 export function paryDlya(kod: string, vid: string, seed?: number): Para[] {
-  const pul = [...GRUPPY_PAR[gruppaPar(kod, vid)]]
+  // опыт g15 (10.12): без рабочих примеров, они тянули начальника в каждый текст
+  const pul = [...GRUPPY_PAR[gruppaPar(kod, vid)]].filter(k => !opyt('g15') || !/работ|начальн|заказ|доклад|стажир|презентац|офис|коллег|должност|отчет|созвон|суд|иск/i.test(`${P[k].bylo} ${P[k].zhivo}`))
   const rnd = sluchayno(seed)
   for (let i = pul.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pul[i], pul[j]] = [pul[j], pul[i]] }
   return pul.slice(0, rnd() < 0.5 ? 3 : 4).map(k => P[k])

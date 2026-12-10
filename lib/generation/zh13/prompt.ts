@@ -12,6 +12,7 @@ import { PONYATNO, SCENY, nahodka, paryDlya, paryBlok, opyt } from './pravki'
 import { podpisBlok, type PodpisZadanie } from './podpis'
 import { PRAVILO_SMERT } from '@/lib/mysli-o-smerti'
 import type { Hod } from './hody'
+import { g15, g15Mnenie, G15_TERMIN, g15Podpis, G15_SCENKA, G15_SESSIYA, g15PrivychkaStroka } from './g15'
 
 export type Avtor13 = {
   rod: 'm' | 'f'
@@ -81,6 +82,7 @@ export type Zadanie13 = {
   smert?: boolean         // в теме, строках жизни или мысли автора мысли о смерти: правило безопасности (lib/mysli-o-smerti.ts)
   hod?: Hod | null        // устройство текста по кругу (hody.ts): у форматов мысли без своего устройства
   ramka?: string | null   // рамка роли по кругу (hody.ts vybratRamku), только у формата rol
+  privychka?: string | null // опыт g15: привычка людей из банка как подсказка для крючка
 }
 
 const kto = (a: Avtor13) => [
@@ -199,7 +201,7 @@ export function prompt13(a: Avtor13, z: Zadanie13): { system: string; user: stri
 
   // рилсы R1 (оценки Арины 19.11: «выложила бы» 4 из 5 против 2 из 5 у Р3 с «как сказал бы вслух»)
   const ritm = kusokBlok(RITM[f.vid], z.kusok)
-  const podpisi = f.vid === 'post' ? '' : z.podpis ? `${podpisBlok(z.podpis, a.vy, f.vid)}\nПодпись не начинай с «Можно» и «Иногда».` : `Подпись не пересказывает ролик, зритель его уже видел, и говорит со зрителем, а не про героев ролика. Она дает то, чего в ролике нет: называет, что с человеком происходит и почему, или один маленький шаг, или поддержку. Конкретно и без абстрактных слов, как сказал бы подруге. В конце можно один конкретный вопрос зрителю про его жизнь. Так звучат живые подписи под роликами (их слова не бери):\n${PODPISI.map(x => `- ${x}`).join('\n')}\nПодпись не начинай с «Можно» и «Иногда».`
+  const podpisi = f.vid === 'post' ? '' : g15() && g15Podpis(f) ? g15Podpis(f)! : z.podpis ? `${podpisBlok(z.podpis, a.vy, f.vid)}\nПодпись не начинай с «Можно» и «Иногда».` : `Подпись не пересказывает ролик, зритель его уже видел, и говорит со зрителем, а не про героев ролика. Она дает то, чего в ролике нет: называет, что с человеком происходит и почему, или один маленький шаг, или поддержку. Конкретно и без абстрактных слов, как сказал бы подруге. В конце можно один конкретный вопрос зрителю про его жизнь. Так звучат живые подписи под роликами (их слова не бери):\n${PODPISI.map(x => `- ${x}`).join('\n')}\nПодпись не начинай с «Можно» и «Иногда».`
   // под ролью подпись серьезная (28.11, Арина: «после роли подпись норм, без иронии, серьезно»)
   const podpisRol = f.kod === 'rol' ? 'Под ролью подпись серьезная, уже без иронии и без роли: от себя, простыми словами, что на самом деле с человеком происходит в такой ситуации.' : ''
   // «Подожди,» в начале переносился из живых образцов неудобных вопросов во все тексты формата (zh11, zh13)
@@ -213,15 +215,18 @@ export function prompt13(a: Avtor13, z: Zadanie13): { system: string; user: stri
     `Вот как делают такие ${mn} живые психологи-блогеры.`,
     teksty,
     zadacha,
+    ...(g15() && z.privychka ? [g15PrivychkaStroka(z.privychka)] : []),
     ...(z.smert ? [PRAVILO_SMERT] : []),
     ...(z.fakty ? [`Факты о тебе (пиши только из них, ничего не добавляй и не выдумывай):\n${z.fakty}`] : []),
     ...(z.scena ? [z.scena] : []),
     psiholog,
+    ...(g15() ? [`${g15Mnenie(a.rod)} ${G15_TERMIN}`] : []),
     [opyt('korotko') ? '' : ritm, f.vyvod === 'reels' && !SO_SCENOY.has(f.kod) && !['rol', 'film_bez', 'malysh'].includes(f.kod) ? RECH(a.rod) : '', podpisi, podpisRol, podozhdi, rod].filter(Boolean).join('\n\n'),
     // понятность (ZH13-PRAVKI-ARINY.md): одна строка дословно и 3-4 пары «было / живо» под формат
     opyt('korotko') ? `${PONYATNO} ${SCENY}\n\n${nahodka(f.kod)}` : `${PONYATNO} ${SCENY}\n\n${nahodka(f.kod)}\n\n${paryBlok(pary)}`,
     'Образцы нужны, чтобы понять устройство. Фразы, истории и примеры из них не бери, все свое.',
     VYVOD[f.vyvod],
+    ...(g15() && f.vyvod === 'scenka' ? [G15_SCENKA] : g15() && f.vyvod === 'sessiya' ? [G15_SESSIYA] : []),
     hvost(z),
     ...(z.rubrika ? [rubrikaBlok(z.rubrika, f)] : []),
     `Нельзя: ставить диагнозы, обещать вылечить, выдумывать исследования, проценты и цитаты. Известное психологам (как устроена тревога, что такое парентификация) говорить можно. Фактов о твоей жизни здесь нет, поэтому о своей жизни от первого лица как о факте не пиши.${f.kod === 'voprosy' ? '' : ' Основной текст не заканчивай вопросом к подписчикам.'} Буква «е» вместо «ё», без длинных тире.`,

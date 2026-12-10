@@ -17,7 +17,7 @@ import { MODEL_PRICES, USD_TO_RUB_DRAFT } from '../lib/energy'
 const argv = process.argv.slice(2)
 const flag = (n: string) => (argv.find(a => a.startsWith(`--${n}=`)) || '').split('=').slice(1).join('=')
 const NABOR = flag('nabor') || 'zh13'
-const DIR = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', ...(NABOR === 'zh14' ? ['zh14'] : NABOR === 'zh14b' ? ['zh14b'] : NABOR === 'zhivye' ? ['zhivye'] : NABOR === 'zhivye2' ? ['zhivye2'] : NABOR === 'zhivye3' ? ['zhivye3'] : NABOR === 'podpisi' ? ['podpisi'] : NABOR === 'podpisi2' ? ['podpisi2'] : NABOR === 'podpisi3' ? ['podpisi3'] : NABOR === 'podpisA' ? ['podpisA'] : NABOR === 'podpisB' ? ['podpisB2'] : NABOR === 'mysl' ? [`mysl-${flag('papka') || 'novoe'}`] : NABOR === 'zhivoy' ? [`zhivoy-${flag('papka') || 'do'}`] : NABOR === 'rol' ? ['rol'] : NABOR === 'smert' ? ['smert'] : NABOR === 'rol-depr' ? ['rol-depr'] : NABOR === 'tri' ? ['tri'] : NABOR === 'malysh' ? ['malysh'] : NABOR === 'napaltsah' ? ['napaltsah'] : NABOR === 'napaltsah2' ? ['napaltsah2'] : NABOR === 'novye' ? ['novye'] : NABOR === 'trendy' ? ['trendy'] : NABOR === 'opyt15' ? ['opyt15', 'A'] : []))
+const DIR = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', ...(NABOR === 'zh14' ? ['zh14'] : NABOR === 'zh14b' ? ['zh14b'] : NABOR === 'zhivye' ? ['zhivye'] : NABOR === 'zhivye2' ? ['zhivye2'] : NABOR === 'zhivye3' ? ['zhivye3'] : NABOR === 'podpisi' ? ['podpisi'] : NABOR === 'podpisi2' ? ['podpisi2'] : NABOR === 'podpisi3' ? ['podpisi3'] : NABOR === 'podpisA' ? ['podpisA'] : NABOR === 'podpisB' ? ['podpisB2'] : NABOR === 'mysl' ? [`mysl-${flag('papka') || 'novoe'}`] : NABOR === 'zhivoy' ? [`zhivoy-${flag('papka') || 'do'}`] : NABOR === 'rol' ? ['rol'] : NABOR === 'smert' ? ['smert'] : NABOR === 'rol-depr' ? ['rol-depr'] : NABOR === 'tri' ? ['tri'] : NABOR === 'malysh' ? ['malysh'] : NABOR === 'napaltsah' ? ['napaltsah'] : NABOR === 'napaltsah2' ? ['napaltsah2'] : NABOR === 'novye' ? ['novye'] : NABOR === 'trendy' ? ['trendy'] : NABOR === 'opyt15' ? ['opyt15', flag('papka') || 'A'] : []))
 // zh14b: 5 текстов zh14 заново после правок 19.11; прошлый текст психолога (для «Слушай» и совета подряд) из zh14
 const ZH14 = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', 'zh14', 'rezultaty.json')
 const USAGE = join(DIR, 'usage.jsonl')
@@ -162,6 +162,7 @@ async function main() {
   if (NABOR === 'podpisA') process.env.PODPIS_VARIANT = 'a'
   if (NABOR === 'podpisB') process.env.PODPIS_VARIANT = 'b'
   delete process.env.GENERATION_MODEL; delete process.env.GENERATION_WRITER_MODEL
+  if (flag('writer')) process.env.GENERATION_WRITER_MODEL = flag('writer') // опыт 15: писатель на другой модели
   if (flag('opyt')) process.env.ZH13_OPYT = flag('opyt') // опыты генератора zhivoy (bezdetstva, korotko, obrazcy5)
   const fR = join(DIR, 'rezultaty.json')
   const out: any[] = existsSync(fR) ? JSON.parse(readFileSync(fR, 'utf8')) : []
