@@ -15,7 +15,7 @@ export type DeadKind = 'quota' | 'key'
 export function openAiDeadKind(e: { code?: unknown; status?: unknown } | string | null | undefined): DeadKind | null {
   const code = typeof e === 'string' ? e : String(e?.code ?? '')
   const status = typeof e === 'string' ? Number((/^openai_(\d{3})/.exec(e) || [])[1]) : Number(e?.status)
-  if (!/^openai_/.test(code) && !status) return null
+  if (!/^openai_/.test(code)) return null // только ошибки OpenAI: 401/403 от базы или Telegram сюда не относятся
   if (/insufficient_quota|credit_balance|billing/i.test(code)) return 'quota'
   if (/invalid_api_key|account_deactivated/i.test(code)) return 'key'
   if (status === 401 || status === 403 || /^openai_40[13](_|$)/.test(code)) return 'key'
@@ -30,7 +30,7 @@ export const deadKey = (k: DeadKind) => `openai_dead_${k}` // ключ стро�
 // тексты только для Арины (служебные, черновые), без «ё» и длинных тире
 export const DEAD_TEXT: Record<DeadKind, (code: string) => string> = {
   quota: code => `OpenAI не принимает запросы: кончились деньги на счете. Психологи сейчас не получают тексты. Пополни баланс в кабинете OpenAI.\nКод: ${code}. Если не починится, напомню через час.`,
-  key: code => `OpenAI не принимает ключ. Психологи сейчас не получают тексты. Проверь ключ в кабинете OpenAI и OPENAI_API_KEY на сервере.\nКод: ${code}. Если не починится, напомню через час.`,
+  key: code => `OpenAI не принимает ключ. Психологи сейчас не получают тексты. Проверь ключ в кабинете OpenAI и OPENAI_API_KEY на сервере, или OpenAI закрыл доступ с сервера: смотри код.\nКод: ${code}. Если не починится, напомню через час.`,
 }
 
 // Общий признак на весь сервер. claim атомарно занимает окно (true: занято нами, false: уже отправлено за последний

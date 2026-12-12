@@ -61,6 +61,10 @@ async function main() {
   assert.equal(openAiDeadKind('openai_429_billing_hard_limit_reached'), 'quota')
   assert.equal(openAiDeadKind('openai_401_invalid_api_key'), 'key')
   assert.equal(openAiDeadKind('openai_401'), 'key')
+  // 401/403 не от OpenAI (база, Telegram) не будят сигнал про ключ
+  assert.equal(openAiDeadKind({ code: 'PGRST301', status: 401 }), null)
+  assert.equal(openAiDeadKind({ code: 'tg_403_forbidden', status: 403 }), null)
+  assert.equal(openAiDeadKind({ status: 403 }), null)
   assert.equal(openAiDeadKind('openai_403_unsupported_country_region_territory'), 'key')
   assert.equal(openAiDeadKind('openai_429_rate_limit_exceeded'), null, 'частота запросов это не «мертва»')
   assert.equal(openAiDeadKind('openai_429'), null)
