@@ -102,6 +102,7 @@ const SBOY = 'Текст не дописался из-за сбоя в PsyCont.'
 // OpenAI не принимает запросы (кончились деньги или ключ): сбой надолго, «через минуту» тут неправда (12.12).
 // Тексты copywriter-psycont 12.12
 const DOLGIY_SBOY = 'Сейчас PsyCont не может писать тексты: сбой на нашей стороне, мы уже чиним. Мысль осталась в поле, ничего не списано, попробуй позже'
+const DOLGIY_SBOY_KOROTKO = 'Сейчас PsyCont не может писать тексты: сбой на нашей стороне, мы уже чиним. Ничего не списано, попробуй позже'
 const DOLGIY_SBOY_VARIANT = 'Другой вариант сейчас не написать: сбой на нашей стороне, уже чиним. Прошлый вариант на месте, ничего не списано'
 const PRAVKA_POD = 'Правка сохранится в «Текстах» и учтется в голосе'
 const PRAVKA_OSH = 'Правка не сохранилась. Нажми «Править текст» и «Готово» еще раз'
@@ -561,9 +562,9 @@ export default function Zh13Flow() {
         else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: d.message } : v)))
         return
       }
-      if (r.status === 503 && d?.error === 'ai_unavailable') {
-        itog(null, 'sboy')
-        if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: DOLGIY_SBOY }) }
+      if (d?.error === 'ai_unavailable') {
+        itog(null, 'sboy', DOLGIY_SBOY_KOROTKO)
+        if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: mysl.trim() ? DOLGIY_SBOY : DOLGIY_SBOY_KOROTKO }) }
         else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: DOLGIY_SBOY_VARIANT, zanovo: opts.zanovo, fromPostId: opts.fromPostId } : v)))
         return
       }

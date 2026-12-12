@@ -3,10 +3,11 @@
 // обычный 429 rate_limit не шлет, сбой отправки не бросает и дает повтор через 5 минут, таймер сигналов
 // деньги и ключ не дублирует. Запуск: npx tsx scripts/test-signal-balans.ts
 import assert from 'node:assert/strict'
-import { openAiDeadKind, makeDeadSignal, deadKey, DEAD_TEXT, DEAD_WINDOW_MS, DEAD_RETRY_MS, type DeadStore } from '../lib/bot/balans'
+import { openAiDeadKind, openAiMertv, makeDeadSignal, deadKey, DEAD_TEXT, DEAD_WINDOW_MS, DEAD_RETRY_MS, type DeadStore } from '../lib/bot/balans'
 import { openAiError } from '../lib/safe-error'
 import { evaluateSignals, openAiSignalKey } from '../lib/bot/report'
 import { noteOpenAiError } from '../lib/bot/incidents'
+import { istoriiOSebe } from '../lib/generation/settings'
 
 // хранилище в памяти с той же семантикой, что условный update и insert в bot_signal_state
 function memStore() {
@@ -194,6 +195,12 @@ async function main() {
   assert.doesNotThrow(() => noteOpenAiError(null, null))
   assert.doesNotThrow(() => noteOpenAiError({ code: 'openai_401', status: 401 }, 'не-uuid'))
 
+  // openAiMertv (12.12): экран zh13 и план недели, тот же признак, что у сигнала
+  const oe = (st: number, code?: string) => openAiError(st, code ? JSON.stringify({ error: { code, type: code } }) : undefined)
+  for (const e of [oe(429, 'insufficient_quota'), oe(429, 'credit_balance_exhausted'), oe(401, 'invalid_api_key'), oe(403, 'unsupported_country_region_territory'), new Error('openai_429_credit_balance_exhausted')]) assert.equal(openAiMertv(e), true, String((e as any).code || e.message))
+  for (const e of [oe(429, 'rate_limit_exceeded'), oe(429), oe(500), oe(503), { code: 'PGRST301', status: 401 }, new Error('fetch failed'), null, undefined]) assert.equal(openAiMertv(e), false, JSON.stringify(e))
+  // истории о себе (12.12): «Из практики» и без уровня как свои не идут
+  assert.deepEqual(istoriiOSebe([{ text: 'a', level: 'practice' }, { text: 'b', level: 'personal' }, { text: 'c', level: 'work' }, { text: 'd' } as any]).map(x => x.text), ['b', 'c'])
   console.log('test-signal-balans: все проверки прошли')
 }
 

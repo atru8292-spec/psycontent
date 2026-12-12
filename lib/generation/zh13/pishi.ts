@@ -6,7 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import dannye from './dannye.json'
 import { callModel } from '../ai'
-import { buildAuthorSettings } from '../settings'
+import { buildAuthorSettings, istoriiOSebe } from '../settings'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
 import { FORMATY, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
@@ -299,7 +299,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // факты о себе: своя мысль или банк историй профиля; сцена: проверенная под тему (sceny.json)
   // только истории «Личное» и «Про работу» (12.12): «Из практики» это случаи клиентов, а «Факты о тебе» писатель
   // пишет от первого лица как свою жизнь; история без уровня в настройках считается практикой, сюда тоже не идет
-  const istoriiAvtora = buildAuthorSettings(profile).stories.filter(x => x.level === 'personal' || x.level === 'work').map(x => x.text).filter(Boolean)
+  const istoriiAvtora = istoriiOSebe(buildAuthorSettings(profile).stories).map(x => x.text).filter(Boolean)
   const fakty = mysl || (istoriiAvtora.length ? istoriiAvtora.slice(0, 3).join('\n') : null)
   const scena = scenaDlya(tema, mysl, rows.slice(0, 5).map(r => r.z.scena).filter(Boolean))
   const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema, z.stroka || ''), mysl: !!mysl,

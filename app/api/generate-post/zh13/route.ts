@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
     console.error('zh13 generation failed:', errTag(e))
     await recordFailure(userId, OP).catch(() => {})
     const money = openAiMertv(e)
-    return fail(money ? 'ai_unavailable' : 'format_failed', money ? 503 : 500, { message: 'Этот текст не получился. Попробуй еще раз' })
+    return fail(money ? 'ai_unavailable' : 'format_failed', money ? 503 : 500, { message: money ? 'Сейчас PsyCont не может писать тексты: сбой на нашей стороне, мы уже чиним. Ничего не списано, попробуй позже' : 'Этот текст не получился. Попробуй еще раз' })
   } finally {
     await releaseConsume(decision)
     await osvobodit()
