@@ -21,6 +21,7 @@ import { sobrat, nedelyaPishetsya } from '@/lib/kontent-plan/plan'
 import { strokaPriglasheniya, vstavitPriglashenie } from '@/lib/kontent-plan/osnova'
 import { vstavitKachestvo, doschitatKachestvo, zapisatDeystvie } from '@/lib/generation/zh13/kachestvo-db'
 import { savePost } from '../new-pipeline'
+import { openAiMertv } from '@/lib/bot/balans'
 
 export const maxDuration = 120
 const OP = 'generate_post'
@@ -164,8 +165,8 @@ export async function POST(req: NextRequest) {
     }
     console.error('zh13 generation failed:', errTag(e))
     await recordFailure(userId, OP).catch(() => {})
-    const money = /credit_balance|insufficient_quota|openai_401/i.test(String(e?.message || e?.code || ''))
-    return fail(money ? 'ai_unavailable' : 'format_failed', 500, { message: 'Этот текст не получился. Попробуй еще раз' })
+    const money = openAiMertv(e)
+    return fail(money ? 'ai_unavailable' : 'format_failed', money ? 503 : 500, { message: 'Этот текст не получился. Попробуй еще раз' })
   } finally {
     await releaseConsume(decision)
     await osvobodit()

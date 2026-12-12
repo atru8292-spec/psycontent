@@ -99,6 +99,9 @@ const AUTO = { imya: 'Под тему', korotko: 'PsyCont выберет фор�
 const imyaFormata = (kod: string | null) => (kod ? sTipom(kod) : AUTO.imya)
 const vidFormata = (kod: string | null) => (kod ? FORMATY.find(f => f.kod === kod)?.vid || null : null)
 const SBOY = 'Текст не дописался из-за сбоя в PsyCont.'
+// OpenAI не принимает запросы (кончились деньги или ключ): сбой надолго, «через минуту» тут неправда (12.12).
+// Текст черновой, финальный пишет copywriter-psycont
+const DOLGIY_SBOY = 'Сейчас тексты не пишутся: сбой у нейросети, с которой мы работаем. Мы уже знаем и чиним. Мысль на месте, лимит не потратился. Загляни чуть позже'
 const PRAVKA_POD = 'Правка сохранится в «Текстах» и учтется в голосе'
 const PRAVKA_OSH = 'Правка не сохранилась. Нажми «Править текст» и «Готово» еще раз'
 const BYSTRO = {
@@ -555,6 +558,12 @@ export default function Zh13Flow() {
         itog(null, 'otkaz', d.message)
         if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: d.message }) }
         else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: d.message } : v)))
+        return
+      }
+      if (r.status === 503 && d?.error === 'ai_unavailable') {
+        itog(null, 'sboy')
+        if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: DOLGIY_SBOY }) }
+        else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: DOLGIY_SBOY, zanovo: opts.zanovo, fromPostId: opts.fromPostId } : v)))
         return
       }
       if (!r.ok || typeof d?.glavnoe !== 'string') throw new Error(String(r.status))

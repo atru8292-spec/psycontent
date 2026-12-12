@@ -22,6 +22,10 @@ export function openAiDeadKind(e: { code?: unknown; status?: unknown } | string 
   return null
 }
 
+// генерация мертва (деньги или ключ) по ошибке из catch: код ошибки или сообщение вида openai_<статус>_<код>.
+// Один признак для экрана (zh13 ai_unavailable) и плана недели, вместо своих регулярок в каждом месте (ревью 12.12)
+export const openAiMertv = (e: any): boolean => !!(openAiDeadKind(e) || openAiDeadKind(String(e?.message || '').trim()))
+
 export const DEAD_WINDOW_MS = 60 * 60 * 1000   // один сигнал на вид не чаще раза в час
 export const DEAD_RETRY_MS = 5 * 60 * 1000     // не дошло до Telegram: следующая попытка не раньше чем через 5 минут
 
