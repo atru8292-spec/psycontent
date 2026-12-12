@@ -29,7 +29,9 @@ export const dostupen = (f: Format13, u: Uslovie) => (f.trebuet !== 'fakty' || u
 // ozhidanie, pov_scenka и pov_assoc сняты (ревью 30.11): там человек в кадре играет реакцию или сидит с чаем
 export const BEZ_LICA = new Set(['ekran', 'slyshit', 'film_bez'])
 // что «Подбери сам» может дать сам: доступен, не «редко» (кроме форматов на сцене и фактах), без лица у тех, кто не снимает
-export const dlyaAvto = (f: Format13, u: Uslovie) => dostupen(f, u) && vAvto(f) && (u.video !== false || f.vid !== 'reels' || BEZ_LICA.has(f.kod))
+// опыт g16: немая POV-сцена в «Подбери сам» (у живых самый большой охват в подборке 12.12)
+const povG16 = (f: Format13) => f.kod === 'pov_scenka' && (process.env.ZH13_OPYT || '').split(',').includes('g16')
+export const dlyaAvto = (f: Format13, u: Uslovie) => dostupen(f, u) && (vAvto(f) || povG16(f)) && (u.video !== false || f.vid !== 'reels' || BEZ_LICA.has(f.kod))
   && (f.trebuet !== 'mysl' || !!u.povod)
 
 // что психологу заходит (30.11, Арина: «если ему понравился, то чаще»): по его прошлым текстам. Опубликовал,

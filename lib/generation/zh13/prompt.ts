@@ -12,7 +12,7 @@ import { PONYATNO, SCENY, nahodka, paryDlya, paryBlok, opyt } from './pravki'
 import { podpisBlok, type PodpisZadanie } from './podpis'
 import { PRAVILO_SMERT } from '@/lib/mysli-o-smerti'
 import type { Hod } from './hody'
-import { g15, g15Mnenie, G15_TERMIN, g15Podpis, G15_SCENKA, G15_SESSIYA, g15PrivychkaStroka } from './g15'
+import { g15, g15Mnenie, G15_TERMIN, g15Podpis, G15_SCENKA, G15_SESSIYA, g15PrivychkaStroka, g16, G16_TERMIN, G16_RECH, G16_POV } from './g15'
 
 export type Avtor13 = {
   rod: 'm' | 'f'
@@ -83,6 +83,7 @@ export type Zadanie13 = {
   hod?: Hod | null        // устройство текста по кругу (hody.ts): у форматов мысли без своего устройства
   ramka?: string | null   // рамка роли по кругу (hody.ts vybratRamku), только у формата rol
   privychka?: string | null // опыт g15: привычка людей из банка как подсказка для крючка
+  mnenie?: boolean // опыт g16: мнение психолога в этом тексте (примерно в каждом четвертом)
 }
 
 const kto = (a: Avtor13) => [
@@ -220,7 +221,7 @@ export function prompt13(a: Avtor13, z: Zadanie13): { system: string; user: stri
     ...(z.fakty ? [`Факты о тебе (пиши только из них, ничего не добавляй и не выдумывай):\n${z.fakty}`] : []),
     ...(z.scena ? [z.scena] : []),
     psiholog,
-    ...(g15() ? [`${g15Mnenie(a.rod)} ${G15_TERMIN}`] : []),
+    ...(g16() ? [[z.mnenie ? g15Mnenie(a.rod) : '', G16_TERMIN, G16_RECH, f.kod === 'pov_scenka' ? G16_POV : ''].filter(Boolean).join(' ')] : g15() ? [`${g15Mnenie(a.rod)} ${G15_TERMIN}`] : []),
     [opyt('korotko') ? '' : ritm, f.vyvod === 'reels' && !SO_SCENOY.has(f.kod) && !['rol', 'film_bez', 'malysh'].includes(f.kod) ? RECH(a.rod) : '', podpisi, podpisRol, podozhdi, rod].filter(Boolean).join('\n\n'),
     // понятность (ZH13-PRAVKI-ARINY.md): одна строка дословно и 3-4 пары «было / живо» под формат
     opyt('korotko') ? `${PONYATNO} ${SCENY}\n\n${nahodka(f.kod)}` : `${PONYATNO} ${SCENY}\n\n${nahodka(f.kod)}\n\n${paryBlok(pary)}`,

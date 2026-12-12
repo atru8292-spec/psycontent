@@ -6,7 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import dannye from './dannye.json'
 import { callModel } from '../ai'
-import { g15, g15Obrazcy, g15KusokPosta, g15Privychka } from './g15'
+import { g15, g15Obrazcy, g15KusokPosta, g15Privychka, g16, g16SMneniem, g16Predstavlenie } from './g15'
 import { buildAuthorSettings, emotionText } from '../settings'
 import { toneText } from '../tone'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
@@ -425,7 +425,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     // в тексте о мыслях о смерти представление не ставим: последней остается фраза о специалисте (ревью 28.11)
     if (oSmerti(`${r.glavnoe}\n${r.podpis}`, smert)) return false
     // под ролью представление всегда (Арина 28.11: «...и потом подпись: я Анна, психолог, КПТ, тут говорим»)
-    const pred = r.podpis ? predstavlenie(profile, avtor.vy, f.kod === 'rol' ? (n + sdvig) - ((n + sdvig) % 3) : n + sdvig) : null
+    // опыт g16: только строка, которую психолог написал сам, в каждой третьей подписи (сочиненный каталог тем звучал мертво)
+    const pred = !r.podpis ? null : g16() ? g16Predstavlenie(profile, n + sdvig) : predstavlenie(profile, avtor.vy, f.kod === 'rol' ? (n + sdvig) - ((n + sdvig) % 3) : n + sdvig)
     if (!pred) return false
     const bylo = r.podpis
     r.podpis = `${bylo}\n\n${pred}`
@@ -533,7 +534,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     return { f, rez, meta, proverka, syroe, groupId: origin?.group_id || null, avtor }
   }
 
-  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka, rubrika: z.rubrika && z.formatKod === f.kod ? z.rubrika : null, privychka })
+  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka, rubrika: z.rubrika && z.formatKod === f.kod ? z.rubrika : null, privychka, mnenie: g16() ? g16SMneniem(g15Klyuch) : true })
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
       const ms = Math.min(max, deadline - Date.now())
@@ -619,7 +620,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const podpisDoPred = rez.podpis
   dobavitSobir(rez)
   // опыт g15: без шаблонного представления (Арина 10.12: «живые темы не перечисляют»)
-  const pred = g15() ? false : dobavitPredstavlenie(rez)
+  const pred = g15() && !g16() ? false : dobavitPredstavlenie(rez)
 
   const proverka = proverit({
     f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: obrazcy.map(x => x.tekst), kusok: kusok.tekst,
