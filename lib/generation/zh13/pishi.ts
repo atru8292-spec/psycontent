@@ -6,7 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import dannye from './dannye.json'
 import { callModel } from '../ai'
-import { g15, g15Obrazcy, g15KusokPosta, g15Privychka, g16, g16SMneniem, g16Ekspertom, g16Sfera, g16PodpisSVoprosom, g16Predstavlenie } from './g15'
+import { g15, g15Obrazcy, g15KusokPosta, g15Privychka, g16, g16SMneniem, g16Ekspertom, g16Sfera, g16PodpisSVoprosom, g16Predstavlenie, g17, g17Situacii } from './g15'
 import { buildAuthorSettings, emotionText } from '../settings'
 import { toneText } from '../tone'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
@@ -354,7 +354,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   const bezSmerti = n === 0 || f.cel === 'spor' || NE_DLYA_SMERTI.has(f.kod)
   const strokaSlota = z.stroka && !(bezSmerti && estSmertVhod(z.stroka)) ? z.stroka : null
   const primery = strokaSlota ? [strokaSlota] : origin && primeryIz(origin.z).length ? primeryIz(origin.z).filter(x => !(bezSmerti && estSmertVhod(x)))
-    : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit, bezSmerti) : primeryZhizni(tema!, userId, bylyeSit, 2, [], bezSmerti)
+    : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit, bezSmerti) : g17() ? g17Situacii(tema!, userId, bylyeSit, f.kod).filter(x => !(bezSmerti && estSmertVhod(x))) : primeryZhizni(tema!, userId, bylyeSit, 2, [], bezSmerti)
   const smert = estSmertVhod(mysl, tema, ...primery)
   const hod = vybratHod(f.kod, n, sdvig, rows.map(r => r.z.hod))
   const ramka = f.kod === 'rol' ? vybratRamku(n + seedIz(tema || mysl || ''), sdvig, rows.map(r => r.z.ramka)) : null
@@ -536,7 +536,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     return { f, rez, meta, proverka, syroe, groupId: origin?.group_id || null, avtor }
   }
 
-  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka, rubrika: z.rubrika && z.formatKod === f.kod ? z.rubrika : null, privychka, mnenie: g16() ? g16SMneniem(g15Klyuch) : true, ekspert: g16() ? g16Ekspertom(g15Klyuch, f.kod) : false, sfera: g16() ? g16Sfera(g15Klyuch, tema || mysl || '') : null, podpisVopros: g16() ? g16PodpisSVoprosom(g15Klyuch) : undefined })
+  const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka, rubrika: z.rubrika && z.formatKod === f.kod ? z.rubrika : null, privychka, mnenie: g16() ? g16SMneniem(g15Klyuch) : true, ekspert: g16() ? g16Ekspertom(g15Klyuch, f.kod) : false, sfera: g16() && !g17() ? g16Sfera(g15Klyuch, tema || mysl || '') : null, podpisVopros: g16() ? g16PodpisSVoprosom(g15Klyuch) : undefined })
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
       const ms = Math.min(max, deadline - Date.now())

@@ -12,7 +12,7 @@ import { PONYATNO, SCENY, nahodka, paryDlya, paryBlok, opyt } from './pravki'
 import { podpisBlok, type PodpisZadanie } from './podpis'
 import { PRAVILO_SMERT } from '@/lib/mysli-o-smerti'
 import type { Hod } from './hody'
-import { g15, g15Mnenie, G15_TERMIN, g15Podpis, G15_SCENKA, G15_SESSIYA, g15PrivychkaStroka, g16, G16_TERMIN, G16_RECH, G16_POV, g16Mnenie, G16_BEZ_MNENIYA, g16Ekspert, g16SferaStroka, G16_PODPIS_BEZ_VOPROSA } from './g15'
+import { g15, g15Mnenie, G15_TERMIN, g15Podpis, G15_SCENKA, G15_SESSIYA, g15PrivychkaStroka, g16, G16_TERMIN, G16_RECH, G16_POV, g16Mnenie, G16_BEZ_MNENIYA, g16Ekspert, g16SferaStroka, G16_PODPIS_BEZ_VOPROSA, g17, g17Zadacha } from './g15'
 
 export type Avtor13 = {
   rod: 'm' | 'f'
@@ -187,6 +187,7 @@ export function prompt13(a: Avtor13, z: Zadanie13): { system: string; user: stri
       'Текст пишется из этой мысли: ее смысл главный, не меняй его и не дописывай своих выводов, которых в ней нет. Разворачивай ее живыми примерами и деталями.',
       z.primery.length ? `${zhizn('похожее')} Если к мысли нужна ситуация, придумай свою такого же уровня; эти строки не бери.` : '',
     ].filter(Boolean).join(' ')
+    : g17() && z.primery.length ? `Сделай свой ${chto}. Тема: ${chistTema(z.tema || '')}. ${g17Zadacha(z.primery)}`
     : `Сделай свой ${chto}. Тема: ${chistTema(z.tema || '')}.${z.primery.length ? ` ${zhizn('эта тема')} ${BEZ_SYUZHETA.has(f.kod) ? 'Это то, что человек в этой теме правда чувствует, думает или слышит от других; бери такое же, но свое.' : SO_SCENOY.has(f.kod) ? 'Оттолкнись от этого: та же жизнь, но свои детали и свои слова. Покажи прямой речью, что человек в этот момент правда думает.' : 'Это подсказка, о чем говорить: держись того, что человек в этой теме правда думает и что ему говорят вокруг. Сцена не обязательна: хватит примера в одну фразу или можно совсем без примера, своими словами.'}` : ''}`
   // «Нет» в знакомстве строгое (27.11): без мата и без грубых слов, даже «блин» и «жопа»
   const mat = matStroka(a)

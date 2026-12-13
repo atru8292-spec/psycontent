@@ -8,6 +8,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import D from './dannye.json'
+import { situaciiTemy } from '@/lib/anketa'
 import type { Format13 } from './formaty'
 import type { Obrazec13 } from './prompt'
 import { opyt } from './pravki'
@@ -134,3 +135,27 @@ export const g16Predstavlenie = (profile: any, n: number): string | null => {
 // вопрос можно примерно в каждой четвертой подписи, решает код по ключу текста
 export const g16PodpisSVoprosom = (klyuch: string) => seedIz(`pv|${klyuch}`) % 4 === 0
 export const G16_PODPIS_BEZ_VOPROSA = 'В подписи нет вопроса зрителю и нет зова написать в комментариях.'
+
+// Опыт g17 (13.12, после теста вслепую: Арина угадала все наши, «не жиза», «суть не понять», «странный пример»).
+// Одна замена против X3b: вместо «придумай ситуацию сам» и частей жизни по кругу писатель получает настоящие ситуации,
+// как их описали люди (строки анкеты с дословной цитатой и банк привычек), и пересказывает их просто. Масштаб (Арина:
+// «мы на много думаем»): у каждого психолога своя очередь по ключу, у одного психолога строки не повторяются, пока не
+// кончится запас; запас на тему пока 5-35 строк, его надо растить. Включается только вместе с g15 и g16
+export const g17 = () => opyt('g15') && opyt('g16') && opyt('g17')
+const MNOGO_SCEN = new Set(['spisok', 'p_portret', 'perevod', 'p_perevod', 'voprosy', 'p_voprosy', 'pov_assoc', 'yarlyk'])
+export function g17Situacii(tema: string, userId: string, bylo: string[], kod: string): string[] {
+  const razdely = BANKA_TEMY.find(([re]) => re.test(tema))?.[1] || []
+  const f = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', 'opyt15', 'banka.json')
+  const bank = existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as { tema: string; tekst: string; massa: string }[])
+    .filter(x => razdely.includes(x.tema) && x.massa !== '1' && !/работ|начальн|коллег|созвон|офис/i.test(x.tekst)).map(x => x.tekst) : []
+  // сначала строки анкеты (точно по теме), банк привычек только когда они у психолога кончились: разделы банка шире тем
+  // анкеты («Мамы и взрослые дочери» получали бы «сравниваю своего ребенка на площадке»)
+  const anketa = situaciiTemy(tema)
+  if (!anketa.length && !bank.length) return []
+  const s = seedIz(`sit|${userId}|${tema}`)
+  const peremeshat = (xs: string[], sol: string) => xs.map((x, i) => ({ x, k: seedIz(`${s}|${sol}|${i}`) })).sort((a, b) => a.k - b.k).map(o => o.x)
+  const ochered = [...new Set([...peremeshat(anketa, 'a'), ...peremeshat(bank, 'b')])]
+  const svezhie = [...ochered.filter(x => !bylo.includes(x)), ...ochered.filter(x => bylo.includes(x))]
+  return svezhie.slice(0, MNOGO_SCEN.has(kod) ? 3 : 1)
+}
+export const g17Zadacha = (primery: string[]) => `Основа текста: настоящая жизнь, как ее описали сами люди: ${primery.map(x => `«${x}»`).join('; ')}. Держи текст на этом${primery.length > 1 ? ', первая строка главная' : ''}: перескажи просто, своими словами, как было, без раздувания и без придуманной драмы. Других ситуаций не сочиняй.`
