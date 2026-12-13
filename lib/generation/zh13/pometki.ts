@@ -162,6 +162,9 @@ export function pometit(glavnoe: string, kod: string, nadpis = ''): Pometka[] {
   const obr = out.filter(x => x.kod === 'obryvki').map(x => x.fraza)
   if (!BEZ_RVANO.includes(kod)) for (const line of glavnoe.split('\n')) {
     if (/^\s*[А-ЯЁA-Z][^:«»\n]{0,30}:/u.test(line)) continue
+    // реплики в кавычках подряд («Я же любя». «Я без злого умысла».) это живой диалог, не рвано (13.12: перепись
+    // делала из них плоское «Я услышала, что ты любя...»)
+    if ((line.match(/«[^»]{1,60}»/g) || []).length >= 2) continue
     const L = frazy(line.replace(/\*[^*]*\*/g, ' '))
     // заголовок раздела в начале строки («Первая работа.», «Все.»: до двух слов в начале строки) и хвост цитаты
     // («...мешать». И замолчи.) в счет не идут
