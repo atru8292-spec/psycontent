@@ -4,11 +4,12 @@
 // попадает под ту же пометку, пустая, с метками или «ё»/тире. «Неудобные вопросы» не человеку переписываются
 // целиком один раз (это делает pishi.ts новым вызовом писателя). Все в общем бюджете: нет времени, текст как есть.
 import { callModel } from '../ai'
-import { pometit, pometitRod, pometitShtamp, nachinaetsyaObrashcheniem, estNeA, DETSTVO, TEHNIKA, type Pometka } from './pometki'
+import { pometit, pometitRod, pometitShtamp, nachinaetsyaObrashcheniem, estNeA, DETSTVO, TEHNIKA, type Pometka, KANCELYARIT } from './pometki'
 import { aforizm, estGlagol, obshieCepochki } from './tekst'
 import { podpisPerevertysh, kontrast } from './proverka'
 import { ochistit13, slova, frazy } from './tekst'
 import { PEREPIS_PODSKAZKA } from './pravki'
+import { g16 } from './g15'
 import { GIPERBOLA_RE, SOVET_RE } from './redaktor'
 import { estSmert, estSposob, estPomosh } from '@/lib/mysli-o-smerti'
 
@@ -71,6 +72,7 @@ export async function perepisatFrazy(o: {
       else if (est('obrashchenie') && frazy(nov).some(nachinaetsyaObrashcheniem)) pochemu = 'та же пометка'
       else if (est('moral_konec') && (frazy(nov).some(aforizm) || /не\s+в\s+том/iu.test(nov))) pochemu = 'снова мораль'
       else if (estNeA(nov)) pochemu = 'снова противопоставление'
+      else if (g16() && KANCELYARIT.test(nov) && !KANCELYARIT.test(p.fraza)) pochemu = 'канцелярит'
       else if (est('detstvo') && DETSTVO.test(nov)) pochemu = 'снова схема детства'
       else if (est('kopiya_zhizni') && (o.primery || []).some(x => obshieCepochki(nov, x, 5).length)) pochemu = 'снова копия'
       else if (est('rod') && pometitRod(nov, o.auditoriya || '', o.kod, o.rodAvtora || '').length) pochemu = 'снова род'
