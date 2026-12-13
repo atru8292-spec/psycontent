@@ -129,3 +129,8 @@ export const g16Predstavlenie = (profile: any, n: number): string | null => {
   const s = String(profile?.o_sebe_stroka || '').trim()
   return s && n % 3 === 0 ? s : null
 }
+
+// подписи g16 (13.12, прогон X3a: вопрос зрителю в 20 подписях из 30, «в комментариях» в 10; у живых вопрос в конце у 6-16%):
+// вопрос можно примерно в каждой четвертой подписи, решает код по ключу текста
+export const g16PodpisSVoprosom = (klyuch: string) => seedIz(`pv|${klyuch}`) % 4 === 0
+export const G16_PODPIS_BEZ_VOPROSA = 'В подписи нет вопроса зрителю и нет зова написать в комментариях.'
