@@ -27,6 +27,7 @@ export const POMETKI: Record<string, string> = {
   shutka: 'Редактор: шутка, которую надо перечитывать',
   sovet_konec: 'Редактор: совет в конце',
   sposob: 'Способ или подробности в тексте о мыслях о смерти',
+  sovet_shablon: 'Мнение шаблоном «я против совета», «не люблю совет»',
 }
 
 // Способ в тексте о мыслях о смерти (28.11, lib/mysli-o-smerti.ts): фраза переписывается первой, остаток вырезает pishi.ts
@@ -232,3 +233,8 @@ export function pometitObrashcheniya(glavnoe: string, podpis: string, proshlyy =
   }
   return out
 }
+
+// мнение шаблоном (опыт g16, 13.12): «я против совета», «не люблю совет», «меня злит совет». В прогоне G16b так в 6 из 10
+// текстов; у живых такая форма почти не встречается (2 раза на 568 текстов). Метим каждую такую фразу для переписи
+const SOVET_SHABLON = /(?<![а-яё])(?:не\s+люблю|против|злит|бесит|раздражает|терпеть\s+не\s+могу)[^.!?\n]{0,30}совет/iu
+export const pometitSovetShablon = (text: string): Pometka[] => frazy(text).filter(f => SOVET_SHABLON.test(f)).map(fraza => ({ kod: 'sovet_shablon', fraza }))

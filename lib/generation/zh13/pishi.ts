@@ -17,7 +17,7 @@ import { prompt13, manera, matStroka, podachaStroka, type Avtor13, type Obrazec1
 import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
-import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka } from './pometki'
+import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka, pometitSovetShablon } from './pometki'
 import { estSmert, estSmertVhod, estPomosh, estPrizyv, oSmerti, vyrezatSposob, pomoshVKonce, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 import { predstavlenie } from './predstavlenie'
 import { vybratHod, vybratRamku } from './hody'
@@ -586,7 +586,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // плюс повтор обращения («Слушай,») в тексте или подряд с прошлым текстом (место может быть в подписи) и мораль
   // в конце текста: переписываются так же, одной фразой; копия живой строки темы первой (переписей не больше пяти)
   const red = await redaktor(rez)
-  const pometki2 = [...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod, avtor.rod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`, f.kod), ...pometitSposob(`${rez.nadpis || ''}\n${rez.glavnoe}\n${rez.podpis}`, smert), ...(perepisCelikom?.vzyato ? pometit(rez.glavnoe, f.kod, rez.nadpis) : pometki), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy)]
+  const pometki2 = [...(g16() ? pometitSovetShablon(`${rez.glavnoe}\n${rez.podpis}`) : []), ...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod, avtor.rod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`, f.kod), ...pometitSposob(`${rez.nadpis || ''}\n${rez.glavnoe}\n${rez.podpis}`, smert), ...(perepisCelikom?.vzyato ? pometit(rez.glavnoe, f.kod, rez.nadpis) : pometki), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy)]
   // фраза о том, что с такими мыслями идут к специалисту, моралью не считается: перепись могла бы ее убрать
   const mk0 = moralKonca(f, rez.tekst, rez.glavnoe, mysl)
   const mk = mk0 && !estPomosh(mk0) ? mk0 : null
