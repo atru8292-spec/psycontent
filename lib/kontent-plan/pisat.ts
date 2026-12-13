@@ -13,6 +13,7 @@ import { savePost } from '@/app/api/generate-post/new-pipeline'
 import { dannyePlana, izmenitPlan } from './db'
 import { sobrat, slotyVRabote, NEDELYA_PISHU_MAX_MS, type Slot } from './plan'
 import { strokaPriglasheniya, vstavitPriglashenie } from './osnova'
+import { openAiMertv } from '@/lib/bot/balans'
 
 const OP = 'generate_post'
 export type Itog = { ok: true; postId: string } | { ok: false; kod: string }
@@ -61,7 +62,7 @@ export async function pisatSlot(db: SupabaseClient, userId: string, profile: any
     if (e instanceof KodOshibki) { serverTrack(userId, 'make_error', { code: e.kod, format: s.kod }); return { ok: false, kod: e.kod } }
     console.error('plan nedelya generation failed:', errTag(e))
     // кончились деньги у OpenAI: дальше по неделе не идем (pisatNedelyu обрывает цикл на ai_unavailable)
-    const money = /credit_balance|insufficient_quota|openai_401/i.test(String(e?.message || e?.code || ''))
+    const money = openAiMertv(e)
     serverTrack(userId, 'make_error', { code: money ? 'ai_unavailable' : 'format_failed', format: s.kod })
     return { ok: false, kod: money ? 'ai_unavailable' : 'format_failed' }
   } finally {

@@ -6,6 +6,8 @@ import { imenaNer } from '@/lib/imena-ner'
 import { iterateSSEData } from '@/lib/sse-stream'
 import { checkContinuation, checkLengths, hashTranscript, supabaseRunStore, RUN_TEXTS, type ContinuationStep } from '@/lib/competitor-run'
 import { errTag } from '@/lib/limit-gate'
+import { openAiError } from '@/lib/safe-error'
+import { noteOpenAiError } from '@/lib/bot/incidents'
 
 // Мягкий текст сбоя модели (12.11): сырой ответ OpenAI и текст исключения человеку не уходят.
 const SOFT_FAIL = 'Разбор не получился из-за сбоя. Попробуй еще раз через минуту.'
@@ -135,7 +137,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (!openRouterRes.ok) {
-      console.error('Competitor analysis model error:', openRouterRes.status)
+      // код OpenAI (без текста ответа) в журнал сбоев и сигнал Арине, если кончились деньги или ключ (10.12)
+      const err = openAiError(openRouterRes.status, await openRouterRes.text().catch(() => ''))
+      noteOpenAiError(err, user.id)
+      console.error('Competitor analysis model error:', err.code)
       await onModelFail()
       return json({ error: SOFT_FAIL, code: 'model_error' }, 502)
     }

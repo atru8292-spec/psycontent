@@ -5,7 +5,7 @@
 import { YM_SYSTEM, YM_USER } from './prompts.generated'
 import { fill } from './prompts'
 import { callJson } from './ai'
-import { storiesText, relevantStories } from './settings'
+import { storiesText, relevantStories, istoriiOSebe } from './settings'
 import type { GenContext } from './pipeline'
 
 export type ThoughtCore = {
@@ -68,7 +68,8 @@ export async function buildCore(ctx: GenContext, args: {
   fromText?: string | null // ядро по готовому (правленому) тексту: «еще формат» после правки
 }): Promise<ThoughtCore> {
   const s = ctx.settings
-  const stories = storiesText(relevantStories(s.stories, args.topic))
+  // в ядро как «истории автора» только «Личное» и «Про работу» (12.12): иначе случай клиента становился author_detail
+  const stories = storiesText(relevantStories(istoriiOSebe(s.stories), args.topic))
   const thoughtSrc = [args.userDetail || '', args.fromText ? `Готовый текст автора, ядро собери по нему:\n${args.fromText}` : ''].filter(Boolean).join('\n\n')
   const raw = await callJson<any>({
     system: YM_SYSTEM,

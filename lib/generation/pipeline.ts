@@ -11,7 +11,7 @@ import {
 import { callModel, callJson } from './ai'
 import { autofix, finalNet, guard, extractOpening, findSignatures, cleanSample, isReels, REELS_FORMATS, type FormatCode, type GuardFinding } from './text-guard'
 import { pickExamples, examplesText, type LiveExample } from './examples'
-import { relevantStories, storiesText, parseSignatures, parseSampleFit, type AuthorSettings } from './settings'
+import { istoriiOSebe, relevantStories, storiesText, parseSignatures, parseSampleFit, type AuthorSettings } from './settings'
 import { memoryVars, type Memory } from './memory'
 
 export const PIPELINE_VERSION = 'v3.5'
@@ -82,7 +82,7 @@ export async function runPlan(ctx: GenContext, req: GenRequest): Promise<Plan> {
     base_settings: s.baseSettings,
     voice_core_short: s.voiceCoreShort,
     position: s.position,
-    story_bank_relevant: storiesText(relevantStories(s.stories, req.topic)),
+    story_bank_relevant: storiesText(relevantStories(istoriiOSebe(s.stories), req.topic)), // без случаев клиентов (13.12)
     client_pain_phrases: s.clientPhrases,
     ...memoryVars(ctx.memory),
     topic: req.topic,
@@ -145,7 +145,7 @@ export function materialFromPlan(ctx: GenContext, plan: Plan, req: GenRequest): 
     const key = (t: string) => new Set(t.toLowerCase().split(/[^\p{L}]+/u).filter(w => w.length > 3).map(w => w.slice(0, 5)))
     const mk = key(material)
     const overlap = (t: string) => [...key(t)].filter(w => mk.has(w)).length
-    const stories = s.stories.filter(st => overlap(st.text) >= 3)
+    const stories = istoriiOSebe(s.stories).filter(st => overlap(st.text) >= 3)
     if (stories.length) parts.push(`Истории психолога, которые взял план:\n${storiesText(stories)}`)
     if (s.position && (['poziciya', 'mif', 'priglashenie'].includes(plan.intent) || overlap(s.position) >= 2)) {
       parts.push(`Позиция психолога: ${s.position}`)

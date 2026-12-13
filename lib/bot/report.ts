@@ -2,6 +2,7 @@
 // Без базы и сети: данные приходят готовыми (lib/bot/deps.ts собирает их из базы), тест scripts/test-bot.ts.
 // В карточку и сводку не попадают тексты материалов, темы и мысли: в CardData для них просто нет полей.
 import { CARD, SUMMARY, INCIDENT_RU, SIGNAL, SIGNAL_KEY_RU } from './texts'
+import { openAiDeadKind } from './balans'
 
 export const BOT_TZ = 'Europe/Moscow'
 
@@ -140,10 +141,12 @@ export function genStreak(events: { event: string; code?: unknown }[]): number {
   return n
 }
 
-// код OpenAI -> ключ сигнала (null: не срочно)
-export function openAiSignalKey(code: string): 'openai_401' | 'openai_quota' | 'openai_429' | null {
-  if (/^openai_40[13]/.test(code)) return 'openai_401'
-  if (/insufficient_quota|billing/.test(code)) return 'openai_quota'
+// код OpenAI -> ключ сигнала таймера (null: не срочно или уже сказано).
+// Кончились деньги (insufficient_quota, credit_balance_exhausted, billing_*) и ключ (401, 403) сообщает сразу место
+// вызова модели (lib/bot/balans.ts, раз в час): таймер их не повторяет. Раньше credit_balance_exhausted уходил сюда
+// как «429, слишком много запросов» (10.12).
+export function openAiSignalKey(code: string): 'openai_429' | null {
+  if (openAiDeadKind(code)) return null
   if (/^openai_429/.test(code)) return 'openai_429'
   return null
 }
@@ -169,11 +172,7 @@ export function evaluateSignals(i: SignalInput): Signal[] {
   const gen = by(x => x.kind === 'gen' && !isAnon(x)).length
   if (gen > 0 && i.streak >= STREAK_MIN) out.push({ key: 'gen_streak', text: SIGNAL.genStreak(i.streak), n: gen })
   if (gen > 0 && i.genHour >= HOUR_MIN) out.push({ key: 'gen_hour', text: SIGNAL.genHour(i.genHour), n: gen })
-  const o401 = by(x => x.kind === 'openai' && openAiSignalKey(x.code) === 'openai_401')
-  const oq = by(x => x.kind === 'openai' && openAiSignalKey(x.code) === 'openai_quota')
   const o429 = by(x => x.kind === 'openai' && openAiSignalKey(x.code) === 'openai_429')
-  if (o401.length) out.push({ key: 'openai_401', text: SIGNAL.openai401, n: o401.length })
-  if (oq.length) out.push({ key: 'openai_quota', text: SIGNAL.openaiQuota, n: oq.length })
   if (o429.length) out.push({ key: 'openai_429', text: SIGNAL.openai429(o429.length), n: o429.length })
   const pw = by(x => x.kind === 'pay_webhook')
   if (pw.length) out.push({ key: 'pay_webhook', text: SIGNAL.payWebhook(pw.length, [...new Set(pw.map(x => x.code))].slice(0, 4).join(', ')), n: pw.length })

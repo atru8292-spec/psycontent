@@ -89,12 +89,10 @@ export const INCIDENT_RU: Record<string, string> = {
   db: 'база',
 }
 
-// срочные сигналы
+// срочные сигналы таймера. Кончились деньги у OpenAI и ключ не принят: тексты в lib/bot/balans.ts (шлются сразу)
 export const SIGNAL = {
   genStreak: (n: number) => `Генерация падает, сбоев подряд: ${n}`,
   genHour: (n: number) => `Генерация: сбоев за час: ${n}`,
-  openai401: 'OpenAI не принимает ключ (401 или 403). Генерация стоит',
-  openaiQuota: 'OpenAI: кончились деньги на счете (insufficient_quota). Генерация стоит',
   openai429: (n: number) => `OpenAI отвечает 429 (слишком много запросов): ${n}`,
   payWebhook: (n: number, codes: string) => `Уведомление ЮKassa не прошло проверку или упало: ${n} (${codes})`,
   billing: (n: number) => `Таймер оплаты отработал с ошибками: ${n}`,

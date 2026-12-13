@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import dannye from './dannye.json'
 import { callModel } from '../ai'
 import { g15, g15Obrazcy, g15KusokPosta, g15Privychka, g16, g16SMneniem, g16Ekspertom, g16Sfera, g16PodpisSVoprosom, g16Predstavlenie, g17, g17Situacii, g18, G18_FORMATY, g18Chistka, g18Dosmotr } from './g15'
-import { buildAuthorSettings, emotionText } from '../settings'
+import { buildAuthorSettings, emotionText, istoriiOSebe } from '../settings'
 import { toneText } from '../tone'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
@@ -305,7 +305,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // факты о себе: своя мысль или банк историй профиля; сцена: проверенная под тему (sceny.json)
   // только истории «Личное» и «Про работу» (12.12): «Из практики» это случаи клиентов, а «Факты о тебе» писатель
   // пишет от первого лица как свою жизнь; история без уровня в настройках считается практикой, сюда тоже не идет
-  const istoriiAvtora = buildAuthorSettings(profile).stories.filter(x => x.level === 'personal' || x.level === 'work').map(x => x.text).filter(Boolean)
+  const istoriiAvtora = istoriiOSebe(buildAuthorSettings(profile).stories).map(x => x.text).filter(Boolean)
   const fakty = mysl || (istoriiAvtora.length ? istoriiAvtora.slice(0, 3).join('\n') : null)
   const scena = scenaDlya(tema, mysl, rows.slice(0, 5).map(r => r.z.scena).filter(Boolean))
   const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema, z.stroka || ''), mysl: !!mysl,
@@ -368,7 +368,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // в каждом третьем тексте. В текстах о мыслях о смерти эмоции, тон и фразы не подаем: спорят с PRAVILO_SMERT (ревью 09.12)
   let frazy: string[] = []
   if ((n + sdvig) % 3 === 0 && !smert) {
-    const rp = await db.from('voice_events').select('after_text').eq('user_id', userId).eq('kind', 'repeat_phrases').order('created_at', { ascending: false }).limit(3)
+    const rp = await db.from('voice_events').select('after_text').eq('user_id', userId).eq('kind', 'repeat_phrases').order('created_at', { ascending: false }).limit(3).abortSignal(AbortSignal.timeout(3000))
     frazy = [...new Set((rp.data || []).flatMap((r: any) => String(r.after_text || '').split(/[\n;]+/)).map((x: string) => x.replace(/[«»"]/g, '').trim()).filter((x: string) => x.split(/\s+/).length >= 2 && x.length <= 120))].slice(0, 3)
   }
   const { emocii: _e, ton: _t, ...avtorBezTona } = avtor0
@@ -503,6 +503,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     const smertK = estSmertVhod(mysl, tema, z.stroka || '')
     const pz = [podachaStroka(avtor.manera, 'avtor'), popravkiIz(feedback, 'avtor'), smertK ? PRAVILO_SMERT : ''].filter(Boolean).join(' ')
     if (pz) ctx.settings.popravki = pz
+    if (smertK) ctx.settings.baseSettings = ctx.settings.baseSettings.split('\n').filter(l => !/^(Эмоции|Тон):/.test(l)).join('\n') // спорят с PRAVILO_SMERT (ревью 13.12)
     // вид карусели (30.11, разбор каруселей): два раза из трех из тех, что залетают сильнее, третий из остальных рабочих;
     // одна мысль на фото и обзор не даем (слабые). Повтор трех последних видов zh6 убирает сам (mem.ustr)
     const formatKody = n % 3 === 2 ? KARUSELI_INOGDA : KARUSELI_CHASTO

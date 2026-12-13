@@ -121,11 +121,12 @@ export default function Fakty({ userId, start }: { userId: string; start: FaktyS
                   {f.stories.map((st, i) => (
                     <div key={i} className="rounded-2xl border border-brand-border bg-brand-bg/50 p-3 space-y-2">
                       {/* без микрофона (09.12): диктовка уходит в образцы голоса, а истории из практики бывают о клиентах */}
-                      <textarea value={st.text} onChange={e => set('stories', f.stories.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} rows={4} placeholder={T.istoriyaPlaceholder}
-                        className="block w-full min-h-[90px] resize-y px-3 py-2.5 rounded-xl border border-brand-border bg-white text-[16px] leading-relaxed text-brand-text placeholder:text-[#A39A8C] focus:outline-none focus:border-brand-accent" />
+                      <textarea value={st.text} onChange={e => set('stories', f.stories.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} rows={4} placeholder={T.istoriyaPlaceholder} aria-label={`${T.istorii}: ${i + 1}`}
+                        className="block w-full min-h-[90px] resize-y px-3 py-2.5 rounded-xl border border-brand-border bg-white text-[16px] leading-relaxed text-brand-text placeholder:text-[#A39A8C] focus:outline-none focus:ring-2 focus:ring-brand-accent" />
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <Choice value={st.level} options={T.urovni} label={T.istorii} onChange={v => set('stories', f.stories.map((x, j) => (j === i ? { ...x, level: v } : x)))} />
+                          {st.level !== 'personal' && st.level !== 'work' && <p className={`mt-1 ${HINT}`}>{T.praktikaNeOSebe}</p>}
                         </div>
                         <button type="button" aria-label={T.ubratIstoriyu} onClick={() => set('stories', f.stories.filter((_, j) => j !== i))}
                           className={`shrink-0 w-11 h-11 inline-flex items-center justify-center rounded-xl text-brand-muted hover:text-brand-text hover:bg-brand-soft-2 cursor-pointer ${FOCUS}`}>

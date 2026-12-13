@@ -7,6 +7,7 @@ import { isReels, type FormatCode } from '../text-guard'
 import { finalNet, stripServiceTags, sobiratelnaya } from './text'
 import type { GenContext, GenRequest } from '../pipeline'
 import type { AuthorSettings } from '../settings'
+import { istoriiOSebe } from '../settings'
 import { TEKST_SYSTEM, KONEC, SAMPLES_HEAD, PRIMERY_HEAD, KONCY, REAKCII } from './prompt-tekst'
 import { FORMATY, formatByCode, goditsyaGolosu, formatCodeOf, formatBlock, bezGolosa, type Format6 } from './formaty'
 import { TEMY_SYSTEM, TEMY_ZHIVYE_HEAD } from './prompt-temy'
@@ -109,7 +110,7 @@ function materialOf(s: AuthorSettings, topic: string, n: number): string {
     s.position ? `Взгляд автора на свою тему (если берешь, говори это как утверждение, без «я не люблю» и «меня злит»): ${s.position}` : '',
     phrases.length ? `Так говорят клиенты автора (своими словами, без имен): ${phrases[n % phrases.length]}` : '',
     // «Из практики» (случаи клиентов) не подаем как историю о себе (12.12): писатель рассказал бы случай клиента от первого лица
-    s.stories?.length ? (st => st.level === 'personal' || st.level === 'work'
+    s.stories?.length ? (st => istoriiOSebe([st]).length
       ? `История автора о себе (можно рассказать, если ложится на тему): ${st.text}`
       : `Наблюдение автора из практики (только обобщенно: «ко мне часто приходят с...», без деталей, по которым узнают человека, и не как история автора о себе): ${st.text}`)(s.stories[n % s.stories.length]) : '',
   ].filter(Boolean)

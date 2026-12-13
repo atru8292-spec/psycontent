@@ -62,7 +62,7 @@ type Ready = {
   // после копирования или сохранения слайдов: строка «Уже в блоге? Отметь»
   vzyat?: boolean; otmetka?: 'busy' | 'done' | 'fail' | 'fail_snyat'
 }
-type Variant = Ready | { status: 'pending'; kod: string | null } | { status: 'failed'; kod: string | null; error: string; limit?: boolean; zanovo?: boolean; fromPostId?: string }
+type Variant = Ready | { status: 'pending'; kod: string | null } | { status: 'failed'; kod: string | null; error: string; limit?: boolean; zanovo?: boolean; fromPostId?: string; dead?: boolean }
 
 // Запуск генерации идет (26.11, активация): номер запуска (uuid) уходит на сервер и в sessionStorage до запроса.
 // Если ответ оборвался (сам fetch упал или прокси вернул 502-504 без нашего JSON), а сервер текст дописал и
@@ -99,6 +99,11 @@ const AUTO = { imya: 'Под тему', korotko: 'PsyCont выберет фор�
 const imyaFormata = (kod: string | null) => (kod ? sTipom(kod) : AUTO.imya)
 const vidFormata = (kod: string | null) => (kod ? FORMATY.find(f => f.kod === kod)?.vid || null : null)
 const SBOY = 'Текст не дописался из-за сбоя в PsyCont.'
+// OpenAI не принимает запросы (кончились деньги или ключ): сбой надолго, «через минуту» тут неправда (12.12).
+// Тексты copywriter-psycont 12.12
+const DOLGIY_SBOY = 'Сейчас PsyCont не может писать тексты: сбой на нашей стороне, мы уже чиним. Мысль осталась в поле, ничего не списано, попробуй позже'
+const DOLGIY_SBOY_KOROTKO = 'Сейчас PsyCont не может писать тексты: сбой на нашей стороне, мы уже чиним. Ничего не списано, попробуй позже'
+const DOLGIY_SBOY_VARIANT = 'Другой вариант сейчас не написать: сбой на нашей стороне, уже чиним. Прошлый вариант на месте, ничего не списано'
 const PRAVKA_POD = 'Правка сохранится в «Текстах» и учтется в голосе'
 const PRAVKA_OSH = 'Правка не сохранилась. Нажми «Править текст» и «Готово» еще раз'
 const BYSTRO = {
@@ -557,6 +562,12 @@ export default function Zh13Flow() {
         else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: d.message } : v)))
         return
       }
+      if (d?.error === 'ai_unavailable') {
+        itog(null, 'sboy', DOLGIY_SBOY_KOROTKO)
+        if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: mysl.trim() ? DOLGIY_SBOY : DOLGIY_SBOY_KOROTKO }) }
+        else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: DOLGIY_SBOY_VARIANT, zanovo: opts.zanovo, fromPostId: opts.fromPostId, dead: true } : v)))
+        return
+      }
       if (!r.ok || typeof d?.glavnoe !== 'string') throw new Error(String(r.status))
       const v: Ready = { status: 'ready', postId: d.postId, groupId: d.groupId, kod: d.kod, vid: d.vid, imya: d.imya, glavnoe: d.glavnoe, podpis: d.podpis || '', nadpis: d.nadpis || '', kakSnyat: d.kakSnyat || [], podoydet: d.podoydet || [], tema: d.tema, mysl: d.mysl, text: d.text, zamenaS: d.zamenaS || null, ...(d.bezBystroy === true ? { bezBystroy: true } : {}) }
       itog(v.postId || null)
@@ -976,10 +987,11 @@ export default function Zh13Flow() {
           ) : (
             <>
               <p className="text-[15px] text-brand-text">{cur.error}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              {/* долгий сбой OpenAI: повтор сейчас не поможет, зеленой кнопки нет (ревью 12.12) */}
+              {!cur.dead && <div className="mt-3 flex flex-wrap gap-2">
                 {cur.limit ? <Link href={TARIFF_HREF} className={BTN_P}>{END.button}</Link>
                   : <button type="button" disabled={busy} onClick={() => { const k = cur.kod, z = cur.zanovo, from = cur.fromPostId || lastReady?.postId; setVarianty(prev => prev.filter((_, i) => i !== idx)); setIdx(Math.max(0, idx - 1)); if (from) napisat({ kod: k, fromPostId: from, zanovo: z }) }} className={BTN_P}>Попробовать еще раз</button>}
-              </div>
+              </div>}
             </>
           )}
           {idx > 0 && <button type="button" onClick={() => setIdx(idx - 1)} className={`mt-2 ${BTN_S}`}>К прошлому варианту</button>}

@@ -9,6 +9,9 @@ import { buildBaseSettings } from './prompts'
 
 export type StoryLevel = 'personal' | 'work' | 'practice'
 export type Story = { text: string; level: StoryLevel }
+// истории, которые можно рассказывать как свои (12.12): «Личное» и «Про работу». «Из практики» это случаи клиентов,
+// история без уровня считается практикой. Как «о себе» писателю идут только эти
+export const istoriiOSebe = <T extends { level?: StoryLevel | string | null }>(st: T[]): T[] => st.filter(x => x.level === 'personal' || x.level === 'work')
 export type VoiceSample = { text: string; fit?: boolean | null; note?: string; source?: string }
 
 // «Эмоции» с экрана «Голос» (onboarding_profiles.intensity) одной строкой; общая для старого мозга и zh13 (09.12)

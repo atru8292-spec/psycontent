@@ -9,7 +9,7 @@
 import { anonymize, deanonymize } from '@/lib/anonymize'
 import { imenaNer } from '@/lib/imena-ner'
 import { logAiUsage, type OpenAIUsage } from '@/lib/energy'
-import { CodedError, openAiError } from '@/lib/safe-error'
+import { CodedError, noKeyError, openAiError } from '@/lib/safe-error'
 import { noteOpenAiError } from '@/lib/bot/incidents'
 
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
@@ -21,7 +21,7 @@ export const DEFAULT_MODEL = 'gpt-5.4' as const
 
 function getOpenAIHeaders() {
   const apiKey = process.env.OPENAI_API_KEY
-  if (!apiKey) throw new Error('OPENAI_API_KEY is not set')
+  if (!apiKey) { const err = noKeyError(); noteOpenAiError(err); throw err }
   return {
     Authorization: `Bearer ${apiKey}`,
     'Content-Type': 'application/json',
