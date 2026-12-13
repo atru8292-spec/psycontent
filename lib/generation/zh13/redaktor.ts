@@ -9,8 +9,12 @@ import { callModel, parseJsonLoose } from '../ai'
 import { frazy, slova } from './tekst'
 import type { Pometka } from './pometki'
 import { SOVET_EST_TEKST } from './pravki'
+import { g16 } from './g15'
 
-export type VidRedaktora = 'giperbola' | 'neponyatno' | 'shutka' | 'sovet_konec'
+export type VidRedaktora = 'giperbola' | 'neponyatno' | 'shutka' | 'sovet_konec' | 'knizhno' | 'nelogichno'
+// knizhno и nelogichno (Арина 13.12, прогон G16c): «У привычки прятать одиночество есть знакомая детская сцена», «учит
+// беречь себя молчанием» и «просьбу принести воды стираете», когда курьер уже едет. Пока только в опыте g16
+const TOLKO_G16 = new Set<VidRedaktora>(['knizhno', 'nelogichno'])
 export type Redaktura = { mesta: Pometka[]; podpis: 'ok' | 'spor' | 'pereskaz'; pochemu?: string; ms?: number }
 
 // форматы, где шутка, абсурд или совет и есть устройство текста
@@ -42,6 +46,8 @@ const OPISANIE: Record<VidRedaktora, string> = {
   neponyatno: 'neponyatno: деталь или сцена, смысл которой знает только автор: непонятно, зачем человек это делает, что это значит и при чем тут тема. Или редкая деталь, которой нет в жизни большинства (няня, свой водитель).',
   shutka: 'shutka: шутка или странный оборот, который надо перечитать, чтобы понять, или который звучит нелепо («чашка сама себя не помоет»).',
   sovet_konec: 'sovet_konec: совет, задание или вывод за читателя в последних двух фразах текста («Заметь...», «Попробуй...», «Ты имеешь право...»).',
+  knizhno: 'knizhno: так вслух не скажут: книжный оборот, калька с английского, красивость вместо простых слов («у привычки есть знакомая сцена», «учит беречь себя молчанием», «сберегает себя от жалости»). Отмечай, если психолог в рилсе сказал бы это проще.',
+  nelogichno: 'nelogichno: так в жизни не делают: действие лишнее или без смысла в этой ситуации (просит принести то, что уже везет курьер), поговорка, понятая буквально (просьба «принести воды» из «некому стакан воды подать»), поступок, которого обычный человек не совершит.',
 }
 
 // фраза из ответа модели должна стоять в тексте дословно; модель иногда меняет кавычки и пробелы, поэтому ищем
@@ -69,7 +75,7 @@ export async function redaktirovat(o: {
   if (ms < 6000) return pusto('нет времени')
   if (!o.glavnoe.trim()) return pusto('пусто')
   if (o.tolkoPodpis && !o.podpis.trim()) return pusto('нечего проверять')
-  const vidy = o.tolkoPodpis ? [] : (Object.keys(OPISANIE) as VidRedaktora[]).filter(v => !(v === 'shutka' && YUMOR.has(o.kod)) && !(v === 'sovet_konec' && BEZ_SOVETA.has(o.kod)))
+  const vidy = o.tolkoPodpis ? [] : (Object.keys(OPISANIE) as VidRedaktora[]).filter(v => !(TOLKO_G16.has(v) && !g16()) && !(v === 'shutka' && YUMOR.has(o.kod)) && !(v === 'sovet_konec' && BEZ_SOVETA.has(o.kod)))
   const zapret = o.vid === 'carousel' ? zagolovkiKaruseli(o.glavnoe) : []
   try {
     const user = [
