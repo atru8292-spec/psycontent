@@ -23,6 +23,7 @@ import { buildContext, isNewPipeline } from '@/lib/generation/context'
 import { draft, refine, postFields, PIPELINE_VERSION, type GenRequest, type Plan } from '@/lib/generation/pipeline'
 import { isSimpleMode, simpleWrite, chooseIntent, chooseReelsFormat } from '@/lib/generation/simple'
 import { buildCore, coreFromRow, type ThoughtCore } from '@/lib/generation/core'
+import { istoriiOSebe } from '@/lib/generation/settings'
 import {
   GROUP_FORMATS, GOALS, GOAL_LABELS, GOAL_INTENTS, toGroupCode, intentForFormat, coreBlockFor, neighborsFor,
   checkSet, rewritePhrases, stripAds, adPhrases, hardAdPhrases, stripHardAds, type GroupFormat, type Goal,
@@ -199,7 +200,7 @@ export async function POST(req: NextRequest) {
         }
 
         // Смысл набора: из ядра исходного материала, иначе по цели (своя история только при историях автора)
-        const goalChoices = goal ? GOAL_INTENTS[goal].filter(i => i !== 'svoya_istoriya' || ctx.settings.stories.length > 0) : null
+        const goalChoices = goal ? GOAL_INTENTS[goal].filter(i => i !== 'svoya_istoriya' || istoriiOSebe(ctx.settings.stories).length > 0) : null
         const savedCore = origin ? coreFromRow(origin.core) : null
         const groupIntent = savedCore?.intent || (origin?.intent as string) || chooseIntent(ctx, { topic: topicFinal, format: 'post', intentChoices: goalChoices })
         const intentLabel = goal ? GOAL_LABELS[goal] : 'любая'

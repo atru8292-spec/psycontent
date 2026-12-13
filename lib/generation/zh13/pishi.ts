@@ -367,7 +367,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   // в каждом третьем тексте. В текстах о мыслях о смерти эмоции, тон и фразы не подаем: спорят с PRAVILO_SMERT (ревью 09.12)
   let frazy: string[] = []
   if ((n + sdvig) % 3 === 0 && !smert) {
-    const rp = await db.from('voice_events').select('after_text').eq('user_id', userId).eq('kind', 'repeat_phrases').order('created_at', { ascending: false }).limit(3)
+    const rp = await db.from('voice_events').select('after_text').eq('user_id', userId).eq('kind', 'repeat_phrases').order('created_at', { ascending: false }).limit(3).abortSignal(AbortSignal.timeout(3000))
     frazy = [...new Set((rp.data || []).flatMap((r: any) => String(r.after_text || '').split(/[\n;]+/)).map((x: string) => x.replace(/[«»"]/g, '').trim()).filter((x: string) => x.split(/\s+/).length >= 2 && x.length <= 120))].slice(0, 3)
   }
   const { emocii: _e, ton: _t, ...avtorBezTona } = avtor0
@@ -497,6 +497,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
     const smertK = estSmertVhod(mysl, tema, z.stroka || '')
     const pz = [podachaStroka(avtor.manera, 'avtor'), popravkiIz(feedback, 'avtor'), smertK ? PRAVILO_SMERT : ''].filter(Boolean).join(' ')
     if (pz) ctx.settings.popravki = pz
+    if (smertK) ctx.settings.baseSettings = ctx.settings.baseSettings.split('\n').filter(l => !/^(Эмоции|Тон):/.test(l)).join('\n') // спорят с PRAVILO_SMERT (ревью 13.12)
     // вид карусели (30.11, разбор каруселей): два раза из трех из тех, что залетают сильнее, третий из остальных рабочих;
     // одна мысль на фото и обзор не даем (слабые). Повтор трех последних видов zh6 убирает сам (mem.ustr)
     const formatKody = n % 3 === 2 ? KARUSELI_INOGDA : KARUSELI_CHASTO

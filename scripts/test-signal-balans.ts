@@ -3,9 +3,8 @@
 // обычный 429 rate_limit не шлет, сбой отправки не бросает и дает повтор через 5 минут, таймер сигналов
 // деньги и ключ не дублирует. Запуск: npx tsx scripts/test-signal-balans.ts
 import assert from 'node:assert/strict'
-import { noKeyError } from '../lib/safe-error'
 import { openAiDeadKind, openAiMertv, makeDeadSignal, deadKey, DEAD_TEXT, DEAD_WINDOW_MS, DEAD_RETRY_MS, type DeadStore } from '../lib/bot/balans'
-import { openAiError } from '../lib/safe-error'
+import { noKeyError, openAiError } from '../lib/safe-error'
 import { evaluateSignals, openAiSignalKey } from '../lib/bot/report'
 import { noteOpenAiError } from '../lib/bot/incidents'
 import { istoriiOSebe } from '../lib/generation/settings'

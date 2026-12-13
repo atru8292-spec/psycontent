@@ -33,7 +33,7 @@ export type Avtor13 = {
   // про работу можно», nichego 3 «о себе почти ничего»; null не задано (строки нет, как раньше)
   oSebe?: 'lichnoe' | 'rabota' | 'nichego' | null
   // экран «Голос» (09.12, Арина: подключить к постам и рилсам, раньше читала только карусель zh6):
-  // эмоции (intensity), тон (ползунки tone_*, toneText), свои фразы клиентам (signature_phrases, примерно в каждом
+  // эмоции (intensity), тон (ползунки tone_*, toneText), свои фразы клиентам (voice_events repeat_phrases, «Что повторяешь клиентам», примерно в каждом
   // третьем тексте, решает napisat); пусто: строки нет
   emocii?: string
   ton?: string

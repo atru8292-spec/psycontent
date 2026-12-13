@@ -6,6 +6,7 @@
 import { getSupabaseAdmin } from '@/lib/generation/db'
 import { isGenFailure } from './report'
 import { deadSignal } from './balans-signal'
+import { openAiDeadKind } from './balans'
 
 export type IncidentKind = 'gen' | 'openai' | 'pay_webhook' | 'billing' | 'bot' | 'db'
 
@@ -37,7 +38,7 @@ export function noteMakeError(userId: string | null | undefined, code: unknown):
 export function noteOpenAiError(e: { code?: unknown; status?: unknown } | null | undefined, userId?: string | null): void {
   try {
     const status = Number(e?.status)
-    if (status === 401 || status === 403 || status === 429) logIncident('openai', e?.code || `openai_${status}`, userId)
+    if (status === 401 || status === 403 || status === 429 || openAiDeadKind(e)) logIncident('openai', e?.code || `openai_${status}`, userId)
     deadSignal.note(e).catch(() => {})
   } catch {}
 }
