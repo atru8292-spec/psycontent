@@ -6,14 +6,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import dannye from './dannye.json'
 import { callModel } from '../ai'
-import { g15, g15Obrazcy, g15KusokPosta, g15Privychka, g16, g16SMneniem, g16Ekspertom, g16Sfera, g16PodpisSVoprosom, g16Predstavlenie, g17, g17Situacii } from './g15'
+import { g15, g15Obrazcy, g15KusokPosta, g15Privychka, g16, g16SMneniem, g16Ekspertom, g16Sfera, g16PodpisSVoprosom, g16Predstavlenie, g17, g17Situacii, g18, G18_FORMATY, g18Chistka, g18Dosmotr } from './g15'
 import { buildAuthorSettings, emotionText } from '../settings'
 import { toneText } from '../tone'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
 import { FORMATY, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
 import { oporyPsihologa, vybratOporu } from './opory'
-import { prompt13, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
+import { prompt13, prompt18, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
 import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
@@ -537,13 +537,15 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   }
 
   const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka, rubrika: z.rubrika && z.formatKod === f.kod ? z.rubrika : null, privychka, mnenie: g16() ? g16SMneniem(g15Klyuch) : true, ekspert: g16() ? g16Ekspertom(g15Klyuch, f.kod) : false, sfera: g16() && !g17() ? g16Sfera(g15Klyuch, tema || mysl || '') : null, podpisVopros: g16() ? g16PodpisSVoprosom(g15Klyuch) : undefined })
+  // g18: «мысль в камеру» коротким заданием (prompt18) и одной чисткой «убери ИИ-маркеры и кальки»
+  const p18 = g18() && G18_FORMATY.has(f.kod) ? prompt18(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: null, scena: null, smert } as any) : null
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
       const ms = Math.min(max, deadline - Date.now())
       if (ms < 10000) throw new Error('zh13_timeout')
       popytki++
       try {
-        return await callModel({ system: p.system, user, effort, verbosity: 'medium', maxTokens: 8000, timeoutMs: ms, writer: true, userId: uchet, operation: 'generate_post_zh13', knownNames })
+        return await callModel({ system: p18 ? p18.system : p.system, user, effort, verbosity: 'medium', maxTokens: 8000, timeoutMs: ms, writer: true, userId: uchet, operation: 'generate_post_zh13', knownNames })
       } catch (e: any) {
         const msg = String(e?.message || e?.code || e)
         // таймаут: еще раз быстрее; деньги, ключ и прочее: дальше не пробуем
@@ -554,7 +556,16 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   }
   let popytki = 0
   // опыт low (28.11): писатель без долгого рассуждения, проверка «выверенность от глубины»
-  let syroe = await pisat(p.user, opyt('low') ? [['low', 60000]] : [['medium', 60000], ['low', 30000]])
+  let syroe = await pisat(p18 ? p18.user : p.user, opyt('low') ? [['low', 60000]] : [['medium', 60000], ['low', 30000]])
+  // g18: два шага как у Арины («досмотрел до конца», «убери ИИ-маркеры и кальки»), каждый если хватает времени;
+  // результат без метки «Речь:» (была в исходном) или пустой не берется
+  if (p18) for (const [shag, op] of [[g18Dosmotr, 'generate_post_zh13_dosmotr'], [g18Chistka, 'generate_post_zh13_chistka']] as const) {
+    if (deadline - Date.now() < 40000) break
+    try {
+      const ch = await callModel({ system: p18.system, user: shag(syroe), effort: 'low', verbosity: 'medium', maxTokens: 6000, timeoutMs: Math.min(30000, deadline - Date.now() - 25000), writer: true, userId: uchet, operation: op, knownNames })
+      if (ch.trim() && /Речь\s*:/i.test(ch) === /Речь\s*:/i.test(syroe)) syroe = ch
+    } catch (e) { console.warn('zh13 g18:', op, errTag(e)) }
+  }
   syroe = kirillica(syroe)
   let rez = razobrat(syroe, f)
   podoydetIzRanga(rez)
