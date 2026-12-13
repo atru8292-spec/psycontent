@@ -126,6 +126,7 @@ export default function Fakty({ userId, start }: { userId: string; start: FaktyS
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <Choice value={st.level} options={T.urovni} label={T.istorii} onChange={v => set('stories', f.stories.map((x, j) => (j === i ? { ...x, level: v } : x)))} />
+                          {st.level === 'practice' && <p className={`mt-1 ${HINT}`}>{T.praktikaNeOSebe}</p>}
                         </div>
                         <button type="button" aria-label={T.ubratIstoriyu} onClick={() => set('stories', f.stories.filter((_, j) => j !== i))}
                           className={`shrink-0 w-11 h-11 inline-flex items-center justify-center rounded-xl text-brand-muted hover:text-brand-text hover:bg-brand-soft-2 cursor-pointer ${FOCUS}`}>

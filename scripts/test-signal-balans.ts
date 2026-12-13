@@ -3,6 +3,7 @@
 // обычный 429 rate_limit не шлет, сбой отправки не бросает и дает повтор через 5 минут, таймер сигналов
 // деньги и ключ не дублирует. Запуск: npx tsx scripts/test-signal-balans.ts
 import assert from 'node:assert/strict'
+import { noKeyError } from '../lib/safe-error'
 import { openAiDeadKind, openAiMertv, makeDeadSignal, deadKey, DEAD_TEXT, DEAD_WINDOW_MS, DEAD_RETRY_MS, type DeadStore } from '../lib/bot/balans'
 import { openAiError } from '../lib/safe-error'
 import { evaluateSignals, openAiSignalKey } from '../lib/bot/report'
@@ -62,6 +63,8 @@ async function main() {
   assert.equal(openAiDeadKind('openai_429_billing_hard_limit_reached'), 'quota')
   assert.equal(openAiDeadKind('openai_401_invalid_api_key'), 'key')
   assert.equal(openAiDeadKind('openai_401'), 'key')
+  assert.equal(openAiDeadKind('openai_000_no_key'), 'key') // нет OPENAI_API_KEY на сервере
+  assert.equal(openAiMertv(noKeyError()), true)
   // 401/403 не от OpenAI (база, Telegram) не будят сигнал про ключ
   assert.equal(openAiDeadKind({ code: 'PGRST301', status: 401 }), null)
   assert.equal(openAiDeadKind({ code: 'tg_403_forbidden', status: 403 }), null)

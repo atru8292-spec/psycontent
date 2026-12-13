@@ -17,7 +17,7 @@ export function openAiDeadKind(e: { code?: unknown; status?: unknown } | string 
   const status = typeof e === 'string' ? Number((/^openai_(\d{3})/.exec(e) || [])[1]) : Number(e?.status)
   if (!/^openai_/.test(code)) return null // только ошибки OpenAI: 401/403 от базы или Telegram сюда не относятся
   if (/insufficient_quota|credit_balance|billing/i.test(code)) return 'quota'
-  if (/invalid_api_key|account_deactivated/i.test(code)) return 'key'
+  if (/invalid_api_key|account_deactivated|no_key/i.test(code)) return 'key'
   if (status === 401 || status === 403 || /^openai_40[13](_|$)/.test(code)) return 'key'
   return null
 }

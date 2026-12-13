@@ -16,6 +16,9 @@ export class CodedError extends Error {
 
 // Ошибка OpenAI по статусу ответа. Из тела берем только код OpenAI (insufficient_quota, rate_limit_exceeded),
 // он из словаря OpenAI, текста запроса в нем нет.
+// нет ключа OpenAI на сервере: такая же «мертвая» генерация, как кончившиеся деньги (сигнал Арине, честный текст на экране)
+export const noKeyError = (): CodedError => new CodedError('openai_000_no_key', 0)
+
 export function openAiError(status: number, raw?: string): CodedError {
   let kind = ''
   try {

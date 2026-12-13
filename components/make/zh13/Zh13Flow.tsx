@@ -62,7 +62,7 @@ type Ready = {
   // после копирования или сохранения слайдов: строка «Уже в блоге? Отметь»
   vzyat?: boolean; otmetka?: 'busy' | 'done' | 'fail' | 'fail_snyat'
 }
-type Variant = Ready | { status: 'pending'; kod: string | null } | { status: 'failed'; kod: string | null; error: string; limit?: boolean; zanovo?: boolean; fromPostId?: string }
+type Variant = Ready | { status: 'pending'; kod: string | null } | { status: 'failed'; kod: string | null; error: string; limit?: boolean; zanovo?: boolean; fromPostId?: string; dead?: boolean }
 
 // Запуск генерации идет (26.11, активация): номер запуска (uuid) уходит на сервер и в sessionStorage до запроса.
 // Если ответ оборвался (сам fetch упал или прокси вернул 502-504 без нашего JSON), а сервер текст дописал и
@@ -565,7 +565,7 @@ export default function Zh13Flow() {
       if (d?.error === 'ai_unavailable') {
         itog(null, 'sboy', DOLGIY_SBOY_KOROTKO)
         if (opts.first) { setVarianty([]); setView('compose'); setComposeError({ text: mysl.trim() ? DOLGIY_SBOY : DOLGIY_SBOY_KOROTKO }) }
-        else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: DOLGIY_SBOY_VARIANT, zanovo: opts.zanovo, fromPostId: opts.fromPostId } : v)))
+        else setVarianty(prev => prev.map((v, i) => (i === pos ? { status: 'failed', kod: opts.kod, error: DOLGIY_SBOY_VARIANT, zanovo: opts.zanovo, fromPostId: opts.fromPostId, dead: true } : v)))
         return
       }
       if (!r.ok || typeof d?.glavnoe !== 'string') throw new Error(String(r.status))
@@ -987,10 +987,11 @@ export default function Zh13Flow() {
           ) : (
             <>
               <p className="text-[15px] text-brand-text">{cur.error}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              {/* долгий сбой OpenAI: повтор сейчас не поможет, зеленой кнопки нет (ревью 12.12) */}
+              {!cur.dead && <div className="mt-3 flex flex-wrap gap-2">
                 {cur.limit ? <Link href={TARIFF_HREF} className={BTN_P}>{END.button}</Link>
                   : <button type="button" disabled={busy} onClick={() => { const k = cur.kod, z = cur.zanovo, from = cur.fromPostId || lastReady?.postId; setVarianty(prev => prev.filter((_, i) => i !== idx)); setIdx(Math.max(0, idx - 1)); if (from) napisat({ kod: k, fromPostId: from, zanovo: z }) }} className={BTN_P}>Попробовать еще раз</button>}
-              </div>
+              </div>}
             </>
           )}
           {idx > 0 && <button type="button" onClick={() => setIdx(idx - 1)} className={`mt-2 ${BTN_S}`}>К прошлому варианту</button>}

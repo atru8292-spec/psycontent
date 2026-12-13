@@ -7,7 +7,7 @@ import { fill, INTENT_CARDS, FORMAT_CARDS } from './prompts'
 import { callModel, callJson } from './ai'
 import { finalNet, isReels, LABEL_RE, type FormatCode } from './text-guard'
 import { pickExamples, examplesText, LIVE_EXAMPLES } from './examples'
-import { relevantStories, storiesText } from './settings'
+import { istoriiOSebe, relevantStories, storiesText } from './settings'
 import { pickReelsFormat, type GenContext, type GenRequest } from './pipeline'
 import { activeHyps, hypSystem, hypCall, pickVoiceExamples, voiceExamplesText, liveReelsMaxWords, hypReelsRule, H7_CUT_SYSTEM, pickLiveExamples, liveExamplesText, chooseMove, moveText } from './hypotheses'
 import { zh6Write } from './zh6/write'
@@ -193,8 +193,9 @@ export async function simpleWrite(ctx: GenContext, req: GenRequest): Promise<{ t
   // те, что совпадают с темой по словам (прогон 01.10: история про анализ попала в описание ролика про одиночество).
   const ownStory = intent === 'svoya_istoriya' || format === 'reels_istoriya'
   const topicWords = new Set(req.topic.toLowerCase().split(/[^\p{L}]+/u).filter(w => w.length > 3).map(w => w.slice(0, 5)))
-  const matching = s.stories.filter(st => st.text.toLowerCase().split(/[^\p{L}]+/u).some(w => w.length > 3 && topicWords.has(w.slice(0, 5))))
-  const stories = storiesText(ownStory ? relevantStories(s.stories, req.topic) : matching.slice(0, 2))
+  const svoi = istoriiOSebe(s.stories) // случаи клиентов («Из практики») не идут как истории автора (13.12)
+  const matching = svoi.filter(st => st.text.toLowerCase().split(/[^\p{L}]+/u).some(w => w.length > 3 && topicWords.has(w.slice(0, 5))))
+  const stories = storiesText(ownStory ? relevantStories(svoi, req.topic) : matching.slice(0, 2))
   // Фразы клиентов идут всегда: настоящая фраза, которую человек слышит или говорит, это самое сильное «это прям я»
   // (Арина 01.10: лучший пункт списка был фразой клиента из профиля). Позиция и истории по очереди, одна на материал.
   const extra = [
