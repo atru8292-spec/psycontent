@@ -559,7 +559,8 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   let syroe = await pisat(p18 ? p18.user : p.user, opyt('low') ? [['low', 60000]] : [['medium', 60000], ['low', 30000]])
   // g18: два шага как у Арины («досмотрел до конца», «убери ИИ-маркеры и кальки»), каждый если хватает времени;
   // результат без метки «Речь:» (была в исходном) или пустой не берется
-  if (p18) for (const [shag, op] of [[g18Dosmotr, 'generate_post_zh13_dosmotr'], [g18Chistka, 'generate_post_zh13_chistka']] as const) {
+  // 13.12: шаги выключены, одно задание выиграло вслепую (V18); код шагов оставлен для опытов (G18_SHAGI)
+  if (p18 && opyt('g18shagi')) for (const [shag, op] of [[g18Dosmotr, 'generate_post_zh13_dosmotr'], [g18Chistka, 'generate_post_zh13_chistka']] as const) {
     if (deadline - Date.now() < 40000) break
     try {
       const ch = await callModel({ system: p18.system, user: shag(syroe), effort: 'low', verbosity: 'medium', maxTokens: 6000, timeoutMs: Math.min(30000, deadline - Date.now() - 25000), writer: true, userId: uchet, operation: op, knownNames })
