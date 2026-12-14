@@ -4,6 +4,7 @@
 // под тему (podbor.ts), код берет первый из ранжирования, который держит смесь; если такого нет, по кругу KRUG_AUTO.
 import { FORMATY, KRUG_AUTO, formatPo, vAvto, type Cel, type Huk, type Format13 } from './formaty'
 import { NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
+import { opyt } from './opyt'
 
 export const KVOTA: Record<Cel, number> = { uznavanie: 2, polza: 1, spor: 1, doverie: 1 }
 export type Proshlyy = { kod?: string; cel?: Cel; huk?: Huk }
@@ -30,7 +31,7 @@ export const dostupen = (f: Format13, u: Uslovie) => (f.trebuet !== 'fakty' || u
 export const BEZ_LICA = new Set(['ekran', 'slyshit', 'film_bez'])
 // что «Подбери сам» может дать сам: доступен, не «редко» (кроме форматов на сцене и фактах), без лица у тех, кто не снимает
 // опыт g16: немая POV-сцена в «Подбери сам» (у живых самый большой охват в подборке 12.12)
-const povG16 = (f: Format13) => f.kod === 'pov_scenka' && (process.env.ZH13_OPYT || '').split(',').includes('g16')
+const povG16 = (f: Format13) => f.kod === 'pov_scenka' && opyt('g16')
 export const dlyaAvto = (f: Format13, u: Uslovie) => dostupen(f, u) && (vAvto(f) || povG16(f)) && (u.video !== false || f.vid !== 'reels' || BEZ_LICA.has(f.kod))
   && (f.trebuet !== 'mysl' || !!u.povod)
 

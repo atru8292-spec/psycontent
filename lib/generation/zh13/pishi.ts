@@ -22,7 +22,8 @@ import { estSmert, estSmertVhod, estPomosh, estPrizyv, oSmerti, vyrezatSposob, p
 import { predstavlenie } from './predstavlenie'
 import { vybratHod, vybratRamku } from './hody'
 import { ozvuchit, type Ozvuchka } from './ozvuchka'
-import { opyt } from './pravki'
+import { opyt, spisokOpytov } from './opyt'
+import { opytyCheloveka, sOpytami } from './opyt-kontekst'
 import { podpisZadanie, podpisBlok } from './podpis'
 import { perepisatFrazy, perepisatPodpis, type Perepis } from './perepis'
 import { podpisMoral, podpisVoprosPloho, podpisPerevertysh, podpisPereskaz, moralKonca } from './proverka'
@@ -54,6 +55,8 @@ const D = dannye as unknown as {
 export type Zapros13 = { formatKod: string | null; mysl: string | null; tema: string | null; fromPostId: string | null; slot?: string | null; stroka?: string | null; rubrika?: string | null }
 export type Meta13 = {
   kod: string; vid: string; rezhim: 'tema' | 'mysl'; tema: string | null; mysl: string | null
+  // опыты генератора, которыми написан текст (opyt.ts); нет поля: обычный генератор
+  opyty?: string
   // situaciya: одна готовая ситуация (до 27.11, старые записи); primery: живые строки темы образцом уровня
   situaciya?: string | null; primery?: string[]
   opora: string; huk: string | null; obrazcy: string[]; kusok: string; kakSnyat: string[]; podoydet: Rezultat13['podoydet']
@@ -280,7 +283,17 @@ const primeryIz = (z: any): string[] => (Array.isArray(z?.primery) ? z.primery.f
 const SO_SCEN = new Set(['scenka', 'sessiya'])
 
 // bezUcheta: прогон без базы (scripts/zh13-progon.ts), расход не пишется в usage_log боевой базы
+// Опыты по почте (14.12): все точки сайта (роут, «Написать неделю», разбор блога) идут сюда, поэтому решаем тут один раз
 export async function napisat(db: SupabaseClient, userId: string, profile: any, z: Zapros13, knownNames: string[], opts?: { bezUcheta?: boolean; t0?: number }): Promise<Itog13> {
+  const t0 = opts?.t0 || Date.now()
+  const opyty = await opytyCheloveka(db, userId)
+  const pishem = () => napisatTekst(db, userId, profile, z, knownNames, { ...opts, t0 })
+  const it = await (opyty === null ? pishem() : sOpytami(opyty, pishem))
+  const bylo = opyty ?? spisokOpytov()
+  if (bylo) it.meta.opyty = bylo
+  return it
+}
+async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z: Zapros13, knownNames: string[], opts?: { bezUcheta?: boolean; t0?: number }): Promise<Itog13> {
   const t0 = opts?.t0 || Date.now()
   const deadline = t0 + 95000
   const [{ n, rows }, feedback] = await Promise.all([istoriya(db, userId), feedbackAvtora(db, userId)])
