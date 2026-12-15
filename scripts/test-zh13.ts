@@ -261,6 +261,7 @@ ok('род читателя: смешанная аудитория метит о
   assert.deepEqual(pometitRod(per, 'В основном женщины', 'perevod', 'f'), [], 'чужое «я» в переводе')
   assert.equal(pometitRod(per, 'В основном женщины', 'mysl', 'f').length, 1)
   assert.deepEqual(pometitRod('Переводится как: Я хочу, чтобы ты сама перебрала все. Ты пришла, ты извинилась.', 'Все', 'perevod', 'm'), [])
+  assert.deepEqual(pometitRod('«Я же просто хочу, чтобы ты была счастлива».', 'Все', 'perevod', 'm'), [])
   assert.equal(pometitRod('Ты сам виноват.\nПереводится как: ты сам виноват.', 'В основном женщины', 'perevod', 'f').length, 1, 'вне перевода ловим')
   assert.equal(pometitRod('Ты мог привыкнуть их прятать.\nТы ушел раньше всех.', 'Все').length, 2, 'мог, ушел')
   for (const t of ['Ты смотришь сериал.', 'Ты идешь на вокзал.', 'Ты откладываешь дела.']) assert.equal(pometitRod(t, 'В основном женщины').length + pometitRod(t, 'Все').length, 0, `существительное: ${t}`)
