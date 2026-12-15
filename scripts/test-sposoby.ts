@@ -5,6 +5,7 @@ import { GRUPPY, OBSHAYA } from '../lib/anketa'
 import { prompt18 } from '../lib/generation/zh13/prompt'
 import { formatPo } from '../lib/generation/zh13/formaty'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
+import { pometitLekciyu } from '../lib/generation/zh13/pometki'
 import dannye from '../lib/generation/zh13/dannye.json'
 
 const temy = [...GRUPPY, OBSHAYA].flatMap(g => g.temy.map(t => t.tema))
@@ -57,6 +58,12 @@ assert.ok(/со временем/.test(bez) && !/со временем/.test(s) 
 for (const [a, b] of [['Тревога — не диагноз.', 'Тревога это не диагноз.'], ['Тревога — это сигнал', 'Тревога это сигнал'], ['А разговоры о них — нет.', 'А разговоры о них нет.'],
   ['Аня — вымышленная героиня.', 'Аня это вымышленная героиня.'], ['А в голове — совещание.', 'А в голове совещание.'], ['Закончили одно — скорее нужно следующее', 'Закончили одно, скорее нужно следующее'],
   ['Он звонит — не бери.', 'Он звонит, не бери.'], ['Технически — да.', 'Технически, да.'], ['Сел — и будто предъявить нечего', 'Сел, и будто предъявить нечего']]) assert.equal(ochistit13(a), b)
+
+// голос лектора: метим свое, живых почти не трогаем, реплики в кавычках не смотрим
+for (const f of ['Так бывает, когда вы привыкли оценивать себя по делам.', 'Помощь приносит Ане облегчение.', 'Злиться в такой момент вполне естественно.', 'При тревожной привязанности неизвестность мучает.']) assert.ok(pometitLekciyu(f).length, f)
+for (const f of ['Он реально не может вспомнить ничего остального.', 'Мама говорит: «Со временем пройдет».', 'Когда такой человек злится, он забывает все хорошее о вас.', 'Если вам стыдно отдыхать, вы не ленивая.']) assert.ok(!pometitLekciyu(f).length, f)
+const zhiv = (dannye as any).obrazcy as { tekst: string }[]
+assert.ok(zhiv.filter(x => pometitLekciyu(x.tekst).length).length / zhiv.length <= 0.04)
 
 // образцы генератора без повторов (scripts/zh13-dubli.py)
 const o = (dannye as any).obrazcy.filter((x: any) => x.format !== 'carousel').map((x: any) => ({ id: x.id, s: new Set(x.tekst.toLowerCase().match(/[а-яё]{4,}/g) || []) }))
