@@ -2,6 +2,7 @@
 // Единый источник: по этим числам слайд рисуется (slides.tsx) и проверяется (audit.ts), поэтому они не расходятся.
 // Холст 1080×1440 (3:4, решение 03.10: Instagram принимает 3:4 целиком, в ленте слайд выше, сетка профиля сама 3:4).
 
+import { estPara } from './para-razbor'
 import { parseDialog, dialogToText, type Reply, type Who } from './dialog'
 import type { SlideLayout } from './layout'
 import { ctaOf } from './cta'
@@ -119,7 +120,7 @@ export function specFor(style: TemplateStyle, s: SlideLayout, total: number, c: 
 
 // Слайд-пара: роль pair или обложка, где крупная строка целиком в «кавычках» и под ней ответ
 const paraText = (style: TemplateStyle, s: SlideLayout) => isStil5(style) && !!s.big && !!s.small &&
-  (s.role === 'pair' || (s.role === 'cover' && /^«[^\n]+»[.,!?…]?$/u.test(s.big.trim())))
+  (s.role === 'pair' || (s.role === 'cover' && estPara(s)))
 export const isPara = (style: TemplateStyle, s: SlideLayout, c: SpecCtx) => paraText(style, s) &&
   !(s.n === 1 && c.opts?.coverPhoto && c.hasPhotos)
 // Кегли пары [мин, макс]: совет тише, ответ всегда крупнее. У рукописного и антиквы строчная «о» ниже, поэтому числа больше
