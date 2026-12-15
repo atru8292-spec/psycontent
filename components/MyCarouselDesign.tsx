@@ -9,7 +9,7 @@ import { QUIET_BTN } from '@/lib/ui-classes'
 import { Loader2, Check, ArrowRight } from 'lucide-react'
 import { shrink } from '@/lib/image-shrink'
 import { initialsOf } from '@/components/CarouselDesigner'
-import { STYLES, TEMPLATE_STYLES, type TemplateStyle } from '@/lib/carousel/styles'
+import { STYLES, VYBOR_STILEY, type TemplateStyle } from '@/lib/carousel/styles'
 
 // Тексты секции (copywriter-psycont 02.12). Обложки стилей в ленте статичные: public/carousel/stili, рисует
 // scripts/carousel-stili-png.ts (ревью 02.12: 14 живых превью на каждое открытие «Настроек» грузили сервер)
@@ -117,7 +117,7 @@ export default function MyCarouselDesign() {
         <div className="space-y-2">
           <p className="text-sm font-medium text-brand-text">{T.stilZag}</p>
           <div className="-mx-5 sm:-mx-6 px-5 sm:px-6 flex gap-2 overflow-x-auto snap-x pb-1" role="radiogroup" aria-label={T.stilZag}>
-            {TEMPLATE_STYLES.map(st => {
+            {VYBOR_STILEY.map(st => {
               const on = mine?.style === st
               return (
                 <button key={st} type="button" role="radio" aria-checked={on} onClick={() => vybratStil(st)} disabled={!!stilBusy}

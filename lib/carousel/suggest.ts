@@ -4,6 +4,7 @@
 
 import { parseCarouselText } from './parse'
 import { isDialogText } from './dialog'
+import { PARA_RE } from './para-razbor'
 import { isSuggestable, type TemplateStyle } from './styles'
 
 export type ToneHints = { intensity?: string | null; profanity?: string | null }
@@ -17,7 +18,7 @@ export function suggestStyles(text: string, tone: ToneHints = {}): TemplateStyle
 
   const dialog = body.some(isDialogText)
   const lists = body.filter(s => (s.match(/^\s*(\d+[.)]|[-•])\s+/gm) || []).length >= 2).length
-  const pairs = body.filter(s => /^\s*[«"]/.test(s) && /\n\s*\n/.test(s)).length
+  const pairs = body.filter(s => PARA_RE.test(s)).length
   const quoteCover = /^\s*[«"„]/.test(slides[0] || '')
   const hot = tone.intensity === 'hot' || tone.profanity === 'free' || (all.match(/!/g) || []).length >= 4
   const calm = tone.intensity === 'calm'
@@ -25,14 +26,14 @@ export function suggestStyles(text: string, tone: ToneHints = {}): TemplateStyle
 
   // устройство текста важнее тона: разговор просится в переписку, фразы с переводом в словарь, пункты в заметки
   if (dialog) add('t_perepiska', 't_stikery')
-  if (pairs >= 2) add('t_slovar', 't_perepiska')
+  if (pairs >= 2) add('t_kartinka', 't_perepiska', 't_zametki')
   if (quoteCover) add('t_perepiska')
   if (lists >= 1) add('t_zametki')
   // тон: громко и прямо, или тихо и бережно, или по-свойски тепло
-  if (hot) add('t_plakat', 't_mono', 't_redakciya')
-  else if (calm) add('t_tetrad', 't_stikery', 't_premium')
+  if (hot) add('t_plakat', 't_kartinka')
+  else if (calm) add('t_kartinka', 't_stikery', 't_premium')
   // длинный разбор лучше держит строгий журнал, чем рукописный шрифт
-  if (longText) add('t_redakciya', 't_zametki')
-  add('t_redakciya', 't_stikery', 't_zametki', 't_tetrad')
+  if (longText) add('t_zametki', 't_premium')
+  add('t_kartinka', 't_zametki', 't_stikery', 't_perepiska')
   return out.slice(0, 3)
 }

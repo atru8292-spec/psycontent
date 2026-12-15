@@ -11,7 +11,7 @@ import { buildAuthorSettings, emotionText, istoriiOSebe } from '../settings'
 import { toneText } from '../tone'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
-import { FORMATY, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
+import { FORMATY, KARUSELI_PAR, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
 import { oporyPsihologa, vybratOporu } from './opory'
 import { prompt13, prompt18, prompt19, prompt19f, FORMATY19, ZHIVYE_PEREVODY, PRIMERY_SOVET, TYAZHELO, tyazhelo19, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
 import { razobrat, type Rezultat13 } from './razbor'
@@ -300,7 +300,9 @@ export const prostayaPodpis = (profile: any): string => { const i = imyaDlyaPodp
 // лекция и совет в конце, кальки и книжное, ИИ-маркеры; копия живого и способ в теме смерти нужны всегда
 export const PEREVOD_PRAVIM = new Set(['lekciya', 'sovet_konec', 'moral_konec', 'yarlyk', 'knizhno', 'ne_a', 'tam_gde', 'shtamp', 'tehnika', 'detstvo', 'sovet_shablon', 'kopiya_zhizni', 'sposob'])
 // «Совет и как на деле»: ответ модели в слайды-пары. Пустая строка между советом и ответом держит раскладку пары (lib/carousel/layout.ts)
-export function paryNaSlaydy(t: string): string {
+const METKI: Record<string, [string, string]> = { karusel_prorab: ['Простой', 'Проработанный'], karusel_chuvstvo: ['Как говорю', 'Что чувствую'] }
+// metki: две колонки, на слайде «Простой: ...» и через пустую строку «Проработанный: ...» (lib/carousel/para-razbor.ts)
+export function paryNaSlaydy(t: string, metki?: [string, string]): string {
   const bloki: string[][] = []
   for (const l of String(t).replace(/\r/g, '').replace(/\*\*/g, '').split('\n')) {
     const m = l.match(/^\s*#*\s*(?:Слайд\s*\d+(?:\s*\/\s*\d+)?|Последний\s+слайд)(?:\s*\([^)\n]*\)|\s*[,—–-]\s*последний)?\s*(?:[:.]\s*|\s|$)(.*)$/iu)
@@ -309,7 +311,14 @@ export function paryNaSlaydy(t: string): string {
   }
   const gotovo = bloki.map(b => b.join('\n').trim()).filter(Boolean)
   if (gotovo.length < 3) return String(t) // меток не нашли: пусть разбирает обычный путь, текст не теряем
-  return gotovo.map((b, i) => `Слайд ${i + 1}: ${para(b) || b}`).join('\n')
+  return gotovo.map((b, i) => `Слайд ${i + 1}: ${(metki ? kolonki(b, metki) : para(b)) || b}`).join('\n')
+}
+function kolonki(b: string, [l, r]: [string, string]): string | null {
+  const chisto = (x: string, m: string) => x.replace(new RegExp(`^\\s*${m}\\s*[:.—–-]\\s*`, 'iu'), '').replace(/\s*\n\s*/g, ' ').trim()
+  const kuski = b.includes(' / ') ? b.split(/\s+\/\s+/) : b.split(/\n+/)
+  if (kuski.length !== 2) return null
+  const a = chisto(kuski[0], l), c = chisto(kuski[1], r)
+  return a && c ? `${l}: ${a}\n\n${r}: ${c}` : null
 }
 // «совет» и ответ: разделитель бывает «/», тире, перенос строки или просто пробел после закрывающей кавычки
 function para(b: string): string | null {
@@ -391,7 +400,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     if (vybran.trebuet === 'mysl' && !mysl) throw new KodOshibki('net_povoda')
     // мысль о смерти в комической роли, вредном совете или споре: пишем мыслью в камеру (ревью 28.11)
     // тому, кто не снимает, замена постом, а не мыслью в камеру (ревью 01.12)
-    const f0 = dostupen(vybran, usl) ? vybran : vybran.kod === 'karusel_sovet' ? formatPo('karusel')! : formatPo(usl.video === false ? 'p_portret' : 'mysl')!
+    const f0 = dostupen(vybran, usl) ? vybran : KARUSELI_PAR.has(vybran.kod) ? formatPo('karusel')! : formatPo(usl.video === false ? 'p_portret' : 'mysl')!
     vybor = { kod: f0.kod, cel: f0.cel, huk: vybratHuk(f0, istoriyaSmesi[0]?.huk, n) || f0.huki[0], pochemu: f0 === vybran ? 'выбран психологом' : 'мысль о смерти: формат юмора или спора заменен' }
     if (f0 !== vybran) zamenaS = vybran.kod
   } else if (n === 0) {
@@ -416,12 +425,12 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // Строки о мыслях о смерти (28.11): не в самом первом тексте человека, не в черном юморе и вредном совете и не
   // в форматах спора (спорный тезис, парадокс, разоблачение); выбор идет внутри, поэтому берется следующая ситуация.
   // Если они остались (или они в теме и мысли автора), писатель получает правило безопасности (lib/mysli-o-smerti.ts)
-  const bezSmerti = n === 0 || f.cel === 'spor' || NE_DLYA_SMERTI.has(f.kod) || f.kod === 'karusel_sovet' || (f.kod === 'perevod' && opyt('g19'))
+  const bezSmerti = n === 0 || f.cel === 'spor' || NE_DLYA_SMERTI.has(f.kod) || KARUSELI_PAR.has(f.kod) || (f.kod === 'perevod' && opyt('g19'))
   const strokaSlota = z.stroka && !(bezSmerti && estSmertVhod(z.stroka)) ? z.stroka : null
   const primery = strokaSlota ? [strokaSlota] : origin && primeryIz(origin.z).length ? primeryIz(origin.z).filter(x => !(bezSmerti && estSmertVhod(x)))
     : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit, bezSmerti) : g17() ? g17Situacii(tema!, userId, bylyeSit, f.kod, opyt('g19') && (f.kod === 'mysl' || FORMATY19.has(f.kod))).filter(x => !(bezSmerti && estSmertVhod(x))) : primeryZhizni(tema!, userId, bylyeSit, 2, [], bezSmerti)
   // «Совет и как на деле»: строки про рак и утрату бывают и в легких темах («Тревога о здоровье»), в шутку их не берем
-  if (f.kod === 'karusel_sovet') for (let i = primery.length - 1; i >= 0; i--) if (TYAZHELO.test(primery[i])) primery.splice(i, 1)
+  if (KARUSELI_PAR.has(f.kod)) for (let i = primery.length - 1; i >= 0; i--) if (TYAZHELO.test(primery[i])) primery.splice(i, 1)
   const smert = estSmertVhod(mysl, tema, ...primery)
   const hod = vybratHod(f.kod, n, sdvig, rows.map(r => r.z.hod))
   const ramka = f.kod === 'rol' ? vybratRamku(n + seedIz(tema || mysl || ''), sdvig, rows.map(r => r.z.ramka)) : null
@@ -643,7 +652,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     } catch (e) { console.warn('zh13 g18:', op, errTag(e)) }
   }
   syroe = kirillica(syroe)
-  if (g19f && f.kod === 'karusel_sovet') syroe = paryNaSlaydy(syroe)
+  if (g19f && KARUSELI_PAR.has(f.kod)) syroe = paryNaSlaydy(syroe, METKI[f.kod])
   let rez = razobrat(syroe, f)
   // g19: описание не сочиняем (у живых пусто или строка о себе); если модель все же написала, убираем
   if ((g19 || g19f) && rez.podpis) { rez.tekst = rez.tekst.replace(/\n+\s*Подпись\s*:[\s\S]*$/u, '').trimEnd(); rez.podpis = '' }
@@ -699,9 +708,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // лишь видно в проверке качества. Род и образы чужой речи перепись портила: «уговаривать будут цены на аренду» стало скучным (F11)
   // «Мысль» и «Сценка» так же (Арина: «так везде надо»): еще непонятное, странные образы, тело и род вразбой; рваные фразы и прочее
   // код склеивал в гладкое («Опухшей. Ненужной. Еще и навязчивой.» → «Опухшей, ненужной и вдобавок навязчивой», S11a)
-  const naPerepis = g19 || g19f ? pometki2.filter(x => PEREVOD_PRAVIM.has(x.kod) || (f.kod !== 'perevod' && f.kod !== 'karusel_sovet' && PRAVIM_ESHCHE.has(x.kod)))
+  const naPerepis = g19 || g19f ? pometki2.filter(x => PEREVOD_PRAVIM.has(x.kod) || (f.kod !== 'perevod' && !KARUSELI_PAR.has(f.kod) && PRAVIM_ESHCHE.has(x.kod)))
     // метку «Слайд 4:» из фразы срезаем (перепись ее теряла, и слайд прилипал к прошлому), сам совет в кавычках не переписываем
-    .map(x => (f.kod === 'karusel_sovet' ? { ...x, fraza: x.fraza.replace(/^Слайд\s*\d+\s*:\s*/u, '') } : x)).filter(x => f.kod !== 'karusel_sovet' || !/^«|»$/u.test(x.fraza)) : pometki2
+    .map(x => (KARUSELI_PAR.has(f.kod) ? { ...x, fraza: x.fraza.replace(/^Слайд\s*\d+\s*:\s*/u, '').replace(/^(?:Простой|Проработанный|Как говорю|Что чувствую)\s*:\s*/u, '') } : x)).filter(x => !KARUSELI_PAR.has(f.kod) || !/^«|»$/u.test(x.fraza)) : pometki2
   const vPodpisi = !!rez.podpis && naPerepis.some(x => rez.podpis.includes(x.fraza))
   const frazyP = perepisatFrazy({ ...(g19 ? { golos: ktoGovorit19(avtor) } : {}), text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: naPerepis, ...(g19f && f.kod === 'perevod' ? { chuzhoy: true } : {}), kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno') && !((g19 || g19f) && tyazhelo19({ tema, mysl, primery, smert })), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '', smert, rodAvtora: avtor.rod, zapasMs: vPodpisi ? 9000 : 0 })
     .then(r => { for (const x of r.perepis) if (x.vzyato) zamenitFrazu(rez, x.do, x.posle); return r })
@@ -726,7 +735,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // опыт g15: без шаблонного представления (Арина 10.12: «живые темы не перечисляют»)
   const oSebe19 = (g19 || g19f) && !rez.podpis && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis }))) || prostayaPodpis(profile) : ''
   // рубрика у пар не на слайде (сломала бы пару), а в подписи
-  const rubrikaPodpis = rubrika19 && f.kod === 'karusel_sovet' && !oSmerti(rez.glavnoe, smert) ? `Рубрика «${rubrika19}».` : ''
+  const rubrikaPodpis = rubrika19 && KARUSELI_PAR.has(f.kod) && !oSmerti(rez.glavnoe, smert) ? `Рубрика «${rubrika19}».` : ''
   const podpis19 = [rubrikaPodpis, oSebe19].filter(Boolean).join(' ')
   if (podpis19) { rez.podpis = podpis19; rez.tekst = `${rez.tekst.trimEnd()}\n\nПодпись: ${podpis19}` }
   const pred = g19 || g19f ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)

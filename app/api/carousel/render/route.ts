@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { getSupabaseAdmin } from '@/lib/generation/db'
-import { loadBranding, loadDesign, loadImages, renderPng, isLongCarousel } from '@/lib/carousel/server'
+import { loadBranding, loadDesign, loadImages, loadKartinki, renderPng, isLongCarousel } from '@/lib/carousel/server'
 import { errTag } from '@/lib/safe-error'
 
 export const runtime = 'nodejs'
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   const branding = await loadBranding(db, user.id)
   const images = await loadImages(db, branding, d.style, d.options)
   try {
-    const png = await renderPng({ style: d.style, slide, total: d.layout.length, colors: d.colors, variant: d.variant, decor: d.decor, long: isLongCarousel(d.layout), all: d.layout, fontPair: d.font_pair, opts: d.options, branding, images })
+    const png = await renderPng({ kartinki: await loadKartinki(db, user.id, d.style, slide), style: d.style, slide, total: d.layout.length, colors: d.colors, variant: d.variant, decor: d.decor, long: isLongCarousel(d.layout), all: d.layout, fontPair: d.font_pair, opts: d.options, branding, images })
     return new NextResponse(png, {
       headers: {
         'Content-Type': 'image/png',

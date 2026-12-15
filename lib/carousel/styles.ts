@@ -6,8 +6,9 @@
 export type TemplateStyle =
   | 't_redakciya' | 't_premium' | 't_skrapbuk' | 't_zapiska'
   | 't_tetrad' | 't_perepiska' | 't_plakat' | 't_mono'
-  | 't_zametki' | 't_stikery' | 't_citata' | 't_slovar' | 't_doska' | 't_vozduh'
+  | 't_zametki' | 't_stikery' | 't_citata' | 't_slovar' | 't_doska' | 't_vozduh' | 't_kartinka'
 export const TEMPLATE_STYLES: TemplateStyle[] = [
+  't_kartinka',
   't_redakciya', 't_perepiska', 't_zametki', 't_plakat',
   't_tetrad', 't_stikery', 't_citata', 't_slovar',
   't_premium', 't_mono', 't_doska', 't_vozduh',
@@ -31,7 +32,17 @@ export type StyleMeta = {
   forIntents: string[]
 }
 
+// Что предлагаем выбрать (решение Арины 15.12): остальные были почти двойниками. Из кода их не убираем: на них сохранены карусели
+export const VYBOR_STILEY: TemplateStyle[] = ['t_kartinka', 't_perepiska', 't_zametki', 't_stikery', 't_plakat', 't_premium']
+
 export const STYLES: Record<TemplateStyle, StyleMeta> = {
+  t_kartinka: {
+    id: 't_kartinka', label: 'С картинкой', hint: 'Фраза, картинка, ответ. Можно поставить свое фото или мем',
+    palette: { bg: '#F7F2EA', text: '#2E2825', accent: '#5F7040' }, bigMaxWords: 14,
+    photoRule: 'нет, картинку на слайд ставит автор', photos: 'none',
+    limits: { big: 110, coverBig: 90, small: 300 },
+    forIntents: ['uznavanie', 'yumor', 'perevod_repliki'],
+  },
   t_redakciya: {
     id: 't_redakciya', label: 'Редакция', hint: 'Крупно, как журнал. Для объяснений и разборов',
     palette: { bg: '#FFFFFF', text: '#111111', accent: '#D7263D' }, bigMaxWords: 8,
@@ -137,7 +148,7 @@ export const isTemplateStyle = (s: unknown): s is TemplateStyle => typeof s === 
 // Стили, которые не предлагаем первыми в «Подходят этому тексту» (решение Арины 17.11): на мини-обложке
 // у них разводы, мрамор или дымка, это читается как шаблон. В «Все стили» они остаются, рендер не меняется.
 export const NOT_SUGGESTED: TemplateStyle[] = ['t_citata', 't_vozduh', 't_zapiska']
-export const isSuggestable = (s: TemplateStyle) => !NOT_SUGGESTED.includes(s)
+export const isSuggestable = (s: TemplateStyle) => !NOT_SUGGESTED.includes(s) && VYBOR_STILEY.includes(s)
 
 // Готовые палитры: подходят к любому стилю. Спокойные и сочные, без кислотных.
 export const PALETTES: { name: string; p: Palette }[] = [

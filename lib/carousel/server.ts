@@ -118,6 +118,14 @@ export async function loadImages(db: SupabaseClient, b: Branding, style: Templat
   return { photos: (photos as (string | null)[]).filter((x): x is string => !!x), avatar, paper, chalk }
 }
 
+// Своя картинка слайда: только из папки этого человека
+export async function loadKartinki(db: SupabaseClient, userId: string, style: TemplateStyle, slide: SlideLayout): Promise<{ l: string | null; r: string | null } | null> {
+  if (style !== 't_kartinka' || !slide.pic) return null
+  const svoya = (p?: string | null) => (typeof p === 'string' && p.startsWith(`${userId}/`) ? photoDataUrl(db, p) : Promise.resolve(null))
+  const [l, r] = await Promise.all([svoya(slide.pic.l), svoya(slide.pic.r)])
+  return { l, r }
+}
+
 export async function renderPng(args: {
   style: TemplateStyle
   slide: SlideLayout
@@ -130,6 +138,7 @@ export async function renderPng(args: {
   fontPair?: number
   opts?: DesignOptions
   branding: Branding
+  kartinki?: { l: string | null; r: string | null } | null
   images: { photos: string[]; avatar: string | null; paper: string | null; chalk?: string | null }
 }): Promise<ArrayBuffer> {
   const { pal } = resolvePalette(args.style, args.colors)
@@ -142,6 +151,7 @@ export async function renderPng(args: {
     name: args.branding.name,
     about: args.branding.about,
     signature: true,
+    kartinki: args.kartinki || null,
     avatar: args.images.avatar,
     photos: args.images.photos,
     paper: args.images.paper,

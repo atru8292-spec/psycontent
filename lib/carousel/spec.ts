@@ -162,6 +162,12 @@ function baseSpec(style: TemplateStyle, s: SlideLayout, total: number, c: SpecCt
   const last = s.n === total && total > 1
   const v = c.variant || 0
   switch (style) {
+    // рисует kartinka.tsx по своей геометрии; тут числа для диалога и пометки «слайд длинноват»
+    case 't_kartinka': return {
+      box: { x: 70, y: 136, w: 940, h: 1228, what: 'текст' },
+      big: t({ family: 'Onest', weight: 700, lh: 1.14, paraGap: 0.35 }, cover ? 112 : 76, 48), small: t({ ...ONEST(), lh: 1.3 }, 60, 38),
+      gap: 40, extra: 0, align: 'left', fixed: [{ x: 70, y: 58, w: 940, h: 42, what: 'ник' }],
+    }
     case 't_redakciya': {
       // 1: большой номер справа сверху, текст под ним; 0 и 2: номер слева сверху
       const y = cover ? 180 : v === 1 ? 440 : 330

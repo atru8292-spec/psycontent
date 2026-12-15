@@ -95,6 +95,22 @@ const urls = new Map<string, string>()
 export const PEEP_W = 1170, PEEP_H = 1280
 // SVG человечка: линии в цвет ink, заливка в цвет paper. Рисунки смотрят вправо: клиент слева как есть,
 // психолога справа отражаем вокруг середины поля (x = 425), чтобы двое смотрели друг на друга
+// герои стиля «С картинкой» (15.12): те же позы и лица, другие прически (scripts/sobrat-peeps.cjs, Open Peeps, CC0)
+export type Geroy = 'dlinnye' | 'kare' | 'kudri' | 'mama' | 'paren' | 'psy' | 'klient'
+export function geroyUrl(g: Geroy, pose: Pose, ink: string, paper: string, flip = false): string {
+  const key = `g|${g}|${pose}|${ink}|${paper}|${flip}`
+  const hit = urls.get(key)
+  if (hit) return hit
+  const file = `${g}_${pose}.svg`
+  let svg = raw.get(file)
+  if (svg === undefined) { svg = fs.readFileSync(path.join(DIR, file), 'utf8'); raw.set(file, svg) }
+  let s = svg.replace(/#222222/gi, ink).replace(/#ffffff/gi, paper)
+  if (flip) s = s.replace(/(<svg[^>]*>)([\s\S]*)(<\/svg>)\s*$/, '$1<g transform="translate(850 0) scale(-1 1)">$2</g>$3')
+  const url = `data:image/svg+xml;base64,${Buffer.from(s).toString('base64')}`
+  if (urls.size > 200) urls.clear()
+  urls.set(key, url)
+  return url
+}
 export function peepUrl(who: Who, pose: Pose, ink: string, paper: string): string {
   const key = `${who}|${pose}|${ink}|${paper}`
   const hit = urls.get(key)

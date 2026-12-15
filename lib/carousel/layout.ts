@@ -6,6 +6,7 @@ import { fill } from '@/lib/generation/prompts'
 import { STYLES, type TemplateStyle } from './styles'
 import { isDialogText, isPose, POSES, POSE_RU, type Pose } from './dialog'
 import { errTag } from '@/lib/safe-error'
+import { PARA_RE, estPara } from './para-razbor'
 
 export type SlideRole = 'cover' | 'text' | 'list' | 'pair' | 'final' | 'stop' | 'dialog'
 export type SlideLayout = {
@@ -15,6 +16,7 @@ export type SlideLayout = {
   small: string
   accent: string | null
   photo: boolean
+  pic?: { l?: string | null; r?: string | null } // своя картинка на слайде (стиль «С картинкой»), путь в user-photos
   pose?: { a?: Pose; b?: Pose } // слайд-диалог: позы клиента (А) и психолога (Б), если П7 их выбрал
 }
 
@@ -58,12 +60,11 @@ export const isHeavy = (risks: unknown): boolean =>
 export const norm = (t: string) => String(t || '').replace(/\s+/g, ' ').trim()
 const words = (t: string) => norm(t).split(' ').filter(Boolean)
 
-export const PARA_RE = /^\s*«[^\n]+»[.,!?…]?\s*\n\s*\n\s*\S/u
 function roleFor(i: number, total: number, text: string): SlideRole {
   if (i === 0) return 'cover'
   if (i === total - 1 && total > 2) return 'final'
   if (isDialogText(text)) return 'dialog'
-  if (/^\s*[«"]/.test(text) && /\n\s*\n/.test(text)) return 'pair'
+  if (PARA_RE.test(text) || (/^\s*[«"]/.test(text) && /\n\s*\n/.test(text))) return 'pair'
   if ((text.match(/^\s*(\d+[.)]|[-•])\s+/gm) || []).length >= 2) return 'list'
   return 'text'
 }
@@ -156,7 +157,7 @@ export { ctaOf, type CtaKind } from './cta'
 export function slideTextOf(s: SlideLayout): string {
   if (s.role === 'dialog' || s.role === 'list') return [s.big, s.small].filter(Boolean).join('\n')
   // обложка-пара («совет» и ответ) тоже через пустую строку, иначе после правки соседнего слайда пара на обложке пропадала
-  const para = s.role === 'pair' || (s.role === 'cover' && /^«[^\n]+»[.,!?…]?$/u.test(s.big.trim()))
+  const para = s.role === 'pair' || (s.role === 'cover' && estPara(s))
   return [s.big, s.small].filter(Boolean).join(para ? '\n\n' : ' ')
 }
 
@@ -235,6 +236,6 @@ export function paryPodStil(layout: SlideLayout[], style: TemplateStyle): SlideL
   if (!layout.some((s, i) => i > 0 && s.role === 'pair')) return layout
   return layout.map((s, i) => {
     const t = slideTextOf(s)
-    return (s.role === 'pair' || s.role === 'cover') && i < layout.length - 1 && PARA_RE.test(t) ? { ...fallbackSlide(t, i, layout.length, style), accent: s.accent, photo: s.photo } : s
+    return (s.role === 'pair' || s.role === 'cover') && i < layout.length - 1 && PARA_RE.test(t) ? { ...fallbackSlide(t, i, layout.length, style), accent: s.accent, photo: s.photo, ...(s.pic ? { pic: s.pic } : {}) } : s
   })
 }

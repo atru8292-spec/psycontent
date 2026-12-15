@@ -4,7 +4,7 @@
 // Цвета и узор берутся из ее настроек каруселей (профиль), как у каруселей.
 import { useState } from 'react'
 import { Loader2, Download, Shuffle, ImageIcon } from 'lucide-react'
-import { STYLES, TEMPLATE_STYLES, VARIANTS, type TemplateStyle } from '@/lib/carousel/styles'
+import { STYLES, VYBOR_STILEY, VARIANTS, type TemplateStyle } from '@/lib/carousel/styles'
 
 type Cover = { text: string; why: string }
 
@@ -74,7 +74,7 @@ export default function PostCover({ postId, text }: { postId: string; text: stri
       <div className="space-y-2">
         <p className="text-xs text-brand-muted">Стиль</p>
         <div className="flex flex-wrap gap-2">
-          {TEMPLATE_STYLES.map(s => (
+          {VYBOR_STILEY.map(s => (
             <button key={s} type="button" onClick={() => { setStyle(s); setImgLoading(true) }}
               className={`min-h-11 px-3.5 rounded-full text-[13px] border transition cursor-pointer ${style === s ? 'border-brand-text text-brand-text bg-brand-soft' : 'border-brand-border text-brand-text-secondary hover:border-brand-accent'}`}
             >{STYLES[s].label}</button>

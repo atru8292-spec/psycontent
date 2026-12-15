@@ -29,7 +29,8 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Не авторизован' }, { status: 401 })
   const form = await req.formData().catch(() => null)
   const file = form?.get('file')
-  const kind = form?.get('kind') === 'avatar' ? 'avatar' : 'photo'
+  // slide: картинка на один слайд, в общий список фото не попадает; путь возвращаем, его запишет PATCH /api/carousel/design
+  const kind = form?.get('kind') === 'avatar' ? 'avatar' : form?.get('kind') === 'slide' ? 'slide' : 'photo'
   if (!(file instanceof Blob)) return NextResponse.json({ error: 'Нет файла' }, { status: 400 })
   if (!['image/jpeg', 'image/png'].includes(file.type)) return NextResponse.json({ error: 'Нужна картинка JPG или PNG' }, { status: 400 })
   if (file.size > MAX_BYTES) return NextResponse.json({ error: 'Фото слишком большое' }, { status: 400 })
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
     console.error('photo upload:', errTag(up.error))
     return NextResponse.json({ error: 'Не получилось загрузить фото' }, { status: 500 })
   }
+  if (kind === 'slide') return NextResponse.json({ path })
   if (kind === 'avatar') {
     if (b.avatarPath) await db.storage.from(PHOTO_BUCKET).remove([b.avatarPath])
     await db.from('onboarding_profiles').update({ avatar_path: path }).eq('user_id', user.id)

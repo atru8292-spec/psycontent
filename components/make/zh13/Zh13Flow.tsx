@@ -37,7 +37,7 @@ import { GOING, RUN_WAIT_MS, newRunId, sleepMs, zhdatTekst, type Run } from '@/l
 import * as pishu from '@/lib/pishetsya'
 import PishetsyaMetka from '@/components/dashboard/PishetsyaMetka'
 import { dateRu } from '@/lib/billing/pay-texts'
-import { FORMATY, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
+import { FORMATY, KARUSELI_PAR, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { readMakeParam, takeMakeOnce, pometitZh13Post, etoZh13Post } from '@/lib/make-handoff'
 import { useRouter } from 'next/navigation'
 import PlanSegodnya, { type PlanDannye, type PlanSlot } from './PlanSegodnya'
@@ -1006,7 +1006,7 @@ export default function Zh13Flow() {
             <h1 className="mt-0.5 text-[24px] leading-8 lg:text-[28px] lg:leading-9 font-semibold tracking-[-0.2px] text-brand-text break-words">{zagolovok(ready)}</h1>
             {ready.zamenaS && (
               <p className="mt-2 rounded-[12px] border border-brand-border-soft bg-brand-soft-2 px-3 py-2 text-[14px] leading-5 text-brand-text">
-                {`${ready.zamenaS === 'karusel_sovet' ? 'Тема тяжелая' : 'В теме есть мысли о смерти'}, шутка тут может больно задеть, поэтому вместо «${imyaNaEkrane(ready.zamenaS)}» здесь «${imyaNaEkrane(ready.kod)}».`}
+                {`${KARUSELI_PAR.has(ready.zamenaS) ? 'Тема тяжелая' : 'В теме есть мысли о смерти'}, шутка тут может больно задеть, поэтому вместо «${imyaNaEkrane(ready.zamenaS)}» здесь «${imyaNaEkrane(ready.kod)}».`}
               </p>
             )}
 

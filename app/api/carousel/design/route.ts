@@ -16,7 +16,7 @@ import { splitSlideText } from '@/lib/carousel/spec'
 import { parseDialog } from '@/lib/carousel/dialog'
 import { normPair } from '@/lib/carousel/pairs'
 import { suggestStyles } from '@/lib/carousel/suggest'
-import { brandVersion, loadBranding, loadDesign, designView, isCarouselPost, normDecor, normVariant, normOptions, variantFor, type Design } from '@/lib/carousel/server'
+import { PHOTO_BUCKET, brandVersion, loadBranding, loadDesign, designView, isCarouselPost, normDecor, normVariant, normOptions, variantFor, type Design } from '@/lib/carousel/server'
 import { errTag } from '@/lib/safe-error'
 
 export const runtime = 'nodejs'
@@ -236,6 +236,17 @@ export async function PATCH(req: NextRequest) {
     if (d.layout.length >= 20) return NextResponse.json({ error: 'Слайдов уже двадцать, Instagram больше не возьмет' }, { status: 400 })
     layout = splitLayout(d, Number(body.split))
     if (!layout) return NextResponse.json({ error: 'Тут одна фраза, делить не по чему. Сократи ее' }, { status: 400 })
+  }
+  // своя картинка на слайд: путь из /api/carousel/photos (kind=slide), null убирает. Прежний файл стираем, чтобы не копились
+  if (body?.pic && typeof body.pic === 'object') {
+    const n = Number(body.pic.n), side = body.pic.side === 'r' ? 'r' : 'l', put = body.pic.path
+    const s = d.layout.find(x => x.n === n)
+    if (!s) return NextResponse.json({ error: 'Нет такого слайда' }, { status: 400 })
+    if (put !== null && !(typeof put === 'string' && put.startsWith(`${user.id}/slide-`) && !put.includes('..'))) return NextResponse.json({ error: 'Нет такой картинки' }, { status: 400 })
+    const staraya = s.pic?.[side]
+    patch.layout = d.layout.map(x => (x.n === n ? { ...x, pic: { ...(x.pic || {}), [side]: put } } : x))
+    if (staraya && staraya !== put && staraya.startsWith(`${user.id}/slide-`)) await db.storage.from(PHOTO_BUCKET).remove([staraya])
+    serverTrack(user.id, 'feature_open', { feature: 'carousel_slide_pic' })
   }
   if (layout) {
     patch.layout = layout

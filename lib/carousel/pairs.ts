@@ -37,6 +37,8 @@ const F = {
 const up = (f: FontRef): FontRef => ({ ...f, upper: true })
 
 export const PAIRS: Record<TemplateStyle, FontPair[]> = {
+  // у «С картинкой» шрифт один, Onest: три одинаковые записи только для типа
+  t_kartinka: [0, 1, 2].map(() => ({ label: 'Onest', big: F.onestB, small: F.onest })),
   t_redakciya: [
     { label: 'Журнал', big: up(F.oswald), small: F.onest },
     { label: 'Узкий', big: up(F.robotoC), small: F.onest },

@@ -164,6 +164,13 @@ export const FORMATY: Format13[] = ([
   { kod: 'karusel_sovet', vid: 'carousel', imya: 'Карусель: совет и как на деле', korotko: 'Сверху совет, который всем дают, снизу что из него вышло', cel: 'uznavanie', huki: ['net'],
     kak: '6-7 слайдов, на каждом пара: совет, который по этой теме дают мама и подруга, в кавычках, и с новой строки от «я», что вышло, когда человек так сделал. Первый слайд сразу сильная пара. Последний слайд одна теплая фраза без совета',
     podachi: ['перевод «говорит / на самом деле»', 'парадокс', 'признание'], vyvod: 'carousel', bazaFormat: 'carousel' },
+  // 15.12, идея Арины по английским «A2 / C1»: одна ситуация, две колонки. Короткие задания в prompt.ts promptKolonki
+  { kod: 'karusel_prorab', vid: 'carousel', imya: 'Карусель: простой и проработанный', korotko: 'Одна ситуация, слева нервно и длинно, справа спокойно и коротко', cel: 'uznavanie', huki: ['net'],
+    kak: '6 слайдов, на каждом две строки: «Простой:» как человек нервничает и додумывает, с новой строки «Проработанный:» как спокойно и коротко отвечает тот, кому уже не страшно. Последний слайд одна теплая фраза',
+    podachi: ['перевод «говорит / на самом деле»', 'парадокс', 'сравнение'], vyvod: 'carousel', bazaFormat: 'carousel' },
+  { kod: 'karusel_chuvstvo', vid: 'carousel', imya: 'Карусель: как говорю и что чувствую', korotko: 'Слева то, что вырвалось в ссоре, справа то, что за этим стоит', cel: 'polza', huki: ['net'],
+    kak: '6 слайдов, на каждом две строки: «Как говорю:» короткая фраза, которую бросают близкому, с новой строки «Что чувствую:» то же самое честно, так, что это можно сказать вслух. Последний слайд одна теплая фраза',
+    podachi: ['перевод «говорит / на самом деле»', 'признание', 'сравнение'], vyvod: 'carousel', bazaFormat: 'carousel' },
 
   { kod: 'p_priznanie', vid: 'post', imya: 'Пост: признание', korotko: 'Честно о том, что психологу неловко сказать вслух',
     kak: 'признание: честно говоришь то, что психологу неловко сказать вслух (о профессии или о своем взгляде, без фактов своей жизни)', podachi: ['признание', 'парадокс'], vyvod: 'post', bazaFormat: 'post' },
@@ -227,6 +234,8 @@ for (const f of FORMATY) f.chastota = CHASTOTA[f.kod] || 'inogda'
 // «Подбери сам» сам дает формат «редко», только если тот держится на сцене или фактах и они есть (иначе только по выбору)
 export const vAvto = (f: Format13) => f.chastota !== 'redko' || !!f.trebuet
 
+// карусели, где на слайде пара: свой разбор ответа, перепись только плохого, не на тяжелых темах
+export const KARUSELI_PAR = new Set(['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo'])
 export const formatPo = (kod: string): Format13 | undefined => FORMATY.find(f => f.kod === kod)
 export const KODY = FORMATY.map(f => f.kod)
 
@@ -269,7 +278,7 @@ export const SUT: Record<string, string> = {
 
 export const KRUG_AUTO = ['mysl', 'kabinet', 'scenka', 'rol', 'karusel', 'yarlyk', 'ekran', 'spisok', 'p_razoblachenie', 'do_posle', 'kommentariy',
   'perevod', 'vrednye', 'p_portret', 'spor', 'golos', 'malysh', 'poslanie', 'doska', 'p_otvet', 'ugadayka', 'sessiya', 'napaltsah', 'pravila',
-  'p_udar', 'p_fraza', 'p_razlichenie', 'p_perevod', 'p_priznanie', 'p_povod', 'p_istoriya', 'film_bez', 'film_lico', 'karusel_sovet'] // новое в конец: вставка в середину сдвигает уже показанный план
+  'p_udar', 'p_fraza', 'p_razlichenie', 'p_perevod', 'p_priznanie', 'p_povod', 'p_istoriya', 'film_bez', 'film_lico', 'karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo'] // новое в конец: вставка в середину сдвигает уже показанный план
 export function vybratAuto(n: number, poslednie: string[]): string {
   for (let i = 0; i < KRUG_AUTO.length; i++) {
     const k = KRUG_AUTO[(n + i) % KRUG_AUTO.length]
@@ -299,6 +308,8 @@ const EKRAN: Record<string, { imya?: string; korotko?: string }> = {
   istoriya: { korotko: 'История из твоей жизни' },
   karusel: { korotko: '8-10 слайдов, на каждом одна мысль' },
   karusel_sovet: { imya: 'Совет и как на деле' },
+  karusel_prorab: { imya: 'Простой и проработанный' },
+  karusel_chuvstvo: { imya: 'Как говорю и что чувствую' },
   p_priznanie: { imya: 'Признание' },
   p_razoblachenie: { imya: 'Разбор расхожей фразы' },
   p_paradoks: { imya: 'Парадокс' },

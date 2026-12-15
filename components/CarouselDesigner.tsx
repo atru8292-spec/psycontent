@@ -29,9 +29,10 @@ import { parseCarouselText } from '@/lib/carousel/parse'
 import { shrink } from '@/lib/image-shrink'
 import VoiceTextarea from '@/components/VoiceTextarea'
 import BottomSheet from '@/components/make/BottomSheet'
-import { STYLES, TEMPLATE_STYLES, PALETTES, VARIANTS, DECORS, isSuggestable, type Decor, type TemplateStyle, type Palette } from '@/lib/carousel/styles'
+import { kolonkiOf } from '@/lib/carousel/para-razbor'
+import { STYLES, TEMPLATE_STYLES, VYBOR_STILEY, PALETTES, VARIANTS, DECORS, isSuggestable, type Decor, type TemplateStyle, type Palette } from '@/lib/carousel/styles'
 
-type Slide = { n: number; role: string; big: string; small: string; accent: string | null; photo: boolean; overflow: boolean }
+type Slide = { n: number; role: string; big: string; small: string; accent: string | null; photo: boolean; overflow: boolean; pic?: { l?: string | null; r?: string | null } }
 type Options = { accentKind?: 'color' | 'marker' | 'underline'; bigNumbers?: boolean; rubric?: string; coverPhoto?: boolean; theme?: 'light' | 'dark' }
 type DesignView = {
   id: string
@@ -486,7 +487,9 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
       </button>
     )
   }
-  const others = TEMPLATE_STYLES.filter(s => !shownSuggested.includes(s))
+  // выбираем из шести; стиль, в котором карусель уже оформлена, показываем, даже если его больше не предлагаем
+  const vybor = design && !VYBOR_STILEY.includes(design.style) ? [...VYBOR_STILEY, design.style] : VYBOR_STILEY
+  const others = vybor.filter(s => !shownSuggested.includes(s))
   const allStylesGrid = allStyles && (
     <div className="grid grid-cols-3 gap-x-2 gap-y-3 pt-2">
       {others.map(s => styleThumb(s))}
@@ -772,6 +775,43 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
     </>
   )
 
+  // Своя картинка на слайде: стиль «С картинкой». В двух колонках картинок две
+  const picUpload = async (n: number, side: 'l' | 'r', f: File | null) => {
+    if (!design) return
+    setBusy('pic'); setError(null)
+    try {
+      let path: string | null = null
+      if (f) {
+        const fd = new FormData()
+        fd.append('file', new File([await shrink(f)], 'slide.jpg', { type: 'image/jpeg' })); fd.append('kind', 'slide')
+        const r = await fetch('/api/carousel/photos', { method: 'POST', body: fd }), d = await r.json()
+        if (!r.ok || !d.path) throw new Error(d.error || 'Не получилось загрузить картинку')
+        path = d.path
+      }
+      await call('pic', 'PATCH', { designId: design.id, pic: { n, side, path } })
+    } catch (e: any) { setError(e?.message || 'Не получилось загрузить картинку') } finally { setBusy(null) }
+  }
+  const picRow = (s: Slide) => {
+    if (design?.style !== 't_kartinka' || s.role === 'dialog') return null
+    const k = kolonkiOf(s), mesta: ['l' | 'r', string][] = k ? [['l', k.l], ['r', k.r]] : [['l', '']]
+    return (
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-brand-text">Картинка на слайде</p>
+        {mesta.map(([side, imya]) => (
+          <div key={side} className="flex flex-wrap items-center gap-2">
+            {imya && <span className="text-sm text-brand-text-secondary w-full sm:w-auto">{imya}</span>}
+            <label className={`${QUIET_BTN_SM} cursor-pointer ${busy ? 'opacity-60 pointer-events-none' : ''}`}>
+              {busy === 'pic' ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Plus className="w-4 h-4" aria-hidden="true" />}
+              {s.pic?.[side] ? 'Поставить другую' : 'Поставить свою'}
+              <input type="file" accept="image/*" className="sr-only" disabled={!!busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) picUpload(s.n, side, f) }} />
+            </label>
+            {s.pic?.[side] && <button type="button" disabled={!!busy} onClick={() => picUpload(s.n, side, null)} className={QUIET_BTN_SM}>Вернуть рисунок</button>}
+          </div>
+        ))}
+        <p className="text-xs text-brand-muted">Подойдет твое фото или мем</p>
+      </div>
+    )
+  }
   // Правка слайда: справа на компьютере, карточкой под листалкой на телефоне
   const editFields = editing && (
     <div className="space-y-3">
@@ -794,6 +834,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
           </div>
         </>
       )}
+      {picRow(editing)}
     </div>
   )
   const splitBtn = (s: Slide, cls: string) => s.n !== 1 && s.n !== total && (
@@ -851,7 +892,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
             </div>
             <div className="border-t border-brand-border pt-1">
               <button type="button" onClick={() => setAllStyles(v => !v)} aria-expanded={allStyles} className="w-full min-h-11 flex items-center justify-between text-[15px] text-brand-text cursor-pointer">
-                Все стили ({TEMPLATE_STYLES.length}) <ChevronRight className={`w-4 h-4 transition ${allStyles ? 'rotate-90' : ''}`} aria-hidden="true" />
+                Все стили ({vybor.length}) <ChevronRight className={`w-4 h-4 transition ${allStyles ? 'rotate-90' : ''}`} aria-hidden="true" />
               </button>
               {allStylesGrid}
             </div>

@@ -20,14 +20,14 @@ import AddToHome from '@/components/dashboard/AddToHome'
 import { ARCHETYPES, ARCHETYPE_ACCENT, archetypeLabel, flexibleLine, getArchetypeSelectionFromProfile, type ArchetypeSelection } from '@/lib/archetypes'
 import { ArchetypeGlyph, FlexibleGlyph } from '@/lib/archetype-glyphs'
 import { isMaterials } from '@/lib/limit-texts'
-import { STYLES, TEMPLATE_STYLES, type TemplateStyle } from '@/lib/carousel/styles'
+import { STYLES, VYBOR_STILEY, type TemplateStyle } from '@/lib/carousel/styles'
 
 const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 
 const PROFANITY_RU: Record<string, string> = { no: 'без мата', light: 'иногда', free: 'как в жизни' }
 const INTENSITY_RU: Record<string, string> = { calm: 'спокойно', live: 'живо', hot: 'на эмоциях' }
 // стили для мини-обложек без узоров и мрамора (решение 17.11); рисуются с decor=none
-const CALM_STYLES: TemplateStyle[] = ['t_zametki', 't_perepiska', 't_premium', 't_redakciya']
+const CALM_STYLES: TemplateStyle[] = ['t_kartinka', 't_zametki', 't_perepiska', 't_premium']
 const MINI_COVER = 'Почему самое важное откладывается'
 
 type Design = { mine: { style: TemplateStyle; label: string } | null; handle: string }
@@ -292,7 +292,7 @@ function RowToggle({ id, title, status, open, onToggle, children }: { id: string
 // Мини-обложки стилей (A8): свой стиль первым и в рамке, дальше спокойные без узоров. «Все стили» показывает все 14.
 // Картинки рисует /api/carousel/preview (decor=none, без разводов), грузятся лениво.
 function StyleMinis({ mine, all }: { mine: Design['mine']; all: boolean }) {
-  const base = all ? TEMPLATE_STYLES : CALM_STYLES
+  const base = all ? VYBOR_STILEY : CALM_STYLES
   const list = mine ? [mine.style, ...base.filter(s => s !== mine.style)].slice(0, all ? undefined : 4) : base
   const src = (s: TemplateStyle) => `/api/carousel/preview?style=${s}&total=7&decor=none&cover=${encodeURIComponent(MINI_COVER)}${mine?.style === s ? '&mine=1' : ''}`
   return (

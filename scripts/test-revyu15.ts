@@ -6,6 +6,7 @@ import { dostupen } from '../lib/generation/zh13/smes'
 import { spisokOpytov } from '../lib/generation/zh13/opyt'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
 import { fallbackLayout, paryPodStil, slideTextOf } from '../lib/carousel/layout'
+import { kolonkiOf } from '../lib/carousel/para-razbor'
 import { parseCarouselText } from '../lib/carousel/parse'
 import { PEREVOD_PRAVIM, paryNaSlaydy, prostayaPodpis } from '../lib/generation/zh13/pishi'
 import { YA_DELAYU } from '../lib/generation/zh13/perepis'
@@ -76,6 +77,13 @@ const v1 = fallbackLayout(parseCarouselText(ks).slides, 't_vozduh' as any), per 
 assert.deepEqual([v1[0].role, per[0].role, paryPodStil(per, 't_vozduh' as any)[0].role], ['cover', 'pair', 'cover']); assert.equal(slideTextOf(v1[0]), slideTextOf(per[0]))
 // своя мысль со словом «психолог» не тяжелая, утрата в любой тяжелая
 for (const [m, da] of [['Как психолог часто слышу: не грузи меня', true], ['В самом разгоре ссоры он уходит', true], ['У меня горе, и все советуют держаться', false]] as const) assert.equal(dostupen(formatPo('karusel_sovet')!, { fakty: false, scena: false, tema: m, mysl: true }), da, m)
+
+// две колонки: разбор, раскладка, текст обратно
+const kk = paryNaSlaydy('Слайд 1: Семь минут молчит. Я обидела? / Потом ответит.\nСлайд 2: Простой: Ой / Проработанный: Ну и ладно.\nСлайд 3: Прости\nБывает.\nПоследний слайд: Обнимаю.', ['Простой', 'Проработанный'])
+assert.equal(kk, 'Слайд 1: Простой: Семь минут молчит. Я обидела?\n\nПроработанный: Потом ответит.\nСлайд 2: Простой: Ой\n\nПроработанный: Ну и ладно.\nСлайд 3: Простой: Прости\n\nПроработанный: Бывает.\nСлайд 4: Обнимаю.')
+const kkL = fallbackLayout(parseCarouselText(kk).slides, 't_kartinka' as any)
+assert.deepEqual(kkL.map(s => !!kolonkiOf(s)), [true, true, true, false]); assert.equal(kolonkiOf(kkL[0])!.tr, 'Потом ответит.'); assert.equal(slideTextOf(kkL[0]), parseCarouselText(kk).slides[0])
+for (const k of ['karusel_prorab', 'karusel_chuvstvo']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && p.includes('без «я тоже»') && !/undefined|—/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
 
 // на сайте пустой список почт не включает опыт никому
 const env = process.env as Record<string, string | undefined>, bylo = env.NODE_ENV

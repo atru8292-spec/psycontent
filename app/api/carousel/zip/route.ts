@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { getSupabaseAdmin } from '@/lib/generation/db'
-import { loadBranding, loadDesign, loadImages, renderPng, isLongCarousel } from '@/lib/carousel/server'
+import { loadBranding, loadDesign, loadImages, loadKartinki, renderPng, isLongCarousel } from '@/lib/carousel/server'
 import { makeZip } from '@/lib/carousel/zip'
 
 export const runtime = 'nodejs'
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   const images = await loadImages(db, branding, d.style, d.options)
   const files: { name: string; data: Uint8Array }[] = []
   for (const slide of d.layout) {
-    const png = await renderPng({ style: d.style, slide, total: d.layout.length, colors: d.colors, variant: d.variant, decor: d.decor, long: isLongCarousel(d.layout), all: d.layout, fontPair: d.font_pair, opts: d.options, branding, images })
+    const png = await renderPng({ kartinki: await loadKartinki(db, user.id, d.style, slide), style: d.style, slide, total: d.layout.length, colors: d.colors, variant: d.variant, decor: d.decor, long: isLongCarousel(d.layout), all: d.layout, fontPair: d.font_pair, opts: d.options, branding, images })
     // 01.png, 02.png: в галерее и в Instagram встают по порядку
     files.push({ name: `${String(slide.n).padStart(2, '0')}.png`, data: new Uint8Array(png) })
   }

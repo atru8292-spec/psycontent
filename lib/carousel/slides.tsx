@@ -10,6 +10,7 @@ import { STYLES, fitScale, mix, contrast, isDark, DECOR_STYLES, aboutInk, ZAMETK
 import { lineText, layoutBlock, measure, type Block } from './fit'
 import { specFor, fitCarousel, fitOne, rubricRect, fitDialogs, dialogHasFigures, finalSizes, shellInset, PILL_MIN_W, ZM, type SlideFit, type TextStyle, type DesignOptions } from './spec'
 import { parseDialog, slidePoses, peepUrl } from './dialog'
+import { Kartinka, type Kartinki } from './kartinka'
 
 export const W = 1080
 export const H = 1440
@@ -30,6 +31,7 @@ export type SlideCtx = {
   long?: boolean        // в карусели есть длинный слайд: центрованные компоновки уходят влево, длинный текст по центру не читается
   all?: SlideLayout[]   // вся карусель: кегли подбираются на все слайды сразу (один кегль текста на всю карусель)
   about?: string        // строка о себе для финала («Ольга, психолог, работаю с ...»)
+  kartinki?: Kartinki | null // своя картинка на этом слайде (стиль «С картинкой»), data URL
   signature?: boolean   // подпись «Имя | психолог» внизу обложки
   fontPair?: number     // шрифтовая пара стиля 0..2 (pairs.ts)
   opts?: DesignOptions  // вид акцента, крупные номера, рубрика, фото на обложке
@@ -1296,6 +1298,7 @@ export function renderSlide(c: SlideCtx): ReactElement {
 }
 function renderBase(c: SlideCtx): ReactElement {
   if (c.opts?.coverPhoto && c.photos.length && (c.slide.n === 1 || c.slide.role === 'stop')) return PhotoStrips(c)
+  if (c.style === 't_kartinka' && c.slide.role !== 'dialog') return Kartinka(c)
   if (c.slide.role === 'stop') return StopSlide(c)
   if (c.slide.role === 'final' && c.slide.n === c.total && c.total > 1) return FinalSlide(c)
   if (c.slide.role === 'dialog') return DialogSlide(c)
@@ -1303,6 +1306,7 @@ function renderBase(c: SlideCtx): ReactElement {
 }
 function renderStyle(c: SlideCtx): ReactElement {
   switch (c.style) {
+    case 't_kartinka': return Kartinka(c)
     case 't_redakciya': return Redakciya(c)
     case 't_perepiska': return Perepiska(c)
     case 't_tetrad': return Tetrad(c)
