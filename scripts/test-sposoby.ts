@@ -5,7 +5,7 @@ import { GRUPPY, OBSHAYA } from '../lib/anketa'
 import { GLAVNYE } from '../lib/generation/zh13/stroki-glavnye'
 import { NEPONYATNYE } from '../lib/generation/zh13/stroki-krome'
 import { g15Obrazcy, g17Situacii, g19Podpis } from '../lib/generation/zh13/g15'
-import { prompt18, prompt19 } from '../lib/generation/zh13/prompt'
+import { prompt18, prompt19, prompt19f, FORMATY19 } from '../lib/generation/zh13/prompt'
 import { formatPo } from '../lib/generation/zh13/formaty'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
 import { pometitLekciyu, pometitRodVrazboy } from '../lib/generation/zh13/pometki'
@@ -89,6 +89,13 @@ for (let i = 0; i < 40; i++) { const o = g15Obrazcy(formatPo('mysl')!, `x${i}`, 
 for (const [a, b] of [['Тревога — не диагноз.', 'Тревога это не диагноз.'], ['Тревога — это сигнал', 'Тревога это сигнал'], ['А разговоры о них — нет.', 'А разговоры о них нет.'],
   ['Аня — вымышленная героиня.', 'Аня это вымышленная героиня.'], ['А в голове — совещание.', 'А в голове совещание.'], ['Закончили одно — скорее нужно следующее', 'Закончили одно, скорее нужно следующее'],
   ['Он звонит — не бери.', 'Он звонит, не бери.'], ['Согласилась — значит, терпи.', 'Согласилась, значит, терпи.'], ['Живет в пяти часах лёта от вас.', 'Живет в пяти часах полета от вас.'], ['Сказать маме: «Не поеду» — нет.', 'Сказать маме: «Не поеду», нет.'], ['Технически — да.', 'Технически, да.'], ['Сел — и будто предъявить нечего', 'Сел, и будто предъявить нечего']]) assert.equal(ochistit13(a), b)
+
+// короткая основа «Сценки» и «Перевожу»: мамы не матерятся, кому больно, не дает повода, без «мат можно» лишней строки нет
+assert.deepEqual([...FORMATY19].sort(), ['perevod', 'scenka'])
+const f19 = (kod: string, mat: any) => prompt19f({ ...a, mat }, { ...z, f: { kod } as any, tema: 'Мамы и взрослые дочери', obrazcy: ob }).user
+assert.ok(f19('scenka', 'mozhno').includes('свекровь у тебя не матерятся')); assert.ok(f19('scenka', 'mozhno').includes('сам виноват'))
+for (const t of [f19('scenka', 'net'), f19('perevod', 'mozhno')]) assert.ok(!t.includes('не матерятся'))
+for (const t of [f19('scenka', 'mozhno'), f19('perevod', 'net')]) { assert.ok(!/undefined|—|ё/.test(t.split('Вот как это делают')[0]), t.slice(0, 300)); assert.ok(t.split('Вот как это делают')[0].split(/\s+/).length < 330) }
 
 // голос лектора: метим свое, живых почти не трогаем, реплики в кавычках не смотрим
 for (const f of ['Так бывает, когда вы привыкли оценивать себя по делам.', 'Помощь приносит Ане облегчение.', 'Злиться в такой момент вполне естественно.', 'При тревожной привязанности неизвестность мучает.']) assert.ok(pometitLekciyu(f).length, f)
