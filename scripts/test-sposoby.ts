@@ -57,9 +57,9 @@ const ob = [{ tekst: 'Речь: Первый.' }, { tekst: 'Второй.' }, { 
 const d = prompt19(a, { ...z, sposob: 'drugoy', primery: ['свекровь опять звонит'], obrazcy: ob }).user
 assert.ok(d.includes(SPOSOBY.drugoy.stroka) && d.includes('«свекровь опять звонит»') && d.includes('1) Первый.') && !d.includes('Третий') && /рассказала/.test(d) && !/Подпись|мысль в камеру|ИИ-маркер|undefined/.test(d), d)
 const m = prompt19({ ...a, rod: 'm', vy: true }, { ...z, mysl: 'Тревога это сторож', mnenie: true }).user
-assert.ok(/реши по теме/.test(m) && /рассказал бы/.test(m) && /на «вы»/.test(m) && m.includes('«Тревога это сторож»') && /сам об этом думаешь/.test(m) && !/Что ты делаешь/.test(m), m)
+assert.ok(/реши по теме/.test(m) && /рассказал бы/.test(m) && /на «вы»/.test(m) && m.includes('«Тревога это сторож»') && /неравнодушен/.test(m) && /Сценку по минутам/.test(m) && !/Что ты делаешь/.test(m), m)
 const u = prompt19({ ...a, gender: 'В основном женщины', mat: 'mozhno' }, { ...z, sposob: 'uznat' }).user
-assert.ok(/одну историю/.test(u) && /Начни сразу с истории/.test(u) && /Это женщина\./.test(u) && /не выдавай ее за свою/.test(u) && !/о смерти/.test(u) && /Матерись/.test(u), u)
+assert.ok(/неравнодушна/.test(u) && !/Сценку по минутам/.test(u) && /одну историю/.test(u) && /Начни сразу с истории/.test(u) && /Это женщина\./.test(u) && /не выдавай ее за свою/.test(u) && !/о смерти/.test(u) && /Матерись/.test(u), u)
 const g = prompt19({ ...a, mat: 'mozhno' }, { ...z, tema: 'Утрата и горе', sposob: 'vina' }).user
 assert.ok(/Здесь без мата/.test(g) && !/Матерись/.test(g) && /договорила мысль/.test(g), g)
 assert.ok(/со временем/.test(prompt18(a, z).user))
