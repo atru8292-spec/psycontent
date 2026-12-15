@@ -167,12 +167,13 @@ export function g17Situacii(tema: string, userId: string, bylo: string[], kod: s
     .filter(x => razdely.includes(x.tema) && x.massa !== '1' && !/работ|начальн|коллег|созвон|офис/i.test(x.tekst)).map(x => x.tekst) : []
   // сначала строки анкеты (точно по теме), банк привычек только когда они у психолога кончились: разделы банка шире тем
   // анкеты («Мамы и взрослые дочери» получали бы «сравниваю своего ребенка на площадке»)
-  const anketa = situaciiTemy(tema).filter(x => !bezNeponyatnyh || !NEPONYATNYE.has(x))
+  const anketa = situaciiTemy(tema)
   if (!anketa.length && !bank.length) return []
   const s = seedIz(`sit|${userId}|${tema}`)
   const peremeshat = (xs: string[], sol: string) => xs.map((x, i) => ({ x, k: seedIz(`${s}|${sol}|${i}`) })).sort((a, b) => a.k - b.k).map(o => o.x)
   const ochered = [...new Set([...peremeshat(anketa, 'a'), ...peremeshat(bank, 'b')])]
-  const svezhie = [...ochered.filter(x => !bylo.includes(x)), ...ochered.filter(x => bylo.includes(x))]
+  // непонятные строки убираем после перемешивания: иначе сдвигался весь порядок, и «до и после» писались по разным строкам (15.12)
+  const svezhie = [...ochered.filter(x => !bylo.includes(x)), ...ochered.filter(x => bylo.includes(x))].filter(x => !bezNeponyatnyh || !NEPONYATNYE.has(x))
   return svezhie.slice(0, MNOGO_SCEN.has(kod) ? 3 : 1)
 }
 export const g17Zadacha = (primery: string[]) => `Основа текста: настоящая жизнь, как ее описали сами люди: ${primery.map(x => `«${x}»`).join('; ')}. Держи текст на этом${primery.length > 1 ? ', первая строка главная' : ''}: перескажи просто, своими словами, как было, без раздувания и без придуманной драмы. Других ситуаций не сочиняй.`
