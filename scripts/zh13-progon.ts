@@ -175,7 +175,10 @@ async function main() {
   if (flag('opyt')) process.env.ZH13_OPYT = flag('opyt') // опыты генератора zhivoy (bezdetstva, korotko, obrazcy5)
   const fR = join(DIR, 'rezultaty.json')
   const out: any[] = existsSync(fR) ? JSON.parse(readFileSync(fR, 'utf8')) : []
+  // --tolko=1,4: только эти задания набора (номера с нуля)
+  const tolko = flag('tolko') ? String(flag('tolko')).split(',').map(Number) : null
   for (let i = 0; i < ZADANIYA.length; i++) {
+    if (tolko && !tolko.includes(i)) continue
     const z = ZADANIYA[i]
     const key = z.u ? `${z.kod}:${z.tema}:${z.u}` : `${z.kod}${z.mysl ? ':mysl' : ''}${z.tema && z.kod === 'auto' ? ':' + z.tema : ''}`
     if (out.some(x => x.key === key)) continue
