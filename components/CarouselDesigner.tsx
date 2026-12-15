@@ -72,6 +72,7 @@ export type CarouselFocusOpts = {
 }
 
 const norm = (t: string) => t.replace(/[^\S\n]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim() // перенос строки важен: он держит колонки и пары
+const rovno = (t: string) => t.replace(/\s+/g, ' ').trim() // где переносы не важны: финал сервер склеивает в одну строку
 const pad2 = (n: number) => String(n).padStart(2, '0')
 // POST /api/carousel/design в пути по postId (на весь модуль, переживает перемонтирование): автосборка зовет модель П7,
 // и вторая копия компонента (перемонтировали, пока первый запрос шел) не должна запускать ее еще раз, а ждет первый
@@ -168,7 +169,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
 
   const parsed = useMemo(() => parseCarouselText(text), [text])
   const cover = parsed.slides[0] || ''
-  const stale = !!design && norm(design.sourceText) !== norm(text)
+  const stale = !!design && rovno(design.sourceText) !== rovno(text)
   const caption = design?.caption || parsed.caption
   const shownSuggested = useMemo(() => {
     const xs = suggested.filter(isSuggestable)
@@ -305,7 +306,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
   const editing = design?.slides.find(s => s.n === editN) || null
   const single = !!editing && (editing.role === 'dialog' || editing.role === 'final')
   const dirty = !!editing && (single
-    ? norm(editBig) !== norm([editing.big, editing.small].filter(Boolean).join('\n'))
+    ? (editing.role === 'final' ? rovno : norm)(editBig) !== (editing.role === 'final' ? rovno : norm)([editing.big, editing.small].filter(Boolean).join('\n'))
     : norm(editBig) !== norm(editing.big) || norm(editSmall) !== norm(editing.small))
 
   // компьютер: правка справа всегда про открытый слайд. Смена цвета или стиля во время набора
@@ -821,8 +822,8 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
   const kolChasti = kol && kolL >= 0 ? { sit: editBig.slice(0, kolL).replace(/\n$/, ''), l: editBig.slice(kolL + kol.l.length + 1).replace(/^ /, ''), r: editSmall.replace(new RegExp(`^${kol.r}: ?`), '') } : null
   const kolZapis = (p: Partial<{ sit: string; l: string; r: string }>) => {
     if (!kol || !kolChasti) return
-    const n = { ...kolChasti, ...p }, rovno = (t: string) => t.replace(/\n/g, ' ')
-    setEditBig(`${n.sit ? `${rovno(n.sit)}\n` : ''}${kol.l}: ${rovno(n.l)}`); setEditSmall(`${kol.r}: ${rovno(n.r)}`)
+    const n = { ...kolChasti, ...p }, odnoy = (t: string) => t.replace(/\n/g, ' ')
+    setEditBig(`${n.sit ? `${odnoy(n.sit)}\n` : ''}${kol.l}: ${odnoy(n.l)}`); setEditSmall(`${kol.r}: ${odnoy(n.r)}`)
   }
   // Правка слайда: справа на компьютере, карточкой под листалкой на телефоне
   const editFields = editing && (

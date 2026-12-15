@@ -18,7 +18,8 @@ export const tyazhelayaTema = (t: string) => TYAZHELO.test(t)
 // video: false, если психолог не снимает видео (анкета «Пока без видео»): тогда «Подбери сам» не дает рилсов с лицом
 // povod: в мысли есть конкретный повод (увидела, прочитала, услышала, написали): «Подбери сам» дает «Реакцию на повод»
 // только тогда (ревью 30.11: иначе модель сочиняла бы повод), явный выбор работает с любой мыслью
-export type Uslovie = { fakty: boolean; scena: boolean; tema: string; smert?: boolean; tyazhelo?: boolean; mysl?: boolean; video?: boolean; povod?: boolean }
+export type Uslovie = { fakty: boolean; scena: boolean; tema: string; svoya?: string; // svoya: текст мысли, когда рядом выбрана и тема
+  smert?: boolean; tyazhelo?: boolean; mysl?: boolean; video?: boolean; povod?: boolean }
 // ревью 30.11: глаголы с границей в конце; «сказала мне», «пишут», «попала на» убраны (детская фраза мамы и клиенты
 // поводом не считаются); добавлены сериал, фильм, инста, сторис
 export const POVOD = /(?<![а-яё])(?:(?:у)?видел[аи]?(?![а-яё])|прочитал[аи]?(?![а-яё])|прочла(?![а-яё])|услышал[аи]?(?![а-яё])|наткнул[аи]?сь(?![а-яё])|листал[аи]?(?![а-яё])|посмотрел[аи]?\s+(?:видео|сериал|фильм|пост|рилс|ролик|интервью)|в\s+(?:ленте|сериале|фильме|инсте|инстаграме|сторис|рилсе|новостях|чате|комментариях)(?![а-яё])|новост\p{L}*|картинк\p{L}*\s+(?:про|с\s+надписью)|пост\s+про|видео\s+про|написал[аи]?\s+в\s+(?:комментари|директ|личк))/iu
@@ -33,7 +34,7 @@ export const neSovet = (tema: string, mysl = false, tyazhelo = false): boolean =
 export const dostupen = (f: Format13, u: Uslovie) => (f.trebuet !== 'fakty' || u.fakty) && (f.trebuet !== 'scena' || u.scena)
   && (f.trebuet !== 'mysl' || !!u.mysl)
   && !(u.smert && (NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor' || (f.kod === 'perevod' && opyt('g19'))))
-  && !neProrab(f.kod, u.tema)
+  && !neProrab(f.kod, `${u.tema} ${u.svoya || ''}`)
   && !(KARUSELI_PAR.has(f.kod) && (u.smert || neSovet(u.tema, u.mysl, u.tyazhelo))) // шутка на тяжелой теме ранит; «Перевожу»: новый «Перевожу» смешной и злой (ревью 15.12)
 
 // рилсы без лица (надписи, слова на экране, сцена из фильма): их можно снять, не показываясь в кадре

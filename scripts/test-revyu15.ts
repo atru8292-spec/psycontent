@@ -107,7 +107,9 @@ for (const x of [`${ID}/slide-/%2e%2e/%2e%2e/bbbb/avatar-1.jpg`, `${ID}/slide-17
 assert.equal(svoyaKartinka('', '/slide-1797353310123.jpg'), false)
 assert.deepEqual([tipKartinki(Buffer.from([0xff, 0xd8, 0xff, 0xe0])), tipKartinki(Buffer.from([0x89, 0x50, 0x4e, 0x47])), tipKartinki(Buffer.from('<svg>')), tipKartinki(Buffer.alloc(0))], ['jpg', 'png', null, null])
 // тяжелые мысли не для шуток
-for (const m of ['Муж избивает, а я терплю', 'Клиентка режет себя', 'Дочка режет руки', 'РПП и вызывает рвоту', 'Сын в коме']) for (const k of ['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo']) assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: m, mysl: true, tyazhelo: tyazhelo19({ mysl: m }) }), false, `${k}: ${m}`)
+assert.ok(!TYAZHELO.test('Режу себе салат')); assert.ok(!TYAZHELO.test('Пакеты режут руки'))
+assert.ok(paryNaSlaydy('Слайд 1: Когда он молчит\nСлайд 2: А / б / в\nСлайд 3: Г / д / е\nСлайд 4: Ж / з / и\nСлайд 5: К / л / м', KM).endsWith('Слайд 5: Узнаешь себя?'))
+for (const m of ['Муж избивает, а я терплю', 'Клиентка режет себя', 'Дочка режет руки', 'Резала себя в юности', 'Порезала вены', 'РПП и вызывает рвоту', 'Сын в коме']) for (const k of ['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo']) assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: m, mysl: true, tyazhelo: tyazhelo19({ mysl: m }) }), false, `${k}: ${m}`)
 assert.equal(dostupen(formatPo('karusel_prorab')!, { fakty: false, scena: false, tema: 'Панические атаки' }), false); assert.equal(dostupen(formatPo('karusel_sovet')!, { fakty: false, scena: false, tema: 'Он режет правду в глаза', mysl: true }), true)
 for (const k of ['karusel_prorab', 'karusel_chuvstvo']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && p.includes('без «я тоже»') && !/undefined|—/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
 

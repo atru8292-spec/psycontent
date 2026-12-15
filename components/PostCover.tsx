@@ -90,10 +90,10 @@ export default function PostCover({ postId, text }: { postId: string; text: stri
             {imgLoading && <div className="absolute inset-0 flex items-center justify-center bg-white/60"><Loader2 className="w-5 h-5 animate-spin text-brand-muted" /></div>}
           </div>
           <div className="flex flex-col gap-2">
-            <button type="button" onClick={() => { setVariant((variant + 1) % VARIANTS); setImgLoading(true) }}
+            {style !== 't_galochka' && style !== 't_soobshchenie' && <button type="button" onClick={() => { setVariant((variant + 1) % VARIANTS); setImgLoading(true) }}
               className="inline-flex items-center gap-2 min-h-11 px-3 rounded-xl text-sm border border-brand-border text-brand-text-secondary hover:border-brand-accent hover:text-brand-accent cursor-pointer">
               <Shuffle className="w-4 h-4" /> Другая компоновка
-            </button>
+            </button>}
             <a href={url(true)} download="oblozhka.png"
               className="inline-flex items-center gap-2 min-h-11 px-3 rounded-xl text-sm font-semibold bg-brand-accent text-white hover:bg-brand-accent-hover cursor-pointer">
               <Download className="w-4 h-4" /> Скачать PNG

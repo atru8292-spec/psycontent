@@ -312,6 +312,8 @@ export function paryNaSlaydy(t: string, metki?: [string, string]): string {
     else if (bloki.length) bloki[bloki.length - 1].push(l)
   }
   const gotovo = bloki.map(b => b.join('\n').trim()).filter(Boolean)
+  // модель забыла последнюю фразу: три куска через «/» в конце это еще одна ситуация, финалом она непонятна. Остаются целые слайды
+  if (metki && gotovo.length > 4 && gotovo[gotovo.length - 1].split(/\s+\/\s+/).length > 2) gotovo[gotovo.length - 1] = 'Узнаешь себя?'
   if (gotovo.length < 3) return String(t) // меток не нашли: пусть разбирает обычный путь, текст не теряем
   const odnoy = (b: string) => b.replace(/\s+\/(?=\s|$)|\s*\n\s*/gu, ' ').replace(/\s+/g, ' ').trim()
   // обложка одной строкой; если модель сама дописала вторую, берем только первую
@@ -397,7 +399,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const istoriiAvtora = istoriiOSebe(buildAuthorSettings(profile).stories).map(x => x.text).filter(Boolean)
   const fakty = mysl || (istoriiAvtora.length ? istoriiAvtora.slice(0, 3).join('\n') : null)
   const scena = scenaDlya(tema, mysl, rows.slice(0, 5).map(r => r.z.scena).filter(Boolean))
-  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema, z.stroka || ''), tyazhelo: tyazhelo19({ tema, mysl, primery: [[z.stroka || '', ...primeryIz(origin?.z)].join(' ')] }), mysl: !!mysl,
+  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', svoya: mysl || '', smert: estSmertVhod(mysl, tema, z.stroka || ''), tyazhelo: tyazhelo19({ tema, mysl, primery: [[z.stroka || '', ...primeryIz(origin?.z)].join(' ')] }), mysl: !!mysl,
     video: buildAuthorSettings(profile).snimaetVideo !== false, povod: !!mysl && POVOD.test(mysl) }
   const lichno = lichnyeFormaty(rows.map(r => ({ kod: r.z.kod, opublikovan: r.opublikovan, izbrannoe: r.izbrannoe, verdict: r.verdict, reasons: r.reasons })))
   // свои слова автора: совпадение с ними копией живой строки не считается (ревью 27.11)

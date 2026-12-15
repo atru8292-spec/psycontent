@@ -224,8 +224,8 @@ function KolonkiSlide(c: KartinkaCtx, q: NonNullable<ReturnType<typeof kolonkiOf
   let a = nabor(q.tl, T, tw, hT, 38, 66), b = nabor(q.tr, G, tw, hT, 38, 80)
   // длинный текст: рисунок уступает ему место; очень длинное слово не упирается в черту
   const bezRisunka = !fl && !fr && (a.height > hT || b.height > hT), hP = bezRisunka ? hT + hr : hT
-  if (bezRisunka || a.width >= tw) a = nabor(q.tl, T, tw, hP, 26, 66)
-  if (bezRisunka || b.width >= tw) b = nabor(q.tr, G, tw, hP, 26, 80)
+  if (a.height > hT || a.width >= tw) a = nabor(q.tl, T, tw, hP, 26, 66)
+  if (b.height > hT || b.width >= tw) b = nabor(q.tr, G, tw, hP, 26, 80)
   const inkL = contrast(k.ink, fl0) >= 4.5 ? k.ink : naCvete(fl0, c.pal.text)
   const yar = c.style === 't_yarlyk', plashka = (t: string, x: number, zal: boolean, key: string) => (
     <div key={key} style={{ position: 'absolute', left: x, top: yt, height: 62, padding: '0 22px', display: 'flex', alignItems: 'center', borderRadius: yar || c.style === 't_ramka' ? 4 : 31, fontSize: 34, fontWeight: 700, background: zal ? k.akc : 'transparent', color: zal ? k.naAkc : inkL, border: `3px solid ${zal ? k.akc : mix(fl0, inkL, 0.4)}` }}>{t}</div>)
