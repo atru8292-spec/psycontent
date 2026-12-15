@@ -72,7 +72,7 @@ export const ZADANIYA_OPYT15 = [
 ]
 const ZADANIYA: { kod: string; mysl?: string; tema?: string; tolkoVybor?: boolean; n?: number; pred?: string; u?: string; prof?: string; sposob?: any }[] = NABOR === 'opyt15' ? ZADANIYA_OPYT15 : NABOR === 'odna' ? [
   // 15.12: одна тема, способ выбирает код, как на сайте (--tema, --prof, --u)
-  { kod: 'mysl', tema: flag('tema') || 'Мамы и взрослые дочери', u: flag('u') || 'marina', prof: flag('prof') || 'berezhno' },
+  { kod: flag('kod') || 'mysl', tema: flag('tema') || 'Мамы и взрослые дочери', u: flag('u') || 'marina', prof: flag('prof') || 'berezhno' },
 ] : NABOR === 'svoi6' ? [
   // 15.12: у каждого психолога два его способа, темы новые (после правок «голос лектора»)
   { kod: 'mysl', tema: 'Отношения без статуса', u: 'olga', prof: 'pryamo', sposob: 'spor' }, { kod: 'mysl', tema: 'Свекровь и родня', u: 'olga', prof: 'pryamo', sposob: 'drugoy' },
@@ -207,7 +207,7 @@ async function main() {
       if (NABOR === 'podpisB') process.env.PODPIS_TIP_IDX = String(i) // все пять типов подписи по разу
       const pred = z.pred && existsSync(ZH14) ? JSON.parse(readFileSync(ZH14, 'utf8')).find((x: any) => x.key === z.pred)?.meta : undefined
       const profil = z.prof ? { ...PROFILI[z.prof], niches: ZADANIYA.filter(x => x.prof === z.prof).map(x => x.tema) } : null
-      const it = await napisat(stubDb((z.n ?? i) * 5 + 1, pred), z.u || '', profil ? profil : NABOR === 'podpisi2' || NABOR === 'podpisi3' || NABOR === 'podpisA' || NABOR === 'podpisB' ? { ...PROFIL, full_name: 'Анна', niches: ZADANIYA.map(x => x.tema).filter(Boolean), klienty: { ...PROFIL.klienty, groups: ['trevoga', 'roditeli'] } } : NABOR === 'zhivye' || NABOR === 'zhivye2' || NABOR === 'zhivye3' || NABOR === 'podpisi' || NABOR === 'mysl' ? { ...PROFIL, niches: ZADANIYA.map(x => x.tema).filter(Boolean), klienty: { ...PROFIL.klienty, groups: [] } } : PROFIL, { formatKod: z.kod === 'auto' ? null : z.kod, mysl: z.mysl || null, tema: z.tema || null, fromPostId: null }, [], { bezUcheta: true, sposob: z.sposob })
+      const it = await napisat(stubDb((z.n ?? i) * 5 + 1, pred), z.u || '', profil ? profil : NABOR === 'podpisi2' || NABOR === 'podpisi3' || NABOR === 'podpisA' || NABOR === 'podpisB' ? { ...PROFIL, full_name: 'Анна', niches: ZADANIYA.map(x => x.tema).filter(Boolean), klienty: { ...PROFIL.klienty, groups: ['trevoga', 'roditeli'] } } : NABOR === 'zhivye' || NABOR === 'zhivye2' || NABOR === 'zhivye3' || NABOR === 'podpisi' || NABOR === 'mysl' ? { ...PROFIL, niches: ZADANIYA.map(x => x.tema).filter(Boolean), klienty: { ...PROFIL.klienty, groups: [] } } : PROFIL, { formatKod: z.kod === 'auto' ? null : z.kod, mysl: z.mysl || null, tema: z.tema || null, fromPostId: null, ...(flag('stroka') ? { stroka: flag('stroka') } : {}) }, [], { bezUcheta: true, sposob: z.sposob })
       out.push({ key, kod: z.kod, imya: it.f.imya, vid: it.f.vid, ms: Date.now() - t0, meta: it.meta, problemy: it.proverka.problemy, detali: it.proverka.detali, blizost: it.proverka.blizost, tekst: it.rez.tekst, glavnoe: it.rez.glavnoe, podpis: it.rez.podpis, syroe: it.syroe })
       console.log(`${key}: ${Math.round((Date.now() - t0) / 1000)} с, пометок ${it.meta.pometki.length}, переписано ${it.meta.perepis.filter(x => x.vzyato).length}, проблемы: ${it.proverka.problemy.join(', ') || 'нет'}; всего ${rub().toFixed(2)} ₽`)
     } catch (e: any) {

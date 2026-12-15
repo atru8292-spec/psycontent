@@ -13,7 +13,7 @@ import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
 import { FORMATY, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
 import { oporyPsihologa, vybratOporu } from './opory'
-import { prompt13, prompt18, prompt19, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
+import { prompt13, prompt18, prompt19, prompt19f, FORMATY19, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
 import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
@@ -570,7 +570,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // g19: что текст делает с мыслью, по теме и по кругу (sposoby.ts); opts.sposob только у прогонов
   const g19 = g18() && opyt('g19') && f.kod === 'mysl'
   const sposob = g19 && !mysl && !smert ? opts?.sposob || await sposobDlya(db, userId, tema, rows, avtor.manera) : null
-  const p18 = g19 ? prompt19(avtor, { ...({} as any), sposob, f, tema, mysl, primery, obrazcy, smert, mnenie: g16SMneniem(g15Klyuch) })
+  // та же короткая основа для «Сценки» и «Перевожу» (пробуем 15.12)
+  const g19f = g18() && opyt('g19') && FORMATY19.has(f.kod)
+  const p18 = g19f ? prompt19f(avtor, { ...({} as any), f, tema, mysl, primery, obrazcy, smert }) : g19 ? prompt19(avtor, { ...({} as any), sposob, f, tema, mysl, primery, obrazcy, smert, mnenie: g16SMneniem(g15Klyuch) })
     : g18() && G18_FORMATY.has(f.kod) ? prompt18(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: null, scena: null, smert } as any) : null
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
@@ -603,7 +605,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   syroe = kirillica(syroe)
   let rez = razobrat(syroe, f)
   // g19: описание не сочиняем (у живых пусто или строка о себе); если модель все же написала, убираем
-  if (g19 && rez.podpis) { rez.tekst = rez.tekst.replace(/\n+\s*Подпись\s*:[\s\S]*$/u, '').trimEnd(); rez.podpis = '' }
+  if ((g19 || g19f) && rez.podpis) { rez.tekst = rez.tekst.replace(/\n+\s*Подпись\s*:[\s\S]*$/u, '').trimEnd(); rez.podpis = '' }
   podoydetIzRanga(rez)
   // реплики сцены строго по записи: склеенные раскладываются по строкам с тем, кто говорит, чужие убираются
   const scenaF = f.trebuet === 'scena' && scena ? scena : null
@@ -641,7 +643,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const mk0 = moralKonca(f, rez.tekst, rez.glavnoe, mysl)
   // g19: мораль не переписываем, только просим без нее: перепись ломала хорошую последнюю фразу («Вы услышали «прости»,
   // а уверенности пока не появилось» стала «Я пока не знаю, могу ли на вас рассчитывать», прогон S7a)
-  const mk = !g19 && mk0 && !estPomosh(mk0) ? mk0 : null
+  const mk = !g19 && !g19f && mk0 && !estPomosh(mk0) ? mk0 : null
   if (mk) pometki2.push({ kod: 'moral_konec', fraza: mk })
   pometki2.push(...red.mesta)
   // очередь переписи (не больше пяти): копия и мораль в конце раньше рода и дежурной поддержки (ревью 28.11);
@@ -674,9 +676,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const podpisDoPred = rez.podpis
   dobavitSobir(rez)
   // опыт g15: без шаблонного представления (Арина 10.12: «живые темы не перечисляют»)
-  const oSebe19 = g19 && !rez.podpis && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis }))) : ''
+  const oSebe19 = (g19 || g19f) && !rez.podpis && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis }))) : ''
   if (oSebe19) { rez.podpis = oSebe19; rez.tekst = `${rez.tekst.trimEnd()}\n\nПодпись: ${oSebe19}` }
-  const pred = g19 ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)
+  const pred = g19 || g19f ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)
 
   const proverka = proverit({
     f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: obrazcy.map(x => x.tekst), kusok: kusok.tekst,
