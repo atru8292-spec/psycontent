@@ -6,7 +6,7 @@
 
 import type { ReactElement } from 'react'
 import { ctaOf, type SlideLayout } from './layout'
-import { STYLES, fitScale, mix, contrast, isDark, DECOR_STYLES, aboutInk, ZAMETKI_THEMES, type TemplateStyle, type Palette, type Decor } from './styles'
+import { STYLES, fitScale, mix, contrast, isDark, DECOR_STYLES, estFraza, aboutInk, ZAMETKI_THEMES, type TemplateStyle, type Palette, type Decor } from './styles'
 import { lineText, layoutBlock, measure, type Block } from './fit'
 import { specFor, fitCarousel, fitOne, rubricRect, fitDialogs, dialogHasFigures, finalSizes, shellInset, PILL_MIN_W, ZM, type SlideFit, type TextStyle, type DesignOptions } from './spec'
 import { parseDialog, slidePoses, peepUrl } from './dialog'
@@ -1298,7 +1298,7 @@ export function renderSlide(c: SlideCtx): ReactElement {
 }
 function renderBase(c: SlideCtx): ReactElement {
   if (c.opts?.coverPhoto && c.photos.length && (c.slide.n === 1 || c.slide.role === 'stop')) return PhotoStrips(c)
-  if (c.style === 't_kartinka' && c.slide.role !== 'dialog') return Kartinka(c)
+  if (estFraza(c.style) && c.slide.role !== 'dialog') return Kartinka(c)
   if (c.slide.role === 'stop') return StopSlide(c)
   if (c.slide.role === 'final' && c.slide.n === c.total && c.total > 1) return FinalSlide(c)
   if (c.slide.role === 'dialog') return DialogSlide(c)
@@ -1306,7 +1306,15 @@ function renderBase(c: SlideCtx): ReactElement {
 }
 function renderStyle(c: SlideCtx): ReactElement {
   switch (c.style) {
-    case 't_kartinka': return Kartinka(c)
+    case 't_galochka':
+    case 't_soobshchenie':
+    case 't_poloviny':
+    case 't_bloknot':
+    case 't_yarlyk':
+    case 't_kartochka':
+    case 't_pyatna':
+    case 't_volna':
+    case 't_ramka': return Kartinka(c)
     case 't_redakciya': return Redakciya(c)
     case 't_perepiska': return Perepiska(c)
     case 't_tetrad': return Tetrad(c)

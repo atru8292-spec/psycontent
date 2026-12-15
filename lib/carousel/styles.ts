@@ -6,9 +6,11 @@
 export type TemplateStyle =
   | 't_redakciya' | 't_premium' | 't_skrapbuk' | 't_zapiska'
   | 't_tetrad' | 't_perepiska' | 't_plakat' | 't_mono'
-  | 't_zametki' | 't_stikery' | 't_citata' | 't_slovar' | 't_doska' | 't_vozduh' | 't_kartinka'
+  | 't_zametki' | 't_stikery' | 't_citata' | 't_slovar' | 't_doska' | 't_vozduh'
+  | 't_galochka' | 't_soobshchenie' | 't_poloviny' | 't_bloknot' | 't_yarlyk' | 't_kartochka'
+  | 't_pyatna' | 't_volna' | 't_ramka'
 export const TEMPLATE_STYLES: TemplateStyle[] = [
-  't_kartinka',
+  't_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka',
   't_redakciya', 't_perepiska', 't_zametki', 't_plakat',
   't_tetrad', 't_stikery', 't_citata', 't_slovar',
   't_premium', 't_mono', 't_doska', 't_vozduh',
@@ -33,15 +35,74 @@ export type StyleMeta = {
 }
 
 // Что предлагаем выбрать (решение Арины 15.12): остальные были почти двойниками. Из кода их не убираем: на них сохранены карусели
-export const VYBOR_STILEY: TemplateStyle[] = ['t_kartinka', 't_perepiska', 't_zametki', 't_stikery', 't_plakat', 't_premium']
+export const VYBOR_STILEY: TemplateStyle[] = ['t_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka', 't_perepiska', 't_zametki', 't_stikery', 't_plakat', 't_premium']
+// Семейство «Фраза и ответ» (kartinka.tsx): своя геометрия, место под свое фото на любом слайде, две колонки
+export const FRAZA_STILI: TemplateStyle[] = ['t_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka']
+export const estFraza = (s: string): boolean => (FRAZA_STILI as string[]).includes(s)
 
 export const STYLES: Record<TemplateStyle, StyleMeta> = {
-  t_kartinka: {
-    id: 't_kartinka', label: 'С картинкой', hint: 'Фраза, картинка, ответ. Можно поставить свое фото или мем',
+  t_galochka: {
+    id: 't_galochka', label: 'Галочка', hint: 'Совет выполнен, а что вышло, написано крупно',
     palette: { bg: '#F7F2EA', text: '#2E2825', accent: '#5F7040' }, bigMaxWords: 14,
-    photoRule: 'нет, картинку на слайд ставит автор', photos: 'none',
+    photoRule: 'нет, фото на слайд ставит автор', photos: 'none',
     limits: { big: 110, coverBig: 90, small: 300 },
     forIntents: ['uznavanie', 'yumor', 'perevod_repliki'],
+  },
+  t_soobshchenie: {
+    id: 't_soobshchenie', label: 'Сообщение', hint: 'Фраза приходит сообщением, ниже ответ',
+    palette: { bg: '#EAF0F4', text: '#22303A', accent: '#3F6480' }, bigMaxWords: 14,
+    photoRule: 'нет, фото на слайд ставит автор', photos: 'none',
+    limits: { big: 110, coverBig: 90, small: 300 },
+    forIntents: ['uznavanie', 'yumor', 'perevod_repliki'],
+  },
+  t_poloviny: {
+    id: 't_poloviny', label: 'Половины', hint: 'Слайд из двух цветов: сверху одно, снизу другое',
+    palette: { bg: '#FAF3F0', text: '#33262A', accent: '#9A4F58' }, bigMaxWords: 14,
+    photoRule: 'нет, фото на слайд ставит автор', photos: 'none',
+    limits: { big: 110, coverBig: 90, small: 300 },
+    forIntents: ['uznavanie', 'yumor', 'perevod_repliki'],
+  },
+  t_bloknot: {
+    id: 't_bloknot', label: 'Блокнот', hint: 'Лист на пружине, как личная запись',
+    palette: { bg: '#DED6C8', text: '#2B2825', accent: '#7A5C48' }, bigMaxWords: 14,
+    photoRule: 'нет, фото на слайд ставит автор', photos: 'none',
+    limits: { big: 110, coverBig: 90, small: 300 },
+    forIntents: ['uznavanie', 'yumor', 'perevod_repliki'],
+  },
+  t_yarlyk: {
+    id: 't_yarlyk', label: 'Ярлык', hint: 'Белый фон, фраза на цветной полоске',
+    palette: { bg: '#FCFAF5', text: '#24211D', accent: '#E3B04B' }, accentSurface: true, bigMaxWords: 14,
+    photoRule: 'нет, фото на слайд ставит автор', photos: 'none',
+    limits: { big: 110, coverBig: 90, small: 300 },
+    forIntents: ['uznavanie', 'yumor', 'perevod_repliki'],
+  },
+  t_kartochka: {
+    id: 't_kartochka', label: 'Карточка', hint: 'Белая карточка на цветном фоне',
+    palette: { bg: '#D9D3E6', text: '#2C2838', accent: '#6A5A93' }, bigMaxWords: 14,
+    photoRule: 'нет, фото на слайд ставит автор', photos: 'none',
+    limits: { big: 110, coverBig: 90, small: 300 },
+    forIntents: ['uznavanie', 'yumor', 'perevod_repliki'],
+  },
+  t_pyatna: {
+    id: 't_pyatna', label: 'Пятна', hint: 'Мягкие пятна цвета переходят со слайда на слайд',
+    palette: { bg: '#F5EDE6', text: '#33282A', accent: '#A2604F' }, bigMaxWords: 14,
+    photoRule: 'нет, фото на слайд ставит автор', photos: 'none',
+    limits: { big: 110, coverBig: 90, small: 300 },
+    forIntents: ['podderzhka', 'razreshenie', 'uznavanie'],
+  },
+  t_volna: {
+    id: 't_volna', label: 'Волна', hint: 'Волна снизу тянется через всю карусель',
+    palette: { bg: '#F1F4EE', text: '#24302D', accent: '#4A736A' }, bigMaxWords: 14,
+    photoRule: 'нет, фото на слайд ставит автор', photos: 'none',
+    limits: { big: 110, coverBig: 90, small: 300 },
+    forIntents: ['podderzhka', 'razreshenie', 'uznavanie'],
+  },
+  t_ramka: {
+    id: 't_ramka', label: 'Рамка', hint: 'Тонкая рамка и спокойный шрифт, как страница книги',
+    palette: { bg: '#F8F5F0', text: '#2B2926', accent: '#46524C' }, bigMaxWords: 14,
+    photoRule: 'нет, фото на слайд ставит автор', photos: 'none',
+    limits: { big: 110, coverBig: 90, small: 300 },
+    forIntents: ['podderzhka', 'razreshenie', 'uznavanie'],
   },
   t_redakciya: {
     id: 't_redakciya', label: 'Редакция', hint: 'Крупно, как журнал. Для объяснений и разборов',

@@ -151,7 +151,15 @@ function auditDialog(style: TemplateStyle, s: SlideLayout, D: NonNullable<Return
 // «До»: как было раньше. Кегль по счету символов (fitScale 100/90/80%), перенос строк делал Satori сам
 // (жадно, со склейкой только коротких слов до 10 знаков). Считаем тем же замером, чтобы сравнить честно.
 const OLD_BASE: Record<TemplateStyle, { big: [number, number]; small: number }> = {
-  t_kartinka: { big: [112, 76], small: 60 },
+  t_galochka: { big: [112, 76], small: 60 },
+  t_soobshchenie: { big: [112, 76], small: 60 },
+  t_poloviny: { big: [112, 76], small: 60 },
+  t_bloknot: { big: [112, 76], small: 60 },
+  t_yarlyk: { big: [112, 76], small: 60 },
+  t_kartochka: { big: [112, 76], small: 60 },
+  t_pyatna: { big: [112, 76], small: 60 },
+  t_volna: { big: [112, 76], small: 60 },
+  t_ramka: { big: [112, 76], small: 60 },
   t_redakciya: { big: [116, 96], small: 52 }, t_perepiska: { big: [72, 56], small: 50 }, t_tetrad: { big: [112, 92], small: 60 },
   t_plakat: { big: [118, 80], small: 52 }, t_mono: { big: [84, 62], small: 44 }, t_premium: { big: [92, 80], small: 46 },
   t_skrapbuk: { big: [62, 52], small: 42 }, t_zapiska: { big: [88, 62], small: 46 }, t_zametki: { big: [84, 64], small: 52 },

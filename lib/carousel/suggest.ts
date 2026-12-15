@@ -26,14 +26,16 @@ export function suggestStyles(text: string, tone: ToneHints = {}): TemplateStyle
 
   // устройство текста важнее тона: разговор просится в переписку, фразы с переводом в словарь, пункты в заметки
   if (dialog) add('t_perepiska', 't_stikery')
-  if (pairs >= 2) add('t_kartinka', 't_perepiska', 't_zametki')
+  // две колонки: половины показывают разницу сильнее всего
+  if (body.some(b => /^(?:Простой|Как говорю):/.test(b))) add('t_poloviny', 't_soobshchenie', 't_kartochka')
+  if (pairs >= 2) add('t_galochka', 't_poloviny', 't_soobshchenie')
   if (quoteCover) add('t_perepiska')
   if (lists >= 1) add('t_zametki')
   // тон: громко и прямо, или тихо и бережно, или по-свойски тепло
-  if (hot) add('t_plakat', 't_kartinka')
-  else if (calm) add('t_kartinka', 't_stikery', 't_premium')
+  if (hot) add('t_yarlyk', 't_plakat')
+  else if (calm) add('t_pyatna', 't_ramka', 't_volna')
   // длинный разбор лучше держит строгий журнал, чем рукописный шрифт
-  if (longText) add('t_zametki', 't_premium')
-  add('t_kartinka', 't_zametki', 't_stikery', 't_perepiska')
+  if (longText) add('t_kartochka', 't_zametki')
+  add('t_volna', 't_pyatna', 't_yarlyk', 't_zametki')
   return out.slice(0, 3)
 }

@@ -36,9 +36,23 @@ const F = {
 } satisfies Record<string, FontRef>
 const up = (f: FontRef): FontRef => ({ ...f, upper: true })
 
+// семейство «Фраза и ответ»: у каждого шаблона свой шрифт первым, чтобы шаблоны не выглядели одним и тем же
+const FR = {
+  o: { label: 'Обычный', big: F.onestB, small: F.onest }, m: { label: 'Мягкий', big: F.manropeB, small: F.manrope },
+  sh: { label: 'Широкий', big: F.montserratB, small: F.montserrat }, u: { label: 'Узкий', big: F.robotoC, small: F.onest },
+  z: { label: 'С засечками', big: F.playfairB, small: F.onest }, s: { label: 'Строгий', big: F.prata, small: F.onest },
+} satisfies Record<string, FontPair>
+
 export const PAIRS: Record<TemplateStyle, FontPair[]> = {
-  // у «С картинкой» шрифт один, Onest: три одинаковые записи только для типа
-  t_kartinka: [0, 1, 2].map(() => ({ label: 'Onest', big: F.onestB, small: F.onest })),
+  t_galochka: [FR.o, FR.sh, FR.z],
+  t_soobshchenie: [FR.m, FR.o, FR.z],
+  t_poloviny: [FR.sh, FR.u, FR.z],
+  t_bloknot: [FR.z, FR.o, FR.m],
+  t_yarlyk: [FR.u, FR.o, FR.z],
+  t_kartochka: [FR.o, FR.m, FR.z],
+  t_pyatna: [FR.m, FR.z, FR.sh],
+  t_volna: [FR.sh, FR.m, FR.z],
+  t_ramka: [FR.s, FR.z, FR.o],
   t_redakciya: [
     { label: 'Журнал', big: up(F.oswald), small: F.onest },
     { label: 'Узкий', big: up(F.robotoC), small: F.onest },

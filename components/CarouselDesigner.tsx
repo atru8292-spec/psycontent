@@ -30,7 +30,7 @@ import { shrink } from '@/lib/image-shrink'
 import VoiceTextarea from '@/components/VoiceTextarea'
 import BottomSheet from '@/components/make/BottomSheet'
 import { kolonkiOf } from '@/lib/carousel/para-razbor'
-import { STYLES, TEMPLATE_STYLES, VYBOR_STILEY, PALETTES, VARIANTS, DECORS, isSuggestable, type Decor, type TemplateStyle, type Palette } from '@/lib/carousel/styles'
+import { STYLES, TEMPLATE_STYLES, VYBOR_STILEY, estFraza, PALETTES, VARIANTS, DECORS, isSuggestable, type Decor, type TemplateStyle, type Palette } from '@/lib/carousel/styles'
 
 type Slide = { n: number; role: string; big: string; small: string; accent: string | null; photo: boolean; overflow: boolean; pic?: { l?: string | null; r?: string | null } }
 type Options = { accentKind?: 'color' | 'marker' | 'underline'; bigNumbers?: boolean; rubric?: string; coverPhoto?: boolean; theme?: 'light' | 'dark' }
@@ -792,11 +792,11 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
     } catch (e: any) { setError(e?.message || 'Не получилось загрузить картинку') } finally { setBusy(null) }
   }
   const picRow = (s: Slide) => {
-    if (design?.style !== 't_kartinka' || s.role === 'dialog') return null
+    if (!design || !estFraza(design.style) || s.role === 'dialog') return null
     const k = kolonkiOf(s), mesta: ['l' | 'r', string][] = k ? [['l', k.l], ['r', k.r]] : [['l', '']]
     return (
       <div className="space-y-2">
-        <p className="text-sm font-medium text-brand-text">Картинка на слайде</p>
+        <p className="text-sm font-medium text-brand-text">Фото на слайде</p>
         {mesta.map(([side, imya]) => (
           <div key={side} className="flex flex-wrap items-center gap-2">
             {imya && <span className="text-sm text-brand-text-secondary w-full sm:w-auto">{imya}</span>}
@@ -805,10 +805,10 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
               {s.pic?.[side] ? 'Поставить другую' : 'Поставить свою'}
               <input type="file" accept="image/*" className="sr-only" disabled={!!busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) picUpload(s.n, side, f) }} />
             </label>
-            {s.pic?.[side] && <button type="button" disabled={!!busy} onClick={() => picUpload(s.n, side, null)} className={QUIET_BTN_SM}>Вернуть рисунок</button>}
+            {s.pic?.[side] && <button type="button" disabled={!!busy} onClick={() => picUpload(s.n, side, null)} className={QUIET_BTN_SM}>Убрать</button>}
           </div>
         ))}
-        <p className="text-xs text-brand-muted">Подойдет твое фото или мем</p>
+        <p className="text-xs text-brand-muted">Можно и без фото. Подойдет свое или мем</p>
       </div>
     )
   }

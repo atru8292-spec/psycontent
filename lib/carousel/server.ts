@@ -5,7 +5,7 @@ import { fontsFor, paperDataUrl, chalkDataUrl } from './fonts'
 import { renderSlide, W, H } from './slides'
 import { fitCarousel, type DesignOptions } from './spec'
 import { PAIRS, normPair } from './pairs'
-import { STYLES, VARIANTS, DECOR_STYLES, isDecor, isTemplateStyle, parsePalette, resolvePalette, type Decor, type Palette, type TemplateStyle } from './styles'
+import { STYLES, VARIANTS, DECOR_STYLES, isDecor, isTemplateStyle, parsePalette, resolvePalette, type Decor, type Palette, type TemplateStyle , estFraza } from './styles'
 import type { SlideLayout } from './layout'
 
 export const PHOTO_BUCKET = 'user-photos'
@@ -120,7 +120,7 @@ export async function loadImages(db: SupabaseClient, b: Branding, style: Templat
 
 // Своя картинка слайда: только из папки этого человека
 export async function loadKartinki(db: SupabaseClient, userId: string, style: TemplateStyle, slide: SlideLayout): Promise<{ l: string | null; r: string | null } | null> {
-  if (style !== 't_kartinka' || !slide.pic) return null
+  if (!estFraza(style) || !slide.pic) return null
   const svoya = (p?: string | null) => (typeof p === 'string' && p.startsWith(`${userId}/`) ? photoDataUrl(db, p) : Promise.resolve(null))
   const [l, r] = await Promise.all([svoya(slide.pic.l), svoya(slide.pic.r)])
   return { l, r }

@@ -27,7 +27,7 @@ const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 const PROFANITY_RU: Record<string, string> = { no: 'без мата', light: 'иногда', free: 'как в жизни' }
 const INTENSITY_RU: Record<string, string> = { calm: 'спокойно', live: 'живо', hot: 'на эмоциях' }
 // стили для мини-обложек без узоров и мрамора (решение 17.11); рисуются с decor=none
-const CALM_STYLES: TemplateStyle[] = ['t_kartinka', 't_zametki', 't_perepiska', 't_premium']
+const CALM_STYLES: TemplateStyle[] = ['t_galochka', 't_poloviny', 't_bloknot', 't_kartochka']
 const MINI_COVER = 'Почему самое важное откладывается'
 
 type Design = { mine: { style: TemplateStyle; label: string } | null; handle: string }

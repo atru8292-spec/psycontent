@@ -81,7 +81,7 @@ for (const [m, da] of [['Как психолог часто слышу: не г�
 // две колонки: разбор, раскладка, текст обратно
 const kk = paryNaSlaydy('Слайд 1: Семь минут молчит. Я обидела? / Потом ответит.\nСлайд 2: Простой: Ой / Проработанный: Ну и ладно.\nСлайд 3: Прости\nБывает.\nПоследний слайд: Обнимаю.', ['Простой', 'Проработанный'])
 assert.equal(kk, 'Слайд 1: Простой: Семь минут молчит. Я обидела?\n\nПроработанный: Потом ответит.\nСлайд 2: Простой: Ой\n\nПроработанный: Ну и ладно.\nСлайд 3: Простой: Прости\n\nПроработанный: Бывает.\nСлайд 4: Обнимаю.')
-const kkL = fallbackLayout(parseCarouselText(kk).slides, 't_kartinka' as any)
+const kkL = fallbackLayout(parseCarouselText(kk).slides, 't_poloviny' as any)
 assert.deepEqual(kkL.map(s => !!kolonkiOf(s)), [true, true, true, false]); assert.equal(kolonkiOf(kkL[0])!.tr, 'Потом ответит.'); assert.equal(slideTextOf(kkL[0]), parseCarouselText(kk).slides[0])
 for (const k of ['karusel_prorab', 'karusel_chuvstvo']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && p.includes('без «я тоже»') && !/undefined|—/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
 
