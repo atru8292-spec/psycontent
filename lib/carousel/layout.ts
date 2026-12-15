@@ -231,6 +231,8 @@ export async function layoutWithModel(args: {
 
 // Сменили стиль при том же тексте: у пар место первого слайда зависит от стиля («Переписка» ставит ответ справа), считаем их заново
 export function paryPodStil(layout: SlideLayout[], style: TemplateStyle): SlideLayout[] {
+  // одна обложка в кавычках с подзаголовком это еще не карусель из пар
+  if (!layout.some((s, i) => i > 0 && s.role === 'pair')) return layout
   return layout.map((s, i) => {
     const t = slideTextOf(s)
     return (s.role === 'pair' || s.role === 'cover') && i < layout.length - 1 && PARA_RE.test(t) ? { ...fallbackSlide(t, i, layout.length, style), accent: s.accent, photo: s.photo } : s

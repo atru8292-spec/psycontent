@@ -303,7 +303,7 @@ export const PEREVOD_PRAVIM = new Set(['lekciya', 'sovet_konec', 'moral_konec', 
 export function paryNaSlaydy(t: string): string {
   const bloki: string[][] = []
   for (const l of String(t).replace(/\r/g, '').replace(/\*\*/g, '').split('\n')) {
-    const m = l.match(/^\s*(?:Слайд\s*\d+|Последний\s+слайд)(?:\s*\([^)\n]*\))?\s*(?:[:.]\s*|\s|$)(.*)$/iu)
+    const m = l.match(/^\s*#*\s*(?:Слайд\s*\d+(?:\s*\/\s*\d+)?|Последний\s+слайд)(?:\s*\([^)\n]*\)|\s*[,—–-]\s*последний)?\s*(?:[:.]\s*|\s|$)(.*)$/iu)
     if (m) bloki.push([m[1]])
     else if (bloki.length) bloki[bloki.length - 1].push(l)
   }
