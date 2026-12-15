@@ -1,6 +1,6 @@
 // Способы «мысли в камеру» (опыт g19, 15.12): npx tsx scripts/test-sposoby.ts. Без базы и без модели.
 import assert from 'node:assert/strict'
-import { SPOSOBY, sposobyTemy, vybratSposob, type Sposob } from '../lib/generation/zh13/sposoby'
+import { SPOSOBY, lichnyeSposoby, nelzyaTeme, sposobyTemy, svoiSposoby, vybratSposob, type Sposob } from '../lib/generation/zh13/sposoby'
 import { GRUPPY, OBSHAYA } from '../lib/anketa'
 import { prompt18 } from '../lib/generation/zh13/prompt'
 import { formatPo } from '../lib/generation/zh13/formaty'
@@ -9,26 +9,42 @@ import dannye from '../lib/generation/zh13/dannye.json'
 
 const temy = [...GRUPPY, OBSHAYA].flatMap(g => g.temy.map(t => t.tema))
 for (const t of temy) { const s = sposobyTemy(t); assert.ok(s.length >= 2 && new Set(s).size === s.length && s.every(x => SPOSOBY[x]), t) }
-// горе и апатия: не спорим, не крутим по кругу
-for (const t of ['Утрата и горе', 'Депрессия и апатия']) assert.ok(!sposobyTemy(t).some(x => x === 'spor' || x === 'krug'), t)
+const VSE = Object.keys(SPOSOBY) as Sposob[]
+for (const t of temy) assert.ok(!sposobyTemy(t).some(x => nelzyaTeme(t).includes(x)) && nelzyaTeme(t).length < 6, t)
 
-// один психолог, одна тема подряд: способы чередуются и все подходящие пройдены
-for (const t of ['Перфекционизм', 'Ревность', 'Утрата и горе', 'Своя тема про котов']) {
-  const bylo: { tema: string; sposob: Sposob }[] = []
-  for (let i = 0; i < 6; i++) bylo.unshift({ tema: t, sposob: vybratSposob(t, 'u1', bylo)! })
-  const ryad = bylo.map(x => x.sposob).reverse()
-  ryad.slice(1).forEach((x, i) => assert.notEqual(x, ryad[i], `${t}: ${ryad}`))
-  assert.equal(new Set(ryad).size, sposobyTemy(t).length, `${t}: ${ryad}`)
+// психолог пишет 60 текстов по кругу тем: свои способы около 7 из 10, запрещенного теме нет, тройных повторов не больше, чем нужно
+type T = { tema: string; sposob: Sposob }
+const blog = (manera: string[], temyP: string[], n = 60, id = 'u', lichno = {}) => {
+  const p: T[] = []
+  for (let i = 0; i < n; i++) { const tema = temyP[i % temyP.length]; p.unshift({ tema, sposob: vybratSposob(tema, id, p.slice(0, 30), { manera, lichno })! }) }
+  return p.reverse()
 }
-// разные темы подряд: соседние тексты не одним способом
-const p: { tema: string; sposob: Sposob }[] = []
-for (let i = 0; i < 40; i++) p.unshift({ tema: temy[i % temy.length], sposob: vybratSposob(temy[i % temy.length], 'u2', p)! })
-p.slice(1).forEach((x, i) => assert.notEqual(x.sposob, p[i].sposob))
-const dolya = p.reduce<Record<string, number>>((o, x) => ({ ...o, [x.sposob]: (o[x.sposob] || 0) + 1 }), {})
-assert.ok(Object.keys(dolya).length === 6 && Math.max(...Object.values(dolya)) <= 16, JSON.stringify(dolya))
-// разные психологи на одной теме начинают с разного
-assert.ok(new Set(Array.from({ length: 30 }, (_, i) => vybratSposob('Перфекционизм', `x${i}`, []))).size >= 3)
-assert.equal(vybratSposob(null, 'u', []), null)
+const TEMY = ['Перфекционизм', 'Ревность', 'Тревога и накручивание', 'Мамы и взрослые дочери', 'Выгорание', 'Переедание и срывы', 'Обида']
+for (const m of [['pryamo'], ['berezhno'], ['ironiya'], ['obyasnyayu'], ['posvoyski'], ['ironiya', 'posvoyski'], ['berezhno', 'pryamo'], []]) for (const id of ['a', 'b', 'c']) {
+  const svoi = svoiSposoby(m), p = blog(m, TEMY, 60, id), d = p.filter(x => svoi.includes(x.sposob)).length / p.length
+  assert.equal(svoi.length, 2); assert.ok(d >= 0.6 && d <= 0.8, `${m} ${id}: свои ${d}`)
+  assert.ok(new Set(p.map(x => x.sposob)).size >= 4, `${m}: мало разных`)
+  for (let i = 3; i < p.length; i++) assert.ok(!(p[i].sposob === p[i - 1].sposob && p[i].sposob === p[i - 2].sposob && p[i].sposob === p[i - 3].sposob), `${m}: четыре подряд`)
+}
+assert.deepEqual(svoiSposoby(['pryamo']), ['spor', 'drugoy']); assert.deepEqual(svoiSposoby(['berezhno', 'pryamo']), ['vina', 'spor'])
+
+// тема важнее манеры: прямой психолог про горе не спорит, даже если спор его способ
+for (const x of blog(['pryamo', 'ironiya'], ['Утрата и горе'], 20)) assert.ok(['vina', 'obyasnit'].includes(x.sposob), x.sposob)
+for (const t of temy) for (const x of blog(['pryamo', 'ironiya'], [t], 8)) assert.ok(!nelzyaTeme(t).includes(x.sposob), `${t}: ${x.sposob}`)
+
+// реакции: две «Не совсем» без плюса убирают способ, устойчивая удача делает чужой способ своим, одна не делает
+const R = (sposob: string, x: object, n = 1) => Array.from({ length: n }, () => ({ sposob, ...x }))
+const ne = lichnyeSposoby(R('spor', { verdict: 'not_like', reasons: ['слишком умно'] }, 2))
+assert.equal(ne.spor, -4); assert.ok(!svoiSposoby(['pryamo'], ne).includes('spor') && blog(['pryamo'], TEMY, 30, 'u', ne).every(x => x.sposob !== 'spor'))
+assert.ok(!lichnyeSposoby(R('spor', { verdict: 'not_like', reasons: ['не та тема'] }, 2)).spor)
+assert.deepEqual(svoiSposoby(['pryamo'], lichnyeSposoby(R('krug', { opublikovan: true }))), ['spor', 'drugoy'])
+assert.ok(svoiSposoby(['pryamo'], lichnyeSposoby(R('krug', { opublikovan: true }, 3))).includes('krug'))
+assert.deepEqual(lichnyeSposoby([...R('vina', { opublikovan: true, skopirovan: true }), ...R('vina', { skopirovan: true }), ...R('net', { opublikovan: true }), ...R(null as any, { opublikovan: true })]), { vina: 3 })
+// все способы не зашли: все равно что-то выбираем, но не запрещенное теме
+const vseNe = Object.fromEntries(VSE.map(k => [k, -4])); assert.ok(['vina', 'obyasnit'].includes(vybratSposob('Утрата и горе', 'u', [], { lichno: vseNe })!))
+assert.equal(vybratSposob(null, 'u', []), null); assert.ok(vybratSposob('Своя тема про котов', 'u', []))
+// у разных психологов одной манеры на одной теме начало разное
+assert.ok(new Set(Array.from({ length: 30 }, (_, i) => vybratSposob('Перфекционизм', `x${i}`, [], { manera: ['berezhno'] }))).size === 2)
 
 // задание: с способом нет общей строки «что происходит со временем», у третьего лица своя строка про зрителя
 process.env.ZH13_OPYT = 'g15,g16,g17,g18,g19'
@@ -49,4 +65,5 @@ for (let i = 0; i < o.length; i++) for (let j = 0; j < i; j++) {
   let n = 0; for (const w of o[i].s) if (o[j].s.has(w)) n++
   assert.ok(n / m <= .6, `повтор: ${o[i].id} и ${o[j].id}`)
 }
-console.log('способы: все проверки прошли; доли на 40 текстах', dolya)
+console.log('способы: все проверки прошли')
+if (process.argv.includes('--pokazat')) for (const m of [['pryamo'], ['berezhno'], ['ironiya']]) console.log(m[0], blog(m, TEMY, 12).map(x => `${x.tema}: ${SPOSOBY[x.sposob].imya}`))

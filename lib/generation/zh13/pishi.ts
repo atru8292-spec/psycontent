@@ -23,7 +23,7 @@ import { predstavlenie } from './predstavlenie'
 import { vybratHod, vybratRamku } from './hody'
 import { ozvuchit, type Ozvuchka } from './ozvuchka'
 import { opyt, spisokOpytov } from './opyt'
-import { vybratSposob, type Sposob } from './sposoby'
+import { lichnyeSposoby, vybratSposob, type Sposob } from './sposoby'
 import { opytyCheloveka, sOpytami } from './opyt-kontekst'
 import { podpisZadanie, podpisBlok } from './podpis'
 import { perepisatFrazy, perepisatPodpis, type Perepis } from './perepis'
@@ -91,6 +91,18 @@ export function sobirVPodpis(podpis: string, smert: boolean): string {
 }
 export const KARUSELI_CHASTO = ['carousel_spisok_priznakov', 'carousel_odna_shema', 'carousel_yarlyk', 'carousel_istoriya_dialog']
 export const KARUSELI_INOGDA = ['carousel_perevod', 'carousel_govoryu_slyshit', 'carousel_nabor_imena', 'carousel_lestnica', 'carousel_cepochka', 'carousel_spor', 'carousel_golos_iznutri']
+// способ «мысли в камеру» (опыт g19): свои по манере и реакциям, остальные изредка. Скопированные тексты лежат в zh13_kachestvo;
+// не прочитались за 3 с: выбираем без них
+async function sposobDlya(db: SupabaseClient, userId: string, tema: string | null, rows: Proshloe[], man?: string[]): Promise<Sposob | null> {
+  const ids = rows.filter(r => r.z.sposob).map(r => r.id)
+  const kop = new Set<string>()
+  if (ids.length) {
+    const q = await db.from('zh13_kachestvo').select('post_id, deystviya').eq('user_id', userId).in('post_id', ids).abortSignal(AbortSignal.timeout(3000))
+    for (const x of q.data || []) if (Number((x.deystviya as any)?.copy) > 0) kop.add(x.post_id)
+  }
+  const lichno = lichnyeSposoby(rows.map(r => ({ sposob: r.z.sposob, opublikovan: r.opublikovan, izbrannoe: r.izbrannoe, verdict: r.verdict, reasons: r.reasons, skopirovan: kop.has(r.id) })))
+  return vybratSposob(tema, userId, rows.map(r => r.z), { manera: man, lichno })
+}
 type Proshloe = { id: string; created_at: string; topic: string | null; group_id: string | null; z: any; opublikovan?: boolean; izbrannoe?: boolean; verdict?: unknown; reasons?: unknown }
 
 export async function istoriya(db: SupabaseClient, userId: string): Promise<{ n: number; rows: Proshloe[] }> {
@@ -556,7 +568,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka, rubrika: z.rubrika && z.formatKod === f.kod ? z.rubrika : null, privychka, mnenie: g16() ? g16SMneniem(g15Klyuch) : true, ekspert: g16() ? g16Ekspertom(g15Klyuch, f.kod) : false, sfera: g16() && !g17() ? g16Sfera(g15Klyuch, tema || mysl || '') : null, podpisVopros: g16() ? g16PodpisSVoprosom(g15Klyuch) : undefined })
   // g18: «мысль в камеру» коротким заданием (prompt18) и одной чисткой «убери ИИ-маркеры и кальки»
   // g19: что текст делает с мыслью, по теме и по кругу (sposoby.ts); opts.sposob только у прогонов
-  const sposob = g18() && opyt('g19') && f.kod === 'mysl' && !mysl && !smert ? opts?.sposob || vybratSposob(tema, userId, rows.map(r => r.z)) : null
+  const sposob = g18() && opyt('g19') && f.kod === 'mysl' && !mysl && !smert ? opts?.sposob || await sposobDlya(db, userId, tema, rows, avtor.manera) : null
   const p18 = g18() && G18_FORMATY.has(f.kod) ? prompt18(avtor, { sposob, podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: null, scena: null, smert } as any) : null
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
