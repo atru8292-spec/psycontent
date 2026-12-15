@@ -27,7 +27,7 @@ export function suggestStyles(text: string, tone: ToneHints = {}): TemplateStyle
   // устройство текста важнее тона: разговор просится в переписку, фразы с переводом в словарь, пункты в заметки
   if (dialog) add('t_perepiska', 't_stikery')
   // две колонки: половины показывают разницу сильнее всего
-  if (body.some(b => /^(?:Простой|Как говорю):/.test(b))) add('t_poloviny', 't_soobshchenie', 't_kartochka')
+  if (body.some(b => /^(?:Простой|Как говорю):/m.test(b))) add('t_poloviny', 't_soobshchenie', 't_kartochka')
   if (pairs >= 2) add('t_galochka', 't_poloviny', 't_soobshchenie')
   if (quoteCover) add('t_perepiska')
   if (lists >= 1) add('t_zametki')

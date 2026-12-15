@@ -301,6 +301,8 @@ export const prostayaPodpis = (profile: any): string => { const i = imyaDlyaPodp
 export const PEREVOD_PRAVIM = new Set(['lekciya', 'sovet_konec', 'moral_konec', 'yarlyk', 'knizhno', 'ne_a', 'tam_gde', 'shtamp', 'tehnika', 'detstvo', 'sovet_shablon', 'kopiya_zhizni', 'sposob'])
 // «Совет и как на деле»: ответ модели в слайды-пары. Пустая строка между советом и ответом держит раскладку пары (lib/carousel/layout.ts)
 const METKI: Record<string, [string, string]> = { karusel_prorab: ['Простой', 'Проработанный'], karusel_chuvstvo: ['Как говорю', 'Что чувствую'] }
+// Что за карусель, человек должен понять с обложки (Арина 15.12: «сути не понятно»): тему называет модель, вторую строку ставит код
+const O_CHEM: Record<string, string> = { Простой: 'Что думает простой человек, а что проработанный', 'Как говорю': 'Что говорю вслух и что на самом деле чувствую' }
 // metki: две колонки, на слайде «Простой: ...» и через пустую строку «Проработанный: ...» (lib/carousel/para-razbor.ts)
 export function paryNaSlaydy(t: string, metki?: [string, string]): string {
   const bloki: string[][] = []
@@ -311,14 +313,17 @@ export function paryNaSlaydy(t: string, metki?: [string, string]): string {
   }
   const gotovo = bloki.map(b => b.join('\n').trim()).filter(Boolean)
   if (gotovo.length < 3) return String(t) // меток не нашли: пусть разбирает обычный путь, текст не теряем
-  return gotovo.map((b, i) => `Слайд ${i + 1}: ${(metki ? kolonki(b, metki) : para(b)) || b}`).join('\n')
+  const oblozhka = (b: string) => `${b.split(/\n|\s+\/\s+/)[0].trim().replace(/[.]$/u, '')}\n${O_CHEM[metki![0]]}`
+  return gotovo.map((b, i) => `Слайд ${i + 1}: ${(metki && !i && !kolonki(b, metki) ? oblozhka(b) : metki ? kolonki(b, metki) : para(b)) || b}`).join('\n')
 }
 function kolonki(b: string, [l, r]: [string, string]): string | null {
   const chisto = (x: string, m: string) => x.replace(new RegExp(`^\\s*${m}\\s*[:.—–-]\\s*`, 'iu'), '').replace(/\s*\n\s*/g, ' ').trim()
   const kuski = b.includes(' / ') ? b.split(/\s+\/\s+/) : b.split(/\n+/)
-  if (kuski.length !== 2) return null
-  const a = chisto(kuski[0], l), c = chisto(kuski[1], r)
-  return a && c ? `${l}: ${a}\n\n${r}: ${c}` : null
+  // три куска: ситуация, слева, справа. Без ситуации (два куска) слайд тоже собирается
+  if (kuski.length !== 2 && kuski.length !== 3) return null
+  const sit = kuski.length === 3 ? chisto(kuski[0], 'Ситуация').replace(/[.]$/u, '') : '', [x, y] = kuski.slice(-2)
+  const a = chisto(x, l), c = chisto(y, r)
+  return a && c ? `${sit ? `${sit}\n` : ''}${l}: ${a}\n\n${r}: ${c}` : null
 }
 // «совет» и ответ: разделитель бывает «/», тире, перенос строки или просто пробел после закрывающей кавычки
 function para(b: string): string | null {

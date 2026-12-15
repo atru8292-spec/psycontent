@@ -1,4 +1,5 @@
 // Находки ревью 15.12 перед выкаткой нового генератора: npx tsx scripts/test-revyu15.ts. Без базы и без модели.
+import { suggestStyles } from '../lib/carousel/suggest'
 import assert from 'node:assert/strict'
 import { formatPo, formatG16, HUK_TEKST } from '../lib/generation/zh13/formaty'
 import { prompt13, prompt19, prompt19f, TYAZHELO, ZHIVYE_PEREVODY } from '../lib/generation/zh13/prompt'
@@ -83,6 +84,14 @@ const kk = paryNaSlaydy('Слайд 1: Семь минут молчит. Я об
 assert.equal(kk, 'Слайд 1: Простой: Семь минут молчит. Я обидела?\n\nПроработанный: Потом ответит.\nСлайд 2: Простой: Ой\n\nПроработанный: Ну и ладно.\nСлайд 3: Простой: Прости\n\nПроработанный: Бывает.\nСлайд 4: Обнимаю.')
 const kkL = fallbackLayout(parseCarouselText(kk).slides, 't_poloviny' as any)
 assert.deepEqual(kkL.map(s => !!kolonkiOf(s)), [true, true, true, false]); assert.equal(kolonkiOf(kkL[0])!.tr, 'Потом ответит.'); assert.equal(slideTextOf(kkL[0]), parseCarouselText(kk).slides[0])
+// обложка называет положение, на слайде сверху ситуация (Арина 15.12: «сути не понятно»)
+const ko = paryNaSlaydy('Слайд 1: Когда он долго не отвечает.\nСлайд 2: Молчит три часа / Все, я ему надоела. / Ответит.\nСлайд 3: Ситуация: Пришло «понятно»\nПростой: Что я сделала?\nПроработанный: Понятно ему.\nСлайд 4: Обнимаю.', ['Простой', 'Проработанный'])
+assert.equal(ko, 'Слайд 1: Когда он долго не отвечает\nЧто думает простой человек, а что проработанный\nСлайд 2: Молчит три часа\nПростой: Все, я ему надоела.\n\nПроработанный: Ответит.\nСлайд 3: Пришло «понятно»\nПростой: Что я сделала?\n\nПроработанный: Понятно ему.\nСлайд 4: Обнимаю.')
+for (const st of ['t_volna', 't_perepiska'] as const) {
+  const L = fallbackLayout(parseCarouselText(ko).slides, st); assert.deepEqual(L.map(s => kolonkiOf(s)?.sit ?? null), [null, 'Молчит три часа', 'Пришло «понятно»', null]); assert.equal(L[0].big, 'Когда он долго не отвечает')
+  assert.equal(slideTextOf(L[1]), parseCarouselText(ko).slides[1]); assert.deepEqual(paryPodStil(L, 't_ramka').map(s => kolonkiOf(s)?.tr ?? null), [null, 'Ответит.', 'Понятно ему.', null])
+}
+assert.equal(suggestStyles(ko)[0], 't_poloviny')
 for (const k of ['karusel_prorab', 'karusel_chuvstvo']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && p.includes('без «я тоже»') && !/undefined|—/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
 
 // на сайте пустой список почт не включает опыт никому

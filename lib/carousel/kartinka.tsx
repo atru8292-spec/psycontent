@@ -28,15 +28,25 @@ function nabor(t: string, sh: Sh, w: number, h: number, min: number, max: number
   const f = { ...sh, lh: LH, paraGap: 0.35 }
   const ws = paragraphs(t).map(p => p.split(/\s+/))
   const korotkoe = (x: string) => /^[«(]?[а-яёa-z]{1,3}$/iu.test(x)
+  // обрубок: строка посередине короче 40% ширины. Если кегль чуть меньше (до 15%) дает их меньше, берем его
+  let luchshiy: { b: Nabor; n: number } | null = null, pervyy = 0
   for (let size = max; ; size -= 2) {
     const paras = ws.map(x => greedy(x, f, size, w)).map(ls => {
-      for (let i = 0; i < ls.length - 1; i++) { const z = ls[i][ls[i].length - 1]; if (ls[i].length > 1 && korotkoe(z) && measure([z, ...ls[i + 1]].join(' '), f, size) <= w) { ls[i].pop(); ls[i + 1].unshift(z) } }
+      for (let i = 0; i < ls.length - 1; i++) for (;;) { const z = ls[i][ls[i].length - 1]; if (!(ls[i].length > 1 && korotkoe(z) && measure([z, ...ls[i + 1]].join(' '), f, size) <= w)) break; ls[i].pop(); ls[i + 1].unshift(z) }
       return ls
     })
     const lines = paras.reduce((n, p) => n + p.length, 0)
     const height = lines * size * LH + Math.max(0, paras.length - 1) * Math.round(size * 0.35)
     const shir = Math.max(0, ...paras.flat().map(l => measure(l.join(' '), f, size)))
-    if ((height <= h && shir <= w) || size <= min) return { paras, size, height, width: Math.min(w, shir), lines, longWord: false, sh }
+    const vlez = (height <= h && shir <= w) || size <= min
+    if (luchshiy && (!vlez || size < pervyy * 0.85)) return luchshiy.b
+    if (!vlez) continue
+    const n = paras.reduce((q, ls) => q + ls.slice(0, -1).filter(l => measure(l.join(' '), f, size) < w * 0.4).length, 0)
+    const b: Nabor = { paras, size, height, width: Math.min(w, shir), lines, longWord: false, sh }
+    if (!n) return b
+    pervyy = pervyy || size
+    if (!luchshiy || n < luchshiy.n) luchshiy = { b, n }
+    if (size <= min) return luchshiy.b
   }
 }
 // marker: последняя строка подсвечена полосой, там обычно и стоит удар. polosa: каждая строка на своей полоске (ярлык)
@@ -189,27 +199,47 @@ function ParaSlide(c: KartinkaCtx, sovet: string, otvet: string): ReactElement {
   ]}</List>
 }
 
-// Две реакции: сверху длинное и нервное, снизу короткое и крупное на цвете
+// Линия вместо картинки: слева клубок или колючая линия, справа ровная. Рисует код, на каждом слайде чуть другая
+function liniya(vid: 'klubok' | 'rovno' | 'kolyuchaya' | 'serdce', w: number, h: number, n: number): string {
+  const p: string[] = [], f = n * 1.37
+  if (vid === 'klubok') for (let i = 0; i <= 260; i++) {
+    const t = i / 260, a = t * Math.PI * 2, vn = Math.min(1, Math.min(t, 1 - t) * 7)
+    p.push(`${(w * (0.5 + (t - 0.5) * (1 - vn) + vn * (0.27 * Math.sin(5 * a + f) + 0.12 * Math.sin(8 * a + f * 2)))).toFixed(1)} ${(h * (0.5 + vn * (0.3 * Math.cos(4 * a + f) + 0.17 * Math.sin(7 * a)))).toFixed(1)}`)
+  }
+  else if (vid === 'rovno') for (let i = 0; i <= 60; i++) p.push(`${((i / 60) * w).toFixed(1)} ${(h * (0.5 + 0.1 * Math.sin((i / 60) * Math.PI * 2 + f))).toFixed(1)}`)
+  else if (vid === 'kolyuchaya') for (let i = 0; i <= 12; i++) p.push(`${((i / 12) * w).toFixed(1)} ${(h * (0.5 + (i % 2 ? 1 : -1) * (i && i < 12 ? 0.2 + 0.2 * Math.abs(Math.sin(i * 2.1 + f)) : 0.04))).toFixed(1)}`)
+  else for (let i = 0; i <= 60; i++) { const a = (i / 60) * Math.PI * 2, r = h / 36; p.push(`${(h / 2 + r * 16 * Math.sin(a) ** 3).toFixed(1)} ${(h * 0.46 - r * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))).toFixed(1)}`) }
+  return `M${p.join(' L')}`
+}
+
+// Одна ситуация, две реакции рядом: сверху ситуация, под ней на светлом две колонки (Арина 15.12: без ситуации «сути не понятно»)
 function KolonkiSlide(c: KartinkaCtx, q: NonNullable<ReturnType<typeof kolonkiOf>>): ReactElement {
-  const G = shrift(c, true), fl = c.kartinki?.l, fr = c.kartinki?.r, korotko = q.tr.length < 34
-  const k0 = cveta(c, 'svetlyy'), k = { ...k0, list: k0.bg }, listik = c.style === 't_kartochka' || ['t_soobshchenie', 't_bloknot', 't_pyatna', 't_ramka'].includes(c.style), vol = c.style === 't_volna'
-  const naBg = tiho(naCvete(k0.bg, c.pal.text), k0.bg)
-  const metka = (t: string, x: number, y: number, col: string, key: string) => <div key={key} style={{ position: 'absolute', left: x, top: y, display: 'flex', fontSize: 46, lineHeight: 1.2, color: col }}>{t}</div>
-  // блоки: у карточки, сообщения и блокнота два отдельных листа, у остальных слайд пополам
-  const otst = listik ? 56 : 0, verh = listik ? 140 : 0, hv = listik ? (korotko ? 600 : 530) : (korotko ? 760 : 660), yn = listik ? verh + hv + 28 : hv, hn = (listik ? H - 72 : H) - yn
-  const px = listik ? 112 : X, pw = W - px * 2, yt = listik ? verh + 50 : VERH, wf = 290
-  const fon = listik ? k0.svet : k0.bg, ink = naCvete(fon, c.pal.text) === '#FFFFFF' && contrast(c.pal.text, fon) >= 4.5 ? c.pal.text : contrast(c.pal.text, fon) >= 4.5 ? c.pal.text : naCvete(fon, c.pal.text)
-  const a = nabor(q.tl, G, fl ? pw - wf - 36 : pw, yn - yt - 84 - 56, 42, 86), b = nabor(q.tr, G, fr ? pw - wf - 36 : pw, hn - 64 - 84 - 60, 42, korotko ? 164 : 96)
-  const r = c.style === 't_soobshchenie' ? 56 : c.style === 't_bloknot' ? 18 : c.style === 't_ramka' ? 6 : 56
-  const bez = { ...c, style: (listik && c.style !== 't_pyatna' ? 't_galochka' : c.style) as TemplateStyle }, kv = vol ? { ...k, uzor: [k.akc, k.akc] as [string, string] } : k
-  return <List c={bez} k={kv} shapka={naBg} yv={vol ? yn - 20 : undefined}>{[
-    listik ? <div key="v" style={{ position: 'absolute', left: otst, top: verh, width: W - otst * 2, height: hv, background: fon, borderRadius: r, ...(c.style === 't_soobshchenie' ? { borderBottomLeftRadius: 10 } : {}), display: 'flex' }} /> : null,
-    vol ? null : <div key="n" style={{ position: 'absolute', left: otst, top: yn, width: W - otst * 2, height: hn, background: k.akc, borderRadius: listik ? r : 0, ...(c.style === 't_soobshchenie' ? { borderBottomRightRadius: 10 } : {}), display: 'flex' }} />,
-    metka(q.l, px, yt, tiho(ink, fon), 'ml'), metka(q.r, px, yn + 56, tiho(k.naAkc, k.akc), 'mr'),
-    <Tekst key="a" b={a} x={px} y={yt + 82} color={ink} />,
-    <Tekst key="b" b={b} x={px} y={yn + 56 + 82} color={k.naAkc} />,
-    fl ? <Foto key="fl" src={fl} x={W - px - wf} y={yt + 82} w={wf} h={Math.min(390, yn - yt - 82 - 50)} r={24} /> : null,
-    fr ? <Foto key="fr" src={fr} x={W - px - wf} y={yn + 138} w={wf} h={Math.min(390, hn - 138 - 60)} r={24} /> : null,
+  const G = shrift(c, true), T = shrift(c, false), P = podlozhka(c.style), fl = c.kartinki?.l, fr = c.kartinki?.r, smeh = q.l === 'Простой'
+  const k = cveta(c, 'svetlyy'), karty = c.style === 't_soobshchenie' || c.style === 't_pyatna', pol = c.style === 't_poloviny', vol = c.style === 't_volna'
+  const s = q.sit ? nabor(q.sit, G, P.w, 250, 54, 92) : null, hs = s ? s.height + 64 : 0, niz = P.y + P.h, yc = P.y + hs
+  const fl0 = karty ? k.svet : k.list, fr0 = karty || pol ? ton(k.list, c.pal.accent, 0.26, k.ink) : k.list
+  const pad = karty ? 36 : 0, zaz = karty ? 24 : 64, cw = (P.w - zaz) / 2, tw = cw - pad * 2, xr = P.x + cw + zaz, yt = yc + (karty ? 40 : pol ? 48 : 0)
+  // рисунок внизу колонок на одной высоте; свое фото встает на его место
+  const hr = fl || fr ? 320 : 250, yr = niz - hr - (karty ? 40 : 0), hT = yr - yt - 96 - 36
+  const a = nabor(q.tl, T, tw, hT, 38, 66), b = nabor(q.tr, G, tw, hT, 38, 80)
+  const inkL = contrast(k.ink, fl0) >= 4.5 ? k.ink : naCvete(fl0, c.pal.text)
+  const yar = c.style === 't_yarlyk', plashka = (t: string, x: number, zal: boolean, key: string) => (
+    <div key={key} style={{ position: 'absolute', left: x, top: yt, height: 62, padding: '0 22px', display: 'flex', alignItems: 'center', borderRadius: yar || c.style === 't_ramka' ? 4 : 31, fontSize: 34, fontWeight: 700, background: zal ? k.akc : 'transparent', color: zal ? k.naAkc : inkL, border: `3px solid ${zal ? k.akc : mix(fl0, inkL, 0.4)}` }}>{t}</div>)
+  const risunok = (vid: Parameters<typeof liniya>[0], x: number, col: string, key: string) => (
+    <svg key={key} width={tw} height={hr} viewBox={`0 0 ${tw} ${hr}`} style={{ position: 'absolute', left: x, top: yr }}><path d={liniya(vid, tw - 12, hr, c.slide.n)} transform="translate(6 0)" fill="none" stroke={col} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" /></svg>)
+  const liL = mix(fl0, inkL, 0.55), liR = contrast(c.pal.accent, fr0) >= 2 ? c.pal.accent : k.ink
+  return <List c={c} k={k} shapka={tiho(naCvete(k.bg, c.pal.text), k.bg)} yv={vol ? yr - 40 : undefined}>{[
+    pol ? <div key="f" style={{ position: 'absolute', left: W / 2, top: yc, width: W / 2, height: H - yc, background: fr0, display: 'flex' }} /> : null,
+    pol ? <div key="g" style={{ position: 'absolute', left: 0, top: yc, width: W, height: 4, background: mix(k.list, k.ink, 0.2), display: 'flex' }} /> : null,
+    karty ? <div key="kl" style={{ position: 'absolute', left: P.x, top: yc, width: cw, height: niz - yc, background: fl0, borderRadius: 48, ...(c.style === 't_soobshchenie' ? { borderBottomLeftRadius: 8 } : {}), display: 'flex' }} /> : null,
+    karty ? <div key="kr" style={{ position: 'absolute', left: xr, top: yc, width: cw, height: niz - yc, background: fr0, borderRadius: 48, ...(c.style === 't_soobshchenie' ? { borderBottomRightRadius: 8 } : {}), display: 'flex' }} /> : null,
+    !karty && !pol ? <div key="d" style={{ position: 'absolute', left: P.x + P.w / 2 - 2, top: yc, width: 3, height: niz - yc, background: mix(k.list, k.ink, 0.22), display: 'flex' }} /> : null,
+    s ? <Tekst key="s" b={s} x={P.x} y={P.y} w={P.w} centr={centrOf(c)} color={k.ink} /> : null,
+    plashka(q.l, P.x + pad, false, 'ml'), plashka(q.r, xr + pad, true, 'mr'),
+    <Tekst key="a" b={a} x={P.x + pad} y={yt + 96} color={inkL} />,
+    <Tekst key="b" b={b} x={xr + pad} y={yt + 96} color={k.ink} />,
+    fl ? <Foto key="fl" src={fl} x={P.x + pad} y={yr} w={tw} h={hr} r={24} /> : risunok(smeh ? 'klubok' : 'kolyuchaya', P.x + pad, liL, 'rl'),
+    fr ? <Foto key="fr" src={fr} x={xr + pad} y={yr} w={tw} h={hr} r={24} /> : risunok(smeh ? 'rovno' : 'serdce', xr + pad, liR, 'rr'),
   ]}</List>
 }
 
