@@ -572,7 +572,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const sposob = g19 && !mysl && !smert ? opts?.sposob || await sposobDlya(db, userId, tema, rows, avtor.manera) : null
   // та же короткая основа для «Сценки» и «Перевожу» (пробуем 15.12)
   const g19f = g18() && opyt('g19') && FORMATY19.has(f.kod)
-  const p18 = g19f ? prompt19f(avtor, { ...({} as any), seedPar: seedIz(`${g15Klyuch}|${rows.length}`), f, tema, mysl, primery, obrazcy, smert }) : g19 ? prompt19(avtor, { ...({} as any), sposob, f, tema, mysl, primery, obrazcy, smert, mnenie: g16SMneniem(g15Klyuch) })
+  const p18 = g19f ? prompt19f(avtor, { ...({} as any), f, tema, mysl, primery, obrazcy, smert }) : g19 ? prompt19(avtor, { ...({} as any), sposob, f, tema, mysl, primery, obrazcy, smert, mnenie: g16SMneniem(g15Klyuch) })
     : g18() && G18_FORMATY.has(f.kod) ? prompt18(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: null, scena: null, smert } as any) : null
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {

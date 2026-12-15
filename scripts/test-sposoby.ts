@@ -6,7 +6,7 @@ import { GLAVNYE } from '../lib/generation/zh13/stroki-glavnye'
 import { NEPONYATNYE } from '../lib/generation/zh13/stroki-krome'
 import { g15Obrazcy, g17Situacii, g19Podpis } from '../lib/generation/zh13/g15'
 import { dlyaAvto } from '../lib/generation/zh13/smes'
-import { prompt18, prompt19, prompt19f, FORMATY19, primeryYazyka } from '../lib/generation/zh13/prompt'
+import { prompt18, prompt19, prompt19f, FORMATY19 } from '../lib/generation/zh13/prompt'
 import { formatPo } from '../lib/generation/zh13/formaty'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
 import { pometitLekciyu, pometitRodVrazboy } from '../lib/generation/zh13/pometki'
@@ -101,12 +101,7 @@ for (const t of [f19('scenka', 'mozhno'), f19('perevod', 'net')]) { assert.ok(!/
 // «Перевожу»: одно задание всем, образцы только настоящие переводы
 assert.ok(['net', 'mozhno'].every(m => f19('perevod', m).includes('дома на кухне') && f19('perevod', m).includes('сериальчики') && !f19('perevod', m).includes('1) Первый')))
 
-for (let n = 0; n < 60; n++) {
-  const bez = primeryYazyka(n, false), s2 = primeryYazyka(n, true)
-  assert.ok(new Set(bez).size === 3 && bez.every(Boolean) && s2.every(Boolean) && !bez.join().includes('хуев'))
-}
-assert.ok(new Set(Array.from({ length: 60 }, (_, n) => primeryYazyka(n, true).join())).size > 10 && Array.from({ length: 60 }, (_, n) => primeryYazyka(n, true).join()).some(x => x.includes('с охуевшего')))
-assert.ok(!f19('perevod', 'net').includes('YAZYK'))
+assert.ok(f19('perevod', 'net').includes('Язык придумай') && !/YAZYK|обнаглевш|охуевш/.test(f19('perevod', 'mozhno')))
 for (const [tema, da] of [['Стареющие родители и уход за ними', false], ['Ревность', true], ['Мамы и взрослые дочери', true]] as const) assert.equal(dlyaAvto(formatPo('perevod')!, { fakty: false, scena: false, tema }), da, tema)
 
 // голос лектора: метим свое, живых почти не трогаем, реплики в кавычках не смотрим
