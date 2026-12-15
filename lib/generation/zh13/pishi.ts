@@ -6,14 +6,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import dannye from './dannye.json'
 import { callModel } from '../ai'
-import { g15, g15Obrazcy, g15KusokPosta, g15Privychka, g16, g16SMneniem, g16Ekspertom, g16Sfera, g16PodpisSVoprosom, g16Predstavlenie, g17, g17Situacii, g18, G18_FORMATY, g18Chistka, g18Dosmotr } from './g15'
+import { g15, g15Obrazcy, g15KusokPosta, g15Privychka, g16, g16SMneniem, g16Ekspertom, g16Sfera, g16PodpisSVoprosom, g16Predstavlenie, g19Podpis, g17, g17Situacii, g18, G18_FORMATY, g18Chistka, g18Dosmotr } from './g15'
 import { buildAuthorSettings, emotionText, istoriiOSebe } from '../settings'
 import { toneText } from '../tone'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
 import { FORMATY, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
 import { oporyPsihologa, vybratOporu } from './opory'
-import { prompt13, prompt18, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
+import { prompt13, prompt18, prompt19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
 import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
@@ -404,7 +404,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const nedavnieObr = new Set<string>(rows.slice(0, 3).flatMap(r => r.z.obrazcy || []))
   // образцы и живой кусок по кругу со своим сдвигом у каждого психолога (27.11): от одного n у всех новых выходили одни и те же
   const g15Klyuch = `${userId}|${tema || mysl || ''}|${f.kod}`
-  const obrazcy = (g15() && g15Obrazcy(f, g15Klyuch)) || podobrat(f, tema || mysl || '', tema ? situaciiTemy(tema) : [], (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), n + sdvig, nedavnieObr, avtor.manera)
+  const obrazcy = (g15() && g15Obrazcy(f, g15Klyuch, !(g18() && opyt('g19')) || avtor.mat === 'tochechno' || avtor.mat === 'mozhno')) || podobrat(f, tema || mysl || '', tema ? situaciiTemy(tema) : [], (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), n + sdvig, nedavnieObr, avtor.manera)
   const kuski = D.kuski[f.vid]
   const kusok0 = kuski[(n + sdvig) % kuski.length]
   // опыт g15: у поста кусок ритма из живого поста (wolica 3/5 и evidence 5 сами похожи на нейросеть)
@@ -568,8 +568,10 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka, rubrika: z.rubrika && z.formatKod === f.kod ? z.rubrika : null, privychka, mnenie: g16() ? g16SMneniem(g15Klyuch) : true, ekspert: g16() ? g16Ekspertom(g15Klyuch, f.kod) : false, sfera: g16() && !g17() ? g16Sfera(g15Klyuch, tema || mysl || '') : null, podpisVopros: g16() ? g16PodpisSVoprosom(g15Klyuch) : undefined })
   // g18: «мысль в камеру» коротким заданием (prompt18) и одной чисткой «убери ИИ-маркеры и кальки»
   // g19: что текст делает с мыслью, по теме и по кругу (sposoby.ts); opts.sposob только у прогонов
-  const sposob = g18() && opyt('g19') && f.kod === 'mysl' && !mysl && !smert ? opts?.sposob || await sposobDlya(db, userId, tema, rows, avtor.manera) : null
-  const p18 = g18() && G18_FORMATY.has(f.kod) ? prompt18(avtor, { sposob, podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: null, scena: null, smert } as any) : null
+  const g19 = g18() && opyt('g19') && f.kod === 'mysl'
+  const sposob = g19 && !mysl && !smert ? opts?.sposob || await sposobDlya(db, userId, tema, rows, avtor.manera) : null
+  const p18 = g19 ? prompt19(avtor, { ...({} as any), sposob, f, tema, mysl, primery, obrazcy, smert, mnenie: g16SMneniem(g15Klyuch) })
+    : g18() && G18_FORMATY.has(f.kod) ? prompt18(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: null, scena: null, smert } as any) : null
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
       const ms = Math.min(max, deadline - Date.now())
@@ -600,6 +602,8 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   }
   syroe = kirillica(syroe)
   let rez = razobrat(syroe, f)
+  // g19: описание не сочиняем (у живых пусто или строка о себе); если модель все же написала, убираем
+  if (g19 && rez.podpis) { rez.tekst = rez.tekst.replace(/\n+\s*Подпись\s*:[\s\S]*$/u, '').trimEnd(); rez.podpis = '' }
   podoydetIzRanga(rez)
   // реплики сцены строго по записи: склеенные раскладываются по строкам с тем, кто говорит, чужие убираются
   const scenaF = f.trebuet === 'scena' && scena ? scena : null
@@ -632,7 +636,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const pometki2 = [...(opyt('g19') ? pometitLekciyu(rez.glavnoe) : []), ...(g16() ? pometitSovetShablon(`${rez.glavnoe}\n${rez.podpis}`) : []), ...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod, avtor.rod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`, f.kod), ...pometitSposob(`${rez.nadpis || ''}\n${rez.glavnoe}\n${rez.podpis}`, smert), ...(perepisCelikom?.vzyato ? pometit(rez.glavnoe, f.kod, rez.nadpis) : pometki), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy)]
   // фраза о том, что с такими мыслями идут к специалисту, моралью не считается: перепись могла бы ее убрать
   const mk0 = moralKonca(f, rez.tekst, rez.glavnoe, mysl)
-  const mk = mk0 && !estPomosh(mk0) ? mk0 : null
+  // g19: мораль не переписываем, только просим без нее: перепись ломала хорошую последнюю фразу («Вы услышали «прости»,
+  // а уверенности пока не появилось» стала «Я пока не знаю, могу ли на вас рассчитывать», прогон S7a)
+  const mk = !g19 && mk0 && !estPomosh(mk0) ? mk0 : null
   if (mk) pometki2.push({ kod: 'moral_konec', fraza: mk })
   pometki2.push(...red.mesta)
   // очередь переписи (не больше пяти): копия и мораль в конце раньше рода и дежурной поддержки (ревью 28.11);
@@ -665,7 +671,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const podpisDoPred = rez.podpis
   dobavitSobir(rez)
   // опыт g15: без шаблонного представления (Арина 10.12: «живые темы не перечисляют»)
-  const pred = g15() && !g16() ? false : dobavitPredstavlenie(rez)
+  const oSebe19 = g19 && !rez.podpis && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile) : ''
+  if (oSebe19) { rez.podpis = oSebe19; rez.tekst = `${rez.tekst.trimEnd()}\n\nПодпись: ${oSebe19}` }
+  const pred = g19 ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)
 
   const proverka = proverit({
     f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: obrazcy.map(x => x.tekst), kusok: kusok.tekst,

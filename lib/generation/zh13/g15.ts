@@ -23,8 +23,9 @@ const REELS: Record<string, string[]> = {
   scenka: ['rils26:DblMScTsOis.txt', 'rils26:Ddq1f3uNmD5.txt', 'rils26:DcIzBhlN8gf.txt', 'rils26:Ddbf8IStz5m.txt', 'insta:DcJIMK4sl3u'],
   golos: ['insta:Dfhc8BbqGAW', 'insta:DfpQ_v5qA3m', 'insta:DcJIMK4sl3u'],
   sessiya: ['zh6-primery:Dc1FsOaAxZO', 'insta:Ddi4r3xvfjR', 'rils:25'],
-  mysl: ['zh6-primery:r28', 'r1811:04', 'rils26:DeHiyzAO3yz.txt', 'rils26:DcreAfjod7x.txt', 'insta:DbsP9MwM5Wx', 'live-bank:r12', 'rils:52', 'live-bank:r46'],
-  spisok: ['insta:DfPrzYAI2tj', 'rils:51', 'live-bank:r46'],
+  // 15.12: без трех лекций (rils26:DeHiyzAO3yz, rils:52 с кашей расшифровки, live-bank:r46): писатель перенимал их голос
+  mysl: ['zh6-primery:r28', 'r1811:04', 'rils26:DcreAfjod7x.txt', 'insta:DbsP9MwM5Wx', 'live-bank:r12', 'insta:DfhyRdCMwcV', 'rils26:DerbafpR5CM.txt', 'rils26:DePNXkPNUdc', 'insta:DeRkA5koHrP'],
+  spisok: ['insta:DfPrzYAI2tj', 'rils:51'],
   perevod: ['rils26:DeE4fmUNIRO.txt', 'r1811:04', 'zh6-primery:r28'],
 }
 // 15.12: повторы одного ролика из разных подборок убраны (scripts/zh13-dubli.py), id ниже на оставленные записи;
@@ -53,14 +54,15 @@ function zhivoyPost(kanal: string, n: number): string {
 }
 
 // образцы под формат: 3 отобранных живых; нет списка для формата: null (остается обычный подбор)
-export function g15Obrazcy(f: Format13, klyuch: string): Obrazec13[] | null {
+// mat false (опыт g19): психологу без мата образцы без мата
+export function g15Obrazcy(f: Format13, klyuch: string, mat = true): Obrazec13[] | null {
   const seed = seedIz(klyuch)
   if (f.vid === 'post') {
     return vybrat(POSTY, 3, seed).map(([k, n]) => ({ id: `post:${k}:${n}`, format: 'post' as const, podacha: '', ton: '', mat: false, tekst: zhivoyPost(k, n) })).filter(x => x.tekst)
   }
   const ids = REELS[f.kod]
   if (!ids) return null
-  return vybrat(ids, 3, seed).map(poId).filter((x): x is Obrazec13 => !!x)
+  return vybrat(ids, ids.length, seed).map(poId).filter((x): x is Obrazec13 => !!x && (mat || !x.mat)).slice(0, 3)
 }
 // кусок для ритма у поста: живой пост, а не обрывки wolica 3/5 и evidence 5 (они сами похожи на нейросеть)
 export const g15KusokPosta = (klyuch: string) => { const [k, n] = vybrat(POSTY, 1, seedIz(`kusok|${klyuch}`))[0]; return zhivoyPost(k, n).slice(0, 900) }
@@ -129,6 +131,8 @@ export const G16_RECH = 'Живые психологи говорят чаще �
 export const G16_POV = 'В этом ролике можно до 6 кадров: сверху «POV: ...», дальше по ходу сцены надписи с репликами второго человека (мамы, партнера, подруги) и молчаливая реакция героя в звездочках. Смысл виден по сцене, вывод только в подписи.'
 // g16: представление одной строкой, которую психолог написал сам (у живых одна и та же строка под постами), в каждой третьей
 // подписи. Пока такого поля в профиле нет, на сайте не срабатывает; в прогоне строка задается в профиле
+// g19: описание под роликом это и есть строка о себе, каждый раз
+export const g19Podpis = (profile: any): string => String(profile?.o_sebe_stroka || '').trim()
 export const g16Predstavlenie = (profile: any, n: number): string | null => {
   const s = String(profile?.o_sebe_stroka || '').trim()
   return s && n % 3 === 0 ? s : null

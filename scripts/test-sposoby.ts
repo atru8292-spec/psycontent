@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { SPOSOBY, lichnyeSposoby, nelzyaTeme, sposobyTemy, svoiSposoby, vybratSposob, type Sposob } from '../lib/generation/zh13/sposoby'
 import { GRUPPY, OBSHAYA } from '../lib/anketa'
-import { prompt18 } from '../lib/generation/zh13/prompt'
+import { g15Obrazcy } from '../lib/generation/zh13/g15'
+import { prompt18, prompt19 } from '../lib/generation/zh13/prompt'
 import { formatPo } from '../lib/generation/zh13/formaty'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
 import { pometitLekciyu } from '../lib/generation/zh13/pometki'
@@ -51,8 +52,15 @@ assert.ok(new Set(Array.from({ length: 30 }, (_, i) => vybratSposob('Перфе�
 process.env.ZH13_OPYT = 'g15,g16,g17,g18,g19'
 const a: any = { vy: false, rod: 'f', mat: 'net', manera: [] }
 const z: any = { f: formatPo('mysl'), tema: 'Ревность', mysl: null, primery: [], opora: '', huk: '', obrazcy: [], kusok: '' }
-const bez = prompt18(a, z).user, s = prompt18(a, { ...z, sposob: 'drugoy' }).user, v = prompt18(a, { ...z, sposob: 'vina' }).user
-assert.ok(/со временем/.test(bez) && !/со временем/.test(s) && /почти весь текст не о нем/.test(s) && /, на ты, /.test(v) && s.includes(SPOSOBY.drugoy.stroka))
+const ob = [{ tekst: 'Речь: Первый.' }, { tekst: 'Второй.' }, { tekst: 'Третий.' }]
+const d = prompt19(a, { ...z, sposob: 'drugoy', primery: ['свекровь опять звонит'], obrazcy: ob }).user
+assert.ok(d.includes(SPOSOBY.drugoy.stroka) && d.includes('«свекровь опять звонит»') && d.includes('1) Первый.') && !d.includes('Третий') && /рассказала/.test(d) && !/Подпись|мысль в камеру|ИИ-маркер|undefined/.test(d), d)
+const m = prompt19({ ...a, rod: 'm', vy: true }, { ...z, mysl: 'Тревога это сторож', mnenie: true }).user
+assert.ok(/рассказал бы/.test(m) && /на «вы»/.test(m) && m.includes('«Тревога это сторож»') && /сам об этом думаешь/.test(m) && !/Что ты делаешь/.test(m), m)
+assert.ok(/со временем/.test(prompt18(a, z).user))
+for (const k of VSE) assert.ok(!/зрител|текст|крюч/i.test(SPOSOBY[k].stroka), k)
+// психологу без мата образцы без мата; лекций в образцах «мысли» нет
+for (let i = 0; i < 40; i++) { const o = g15Obrazcy(formatPo('mysl')!, `x${i}`, false)!; assert.ok(o.length === 3 && o.every(x => !x.mat && !pometitLekciyu(x.tekst).length)) }
 
 // тире: «это» там, где оно стояло вместо «это», запятая в остальных местах
 for (const [a, b] of [['Тревога — не диагноз.', 'Тревога это не диагноз.'], ['Тревога — это сигнал', 'Тревога это сигнал'], ['А разговоры о них — нет.', 'А разговоры о них нет.'],
