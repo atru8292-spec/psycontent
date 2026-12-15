@@ -168,7 +168,7 @@ export function proverit(o: {
   if (/[ёЁ]/.test(o.tekst)) problemy.push('yo')
   if (/[—–]/.test(o.tekst)) problemy.push('tire')
 
-  if (!o.auditoriyaZhenshiny) {
+  if (!o.auditoriyaZhenshiny && f.kod !== 'perevod') { // в «Перевожу» говорят чужие люди, род там не наш
     const rod = [...bezRoley(`${o.glavnoe}\n${o.podpis}`).matchAll(ROD)].map(m => m[0])
     if (rod.length) { problemy.push('rod'); detali.rod = rod.slice(0, 5) }
   }

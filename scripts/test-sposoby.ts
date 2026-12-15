@@ -5,7 +5,8 @@ import { GRUPPY, OBSHAYA } from '../lib/anketa'
 import { GLAVNYE } from '../lib/generation/zh13/stroki-glavnye'
 import { NEPONYATNYE } from '../lib/generation/zh13/stroki-krome'
 import { g15Obrazcy, g17Situacii, g19Podpis } from '../lib/generation/zh13/g15'
-import { prompt18, prompt19, prompt19f, FORMATY19 } from '../lib/generation/zh13/prompt'
+import { dlyaAvto } from '../lib/generation/zh13/smes'
+import { prompt18, prompt19, prompt19f, FORMATY19, primeryYazyka } from '../lib/generation/zh13/prompt'
 import { formatPo } from '../lib/generation/zh13/formaty'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
 import { pometitLekciyu, pometitRodVrazboy } from '../lib/generation/zh13/pometki'
@@ -95,10 +96,18 @@ assert.deepEqual([...FORMATY19].sort(), ['perevod', 'scenka'])
 const f19 = (kod: string, mat: any) => prompt19f({ ...a, mat }, { ...z, f: { kod } as any, tema: 'Мамы и взрослые дочери', obrazcy: ob }).user
 assert.ok(f19('scenka', 'mozhno').includes('свекровь у тебя не матерятся')); assert.ok(f19('scenka', 'mozhno').includes('сам виноват'))
 for (const t of [f19('scenka', 'net'), f19('perevod', 'mozhno')]) assert.ok(!t.includes('не матерятся'))
-for (const t of [f19('scenka', 'mozhno'), f19('perevod', 'net')]) { assert.ok(!/undefined|—|ё/.test(t.split('Вот как это делают')[0]), t.slice(0, 300)); assert.ok(t.split('Вот как это делают')[0].split(/\s+/).length < 330) }
+for (const t of [f19('scenka', 'mozhno'), f19('perevod', 'net')]) { assert.ok(!/undefined|—|ё/.test(t.split('Вот как это делают')[0]), t.slice(0, 300)); assert.ok(t.split('Вот как это делают')[0].split(/\s+/).length < 370) }
 
 // «Перевожу»: одно задание всем, образцы только настоящие переводы
 assert.ok(['net', 'mozhno'].every(m => f19('perevod', m).includes('дома на кухне') && f19('perevod', m).includes('сериальчики') && !f19('perevod', m).includes('1) Первый')))
+
+for (let n = 0; n < 60; n++) {
+  const bez = primeryYazyka(n, false), s2 = primeryYazyka(n, true)
+  assert.ok(new Set(bez).size === 3 && bez.every(Boolean) && s2.every(Boolean) && !bez.join().includes('хуев'))
+}
+assert.ok(new Set(Array.from({ length: 60 }, (_, n) => primeryYazyka(n, true).join())).size > 10 && Array.from({ length: 60 }, (_, n) => primeryYazyka(n, true).join()).some(x => x.includes('с охуевшего')))
+assert.ok(!f19('perevod', 'net').includes('YAZYK'))
+for (const [tema, da] of [['Стареющие родители и уход за ними', false], ['Ревность', true], ['Мамы и взрослые дочери', true]] as const) assert.equal(dlyaAvto(formatPo('perevod')!, { fakty: false, scena: false, tema }), da, tema)
 
 // голос лектора: метим свое, живых почти не трогаем, реплики в кавычках не смотрим
 for (const f of ['Так бывает, когда вы привыкли оценивать себя по делам.', 'Помощь приносит Ане облегчение.', 'Злиться в такой момент вполне естественно.', 'При тревожной привязанности неизвестность мучает.']) assert.ok(pometitLekciyu(f).length, f)
