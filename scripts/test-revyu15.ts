@@ -1,0 +1,50 @@
+// Находки ревью 15.12 перед выкаткой нового генератора: npx tsx scripts/test-revyu15.ts. Без базы и без модели.
+import assert from 'node:assert/strict'
+import { formatPo, formatG16, HUK_TEKST } from '../lib/generation/zh13/formaty'
+import { prompt13, prompt19, prompt19f, TYAZHELO, ZHIVYE_PEREVODY } from '../lib/generation/zh13/prompt'
+import { dostupen } from '../lib/generation/zh13/smes'
+import { spisokOpytov } from '../lib/generation/zh13/opyt'
+import { ochistit13 } from '../lib/generation/zh13/tekst'
+import { proverit } from '../lib/generation/zh13/proverka'
+
+delete process.env.ZH13_OPYT; delete process.env.ZH13_OPYT_EMAILS
+const a: any = { vy: false, rod: 'f', mat: 'mozhno', manera: ['pryamo'], golos: 'прямо', gruppy: [], age: [], format: [], gender: 'Все' }
+const z = (kod: string, x: any = {}): any => ({ f: formatPo(kod), tema: 'Ревность', mysl: null, primery: [], opora: 'взгляд', huk: HUK_TEKST.vopros, obrazcy: [], kusok: '', ...x })
+
+// 1. без опыта общие форматы прежние, новые варианты только через formatG16
+for (const k of ['mysl', 'perevod', 'p_portret']) assert.notEqual(formatPo(k)!.kak, formatG16(formatPo(k)!).kak, k)
+assert.equal(formatG16(formatPo('spisok')!), formatPo('spisok'))
+assert.ok(prompt13(a, z('perevod')).user.includes('Несколько фраз по очереди'))
+
+process.env.ZH13_OPYT = 'g15,g16,g17,g18,g19'
+// 2. утрата без мата в любом задании; обычные слова рядом не мешают
+const utrata = ['Полгода назад у меня умерла мама', 'Муж погиб, а мне говорят держись', 'Выкидыш на десятой неделе', 'Папы не стало весной', 'Я потеряла ребенка', 'Его хоронили без меня']
+const net = ['Умеренно ем и все равно полнею', 'Умираю от смеха, когда он так говорит', 'Легче не стало', 'Мне не стало легче после отпуска', 'Потеряла ключи и накричала на мужа', 'Он меня не слышит']
+for (const m of utrata) { assert.ok(TYAZHELO.test(m), m); for (const mat of ['mozhno', 'tochechno']) for (const p of [prompt19({ ...a, mat }, z('mysl', { tema: null, mysl: m })), prompt19f({ ...a, mat }, z('scenka', { tema: null, mysl: m }))]) assert.ok(/Здесь без мата/.test(p.user) && !/Матерись|можно точечно/.test(p.user), `${m} ${mat}`) }
+for (const m of net) assert.ok(!TYAZHELO.test(m), m)
+assert.ok(/Матерись/.test(prompt19(a, z('mysl', { tema: null, mysl: net[5] })).user))
+
+// 3. мысли о смерти: «Перевожу» недоступен, сценка заканчивается спокойно
+const u = { fakty: false, scena: false, tema: 'Депрессия и апатия' }
+assert.equal(dostupen(formatPo('perevod')!, { ...u, smert: true }), false); assert.equal(dostupen(formatPo('perevod')!, u), true)
+assert.ok(/закончи спокойно/.test(prompt19f(a, z('scenka', { smert: true })).user))
+
+// 4. «Не совсем» и рубрика доходят до коротких заданий
+for (const p of [prompt19({ ...a, popravki: 'ПОПРАВКА.' }, z('mysl', { rubrika: 'Моя рубрика' })), prompt19f({ ...a, popravki: 'ПОПРАВКА.' }, z('perevod', { rubrika: 'Моя рубрика' })), prompt19f({ ...a, popravki: 'ПОПРАВКА.' }, z('scenka', { rubrika: 'Моя рубрика' }))])
+  assert.ok(p.user.includes('ПОПРАВКА.') && p.user.includes('«Моя рубрика»'))
+assert.ok(!/undefined|рубрик/.test(prompt19(a, z('mysl')).user))
+
+// 5. списанный живой перевод виден проверке
+const t = `Перевожу с маминого на человеческий.\n«Позвони».\nПереводится как: ${ZHIVYE_PEREVODY[0]}`
+const pr = proverit({ f: formatPo('perevod')!, syroe: t, tekst: t, glavnoe: t, podpis: '', nadpis: '', obrazcy: ZHIVYE_PEREVODY, kusok: '', opora: '', poslednyayaOpora: null, auditoriyaZhenshiny: true })
+assert.ok(pr.problemy.some(x => /kopiya/.test(x)), pr.problemy.join())
+
+// 7. запятая остается, где слева уже целая фраза
+for (const [x, y] of [['У меня спросили — я ответила.', 'У меня спросили, я ответила.'], ['За столом молчат — никто не начинает.', 'За столом молчат, никто не начинает.'], ['В душе пусто — хочется лечь.', 'В душе пусто, хочется лечь.'],
+  ['При нем молчишь — потом плачешь.', 'При нем молчишь, потом плачешь.'], ['Он кричит — это пугает.', 'Он кричит, это пугает.'], ['Муж — дома.', 'Муж, дома.'], ['Муж и др., все молчат.', 'Муж и др., все молчат.'],
+  ['При гостях — обнимает. Дома — третий день молчит.', 'При гостях обнимает. Дома третий день молчит.'], ['Тревога — это сигнал.', 'Тревога это сигнал.'], ['Злиться — это нормально.', 'Злиться это нормально.'], ['Любовь — это работа.', 'Любовь это работа.']]) assert.equal(ochistit13(x), y)
+
+// на сайте пустой список почт не включает опыт никому
+const env = process.env as Record<string, string | undefined>, bylo = env.NODE_ENV
+env.NODE_ENV = 'production'; assert.equal(spisokOpytov(), ''); env.NODE_ENV = bylo; assert.ok(spisokOpytov())
+console.log('ревью 15.12: все проверки прошли')

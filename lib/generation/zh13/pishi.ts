@@ -13,7 +13,7 @@ import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
 import { FORMATY, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
 import { oporyPsihologa, vybratOporu } from './opory'
-import { prompt13, prompt18, prompt19, prompt19f, FORMATY19, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
+import { prompt13, prompt18, prompt19, prompt19f, FORMATY19, ZHIVYE_PEREVODY, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
 import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
@@ -28,7 +28,7 @@ import { opytyCheloveka, sOpytami } from './opyt-kontekst'
 import { podpisZadanie, podpisBlok } from './podpis'
 import { perepisatFrazy, perepisatPodpis, type Perepis } from './perepis'
 import { podpisMoral, podpisVoprosPloho, podpisPerevertysh, podpisPereskaz, moralKonca } from './proverka'
-import { HUK_TEKST, type Cel, type Huk } from './formaty'
+import { HUK_TEKST, G16_HUK_TEKST, formatG16, type Cel, type Huk } from './formaty'
 import { vybratFormat, vybratHuk, dostupen, dlyaAvto, lichnyeFormaty, POVOD, type Proshlyy, type Uslovie, type Vybor } from './smes'
 import { ranzhirovat, type Rang } from './podbor'
 import { scenaDlya, scenaBlok, svestiRepliki, replikiTochno, type SverkaScen } from './sceny'
@@ -374,12 +374,12 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     rang = await ranzhirovat({ tema, mysl, situaciya: null, formaty: FORMATY.filter(x => dlyaAvto(x, usl)), timeoutMs: Math.min(15000, deadline - Date.now() - 50000), userId: uchet, knownNames, lichno })
     vybor = vybratFormat(rang.map(x => x.kod), istoriyaSmesi, n, usl, lichno)
   }
-  const f = formatPo(vybor.kod)!
+  const f = g16() ? formatG16(formatPo(vybor.kod)!) : formatPo(vybor.kod)!
   // «другой формат» на ту же мысль: примеры жизни те же, что у исходного текста (если у него они были).
   // Строки о мыслях о смерти (28.11): не в самом первом тексте человека, не в черном юморе и вредном совете и не
   // в форматах спора (спорный тезис, парадокс, разоблачение); выбор идет внутри, поэтому берется следующая ситуация.
   // Если они остались (или они в теме и мысли автора), писатель получает правило безопасности (lib/mysli-o-smerti.ts)
-  const bezSmerti = n === 0 || f.cel === 'spor' || NE_DLYA_SMERTI.has(f.kod)
+  const bezSmerti = n === 0 || f.cel === 'spor' || NE_DLYA_SMERTI.has(f.kod) || (f.kod === 'perevod' && opyt('g19'))
   const strokaSlota = z.stroka && !(bezSmerti && estSmertVhod(z.stroka)) ? z.stroka : null
   const primery = strokaSlota ? [strokaSlota] : origin && primeryIz(origin.z).length ? primeryIz(origin.z).filter(x => !(bezSmerti && estSmertVhod(x)))
     : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit, bezSmerti) : g17() ? g17Situacii(tema!, userId, bylyeSit, f.kod, opyt('g19') && f.kod === 'mysl').filter(x => !(bezSmerti && estSmertVhod(x))) : primeryZhizni(tema!, userId, bylyeSit, 2, [], bezSmerti)
@@ -389,7 +389,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const opory = oporyPsihologa(profile?.approaches)
   const posledOpory = rows.map(r => r.z.opora).filter(Boolean)
   const opora = vybratOporu(opory, n, posledOpory)
-  const huk = HUK_TEKST[vybor.huk] || ''
+  const huk = (g16() && G16_HUK_TEKST[vybor.huk]) || HUK_TEKST[vybor.huk] || ''
   const avtor0 = avtorIz(profile)
   const popravki = popravkiIz(feedback, avtor0.rod === 'm' ? 'ty-m' : 'ty-f')
   // свои фразы клиентам только из «Что ты чаще всего повторяешь клиентам» (repeat_phrases; не словечки из слепка), примерно
@@ -572,7 +572,8 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const sposob = g19 && !mysl && !smert ? opts?.sposob || await sposobDlya(db, userId, tema, rows, avtor.manera) : null
   // та же короткая основа для «Сценки» и «Перевожу» (пробуем 15.12)
   const g19f = g18() && opyt('g19') && FORMATY19.has(f.kod)
-  const p18 = g19f ? prompt19f(avtor, { ...({} as any), f, tema, mysl, primery, obrazcy, smert }) : g19 ? prompt19(avtor, { ...({} as any), sposob, f, tema, mysl, primery, obrazcy, smert, mnenie: g16SMneniem(g15Klyuch) })
+  const rubrika19 = z.rubrika && z.formatKod === f.kod ? z.rubrika : null
+  const p18 = g19f ? prompt19f(avtor, { ...({} as any), f, tema, mysl, primery, obrazcy, smert, rubrika: rubrika19 }) : g19 ? prompt19(avtor, { ...({} as any), sposob, rubrika: rubrika19, f, tema, mysl, primery, obrazcy, smert, mnenie: g16SMneniem(g15Klyuch) })
     : g18() && G18_FORMATY.has(f.kod) ? prompt18(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: null, scena: null, smert } as any) : null
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
@@ -683,7 +684,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const pred = g19 || g19f ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)
 
   const proverka = proverit({
-    f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: obrazcy.map(x => x.tekst), kusok: kusok.tekst,
+    f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [...obrazcy.map(x => x.tekst), ...(g19f && f.kod === 'perevod' ? ZHIVYE_PEREVODY : [])], kusok: kusok.tekst,
     opora, poslednyayaOpora: posledOpory[0] || null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || '') || rodPoTeme, mysl, proshlyy, smert,
   })
   if (scenaF) {

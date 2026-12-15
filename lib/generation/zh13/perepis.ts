@@ -69,6 +69,8 @@ export async function perepisatFrazy(o: {
       const a = slova(p.fraza).length, b = slova(nov).length
       let pochemu = ''
       if (!nov) pochemu = 'пусто'
+      // «Переводится как ...» и «Перевожу с ...» держат рубрику: без них вышло «То есть: меня же все устраивает» (F2, 15.12)
+      else if (/^[«"\s]*(?:Переводится|Перевожу\s+с)/u.test(p.fraza) && !new RegExp(`^[«"\\s]*${/Перевожу/u.test(p.fraza.slice(0, 12)) ? 'Перевожу\\s+с' : 'Переводится'}`, 'u').test(nov)) pochemu = 'пропало начало'
       else if (b > a * 1.5 && b > a + 6) pochemu = 'длиннее'
       else if (o.strogoDlina && b > a + 2) pochemu = 'длиннее'
       else if (pometit(nov, o.kod).some(x => est(x.kod))) pochemu = 'та же пометка'
