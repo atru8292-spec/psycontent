@@ -6,10 +6,21 @@ import { errTag } from '@/lib/safe-error'
 import { podklyuchitKontekst } from './opyt'
 import { pochtaVSpiske } from './flag'
 
-const kto = new AsyncLocalStorage<string>()
-podklyuchitKontekst(() => kto.getStore())
+// код «tri» в списке (15.12, Арина: «включай у всех»): новое только у трех доведенных форматов, остальные пишутся прежним
+// генератором. Пока формат не выбран, действует один g19 (правила подбора «Перевожу»), потом suzitOpyty решает по формату
+const GOTOVYE = new Set(['mysl', 'scenka', 'perevod'])
+type Kto = { spisok: string; polnyy?: string }
+const kto = new AsyncLocalStorage<Kto>()
+podklyuchitKontekst(() => kto.getStore()?.spisok)
 
-export const sOpytami = <T>(spisok: string, f: () => Promise<T>): Promise<T> => kto.run(spisok, f)
+export const sOpytami = <T>(spisok: string, f: () => Promise<T>): Promise<T> => {
+  const kody = spisok.split(',').map(x => x.trim()).filter(Boolean)
+  return kto.run(kody.includes('tri') ? { spisok: 'g19', polnyy: kody.filter(x => x !== 'tri').join(',') } : { spisok }, f)
+}
+export const suzitOpyty = (kod: string): void => {
+  const s = kto.getStore()
+  if (s?.polnyy !== undefined) s.spisok = GOTOVYE.has(kod) ? s.polnyy : ''
+}
 
 // null: списка почт нет, действует общий ZH13_OPYT. Строка: опыты этого человека ('' значит без опытов).
 // Почту берем из auth по user_id: недели плана и разбор блога пишут в фоне, сессии там нет. Не узнали почту: без опытов

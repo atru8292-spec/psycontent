@@ -31,7 +31,7 @@ export async function perepisatFrazy(o: {
   smert?: boolean      // писателю дано правило о мыслях о смерти: новая фраза без способа даже без слов о смерти
   rodAvtora?: 'm' | 'f' | ''  // для повторной проверки рода, как в pishi.ts (ревью 07.12)
   strogoDlina?: boolean       // карусель: новая фраза не длиннее старой больше чем на 2 слова, слайд должен влезть
-  golos?: string              // кто говорит (тон, «ты» или «вы», род): раньше перепись этого не знала и сглаживала (15.12)
+  chuzhoy?: boolean; golos?: string              // кто говорит (тон, «ты» или «вы», род): раньше перепись этого не знала и сглаживала (15.12)
   zapasMs?: number            // сколько оставить после переписи (на подпись), по умолчанию 0
 }): Promise<{ text: string; perepis: Perepis[] }> {
   const zadachi = o.pometki.filter((p, i, a) => p.kod !== 'adresat' && o.text.includes(p.fraza) && a.findIndex(q => q.fraza === p.fraza) === i).slice(0, 5)
@@ -55,6 +55,7 @@ export async function perepisatFrazy(o: {
         podskazki.map(pd => `${pd.chto}${pd.para ? ` Например, было: «${pd.para.bylo}», живо: «${pd.para.zhivo}». Слова примера не бери.` : ''}`).join(' '),
         `Рядом в тексте (для смысла, это не трогай):\n${sosedi(o.text, p.fraza)}`,
         o.golos ? `Это говорит психолог: ${o.golos}.` : '',
+        o.chuzhoy ? 'Это рубрика «Перевожу на человеческий». После «Переводится как» говорит не психолог, а тот, чью фразу переводят: муж, мама, начальник. Он проболтался, зачем так сказал, своими словами, как дома на кухне, от своего «я». Начало «Переводится как» оставь.' : '',
         `Так звучит живая речь (ее слова не бери):\n${o.kusok}`,
         `Как сказал бы живой человек другу, понятно с первого раза. ${o.matPravilo ? `${o.matPravilo} ` : o.mat ? '' : 'Без мата. '}Буква «е» вместо «ё», без длинных тире.`,
       ].filter(Boolean).join('\n\n')
@@ -87,7 +88,7 @@ export async function perepisatFrazy(o: {
       else if (est('rod') && pometitRod(nov, o.auditoriya || '', o.kod, o.rodAvtora || '').length) pochemu = 'снова род'
       else if (est('tehnika') && TEHNIKA.test(nov)) pochemu = 'снова техника'
       // новая фраза без глагола там, где он был, висит обрывком (07.12: «Хоть ненадолго дать кому-то позаботиться о тебе.»)
-      else if (estGlagol(p.fraza) && !frazy(nov).some(estGlagol)) pochemu = 'обрывок без глагола'
+      else if (estGlagol(p.fraza) && !frazy(nov).some(estGlagol) && !YA_DELAYU.test(nov)) pochemu = 'обрывок без глагола'
       else if (est('giperbola') && GIPERBOLA_RE.test(nov)) pochemu = 'снова преувеличение'
       else if (est('sovet_konec') && frazy(nov).some(x => SOVET_RE.test(x))) pochemu = 'снова совет'
       else if (pometitShtamp(nov, o.kod).length) pochemu = 'снова дежурная поддержка'
@@ -112,6 +113,8 @@ export async function perepisatFrazy(o: {
 
 // подпись с моралью (или у карусели zh6 с вопросом подписчикам): переписываем только подпись одним коротким вызовом
 // по живым подписям-образцам. Новая тоже с моралью, с вопросом, длинная или с пометкой: оставляем старую.
+// «Я сделаю вид, что вы плохой человек»: estGlagol не знает «сделаю», и хорошую замену отклоняли (F8, 15.12)
+export const YA_DELAYU = /(?<![а-яё])я\s+(?:[а-яё]+\s+){0,2}[а-яё]{2,}[ую](?:сь)?(?![а-яё])/iu
 export async function perepisatPodpis(o: {
   podpis: string; glavnoe: string; prichina: 'moral' | 'vopros' | 'perevertysh' | 'pereskaz' | 'spor'; obrazcy: string[]; mat: boolean; matPravilo?: string
   pereskaz?: (p: string) => boolean

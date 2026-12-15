@@ -13,18 +13,18 @@ import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
 import { FORMATY, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
 import { oporyPsihologa, vybratOporu } from './opory'
-import { prompt13, prompt18, prompt19, prompt19f, FORMATY19, ZHIVYE_PEREVODY, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
+import { prompt13, prompt18, prompt19, prompt19f, FORMATY19, ZHIVYE_PEREVODY, tyazhelo19, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
 import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
 import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka, pometitSovetShablon, pometitLekciyu, pometitRodVrazboy } from './pometki'
 import { estSmert, estSmertVhod, estPomosh, estPrizyv, oSmerti, vyrezatSposob, pomoshVKonce, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
-import { predstavlenie } from './predstavlenie'
+import { predstavlenie, imyaAvtora } from './predstavlenie'
 import { vybratHod, vybratRamku } from './hody'
 import { ozvuchit, type Ozvuchka } from './ozvuchka'
 import { opyt, spisokOpytov } from './opyt'
 import { lichnyeSposoby, vybratSposob, type Sposob } from './sposoby'
-import { opytyCheloveka, sOpytami } from './opyt-kontekst'
+import { opytyCheloveka, sOpytami, suzitOpyty } from './opyt-kontekst'
 import { podpisZadanie, podpisBlok } from './podpis'
 import { perepisatFrazy, perepisatPodpis, type Perepis } from './perepis'
 import { podpisMoral, podpisVoprosPloho, podpisPerevertysh, podpisPereskaz, moralKonca } from './proverka'
@@ -294,6 +294,12 @@ function primeryDlyaMysli(mysl: string, temy: string[], userId: string, bylo: st
 // примеры жизни прошлого текста: новые записи (primery) или старые с одной ситуацией (situaciya)
 const primeryIz = (z: any): string[] => (Array.isArray(z?.primery) ? z.primery.filter((x: unknown) => typeof x === 'string') : z?.situaciya ? [String(z.situaciya)] : [])
 
+// строки о себе в профиле еще нет (раздел «О тебе»): имя и кто, без перечня тем (Арина: живые темы не перечисляют)
+export const prostayaPodpis = (profile: any): string => { const i = imyaAvtora(profile?.full_name); return i ? `Я ${i}, психолог.` : '' }
+
+// лекция и совет в конце, кальки и книжное, ИИ-маркеры; копия живого и способ в теме смерти нужны всегда
+export const PEREVOD_PRAVIM = new Set(['lekciya', 'sovet_konec', 'moral_konec', 'yarlyk', 'knizhno', 'ne_a', 'tam_gde', 'shtamp', 'tehnika', 'detstvo', 'sovet_shablon', 'kopiya_zhizni', 'sposob'])
+
 // сценки по виду вывода: у них роли в строках
 const SO_SCEN = new Set(['scenka', 'sessiya'])
 
@@ -301,12 +307,13 @@ const SO_SCEN = new Set(['scenka', 'sessiya'])
 // Опыты по почте (14.12): все точки сайта (роут, «Написать неделю», разбор блога) идут сюда, поэтому решаем тут один раз
 export async function napisat(db: SupabaseClient, userId: string, profile: any, z: Zapros13, knownNames: string[], opts?: { bezUcheta?: boolean; t0?: number; sposob?: Sposob }): Promise<Itog13> {
   const t0 = opts?.t0 || Date.now()
-  const opyty = await opytyCheloveka(db, userId)
-  const pishem = () => napisatTekst(db, userId, profile, z, knownNames, { ...opts, t0 })
-  const it = await (opyty === null ? pishem() : sOpytami(opyty, pishem))
-  const bylo = opyty ?? spisokOpytov()
-  if (bylo) it.meta.opyty = bylo
-  return it
+  const opyty = await opytyCheloveka(db, userId) ?? spisokOpytov()
+  return sOpytami(opyty, async () => {
+    const it = await napisatTekst(db, userId, profile, z, knownNames, { ...opts, t0 })
+    const bylo = spisokOpytov() // каким генератором написан именно этот текст
+    if (bylo) it.meta.opyty = bylo
+    return it
+  })
 }
 async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z: Zapros13, knownNames: string[], opts?: { bezUcheta?: boolean; t0?: number; sposob?: Sposob }): Promise<Itog13> {
   const t0 = opts?.t0 || Date.now()
@@ -374,6 +381,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     rang = await ranzhirovat({ tema, mysl, situaciya: null, formaty: FORMATY.filter(x => dlyaAvto(x, usl)), timeoutMs: Math.min(15000, deadline - Date.now() - 50000), userId: uchet, knownNames, lichno })
     vybor = vybratFormat(rang.map(x => x.kod), istoriyaSmesi, n, usl, lichno)
   }
+  suzitOpyty(vybor.kod)
   const f = g16() ? formatG16(formatPo(vybor.kod)!) : formatPo(vybor.kod)!
   // «другой формат» на ту же мысль: примеры жизни те же, что у исходного текста (если у него они были).
   // Строки о мыслях о смерти (28.11): не в самом первом тексте человека, не в черном юморе и вредном совете и не
@@ -646,9 +654,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // а уверенности пока не появилось» стала «Я пока не знаю, могу ли на вас рассчитывать», прогон S7a)
   const mk = !g19 && !g19f && mk0 && !estPomosh(mk0) ? mk0 : null
   if (mk) pometki2.push({ kod: 'moral_konec', fraza: mk })
-  // в «Переводится как» говорит чужой человек, его образ не выпрямляем: «уговаривать тебя остаться будут цены на аренду»
-  // редактор заменил на скучное (F11, 15.12)
-  pometki2.push(...red.mesta.filter(x => !(f.kod === 'perevod' && x.kod === 'obraz')))
+  pometki2.push(...red.mesta)
   // очередь переписи (не больше пяти): копия и мораль в конце раньше рода и дежурной поддержки (ревью 28.11);
   // места редактора после пометок кода, но раньше рода и дежурной поддержки (ревью 07.12)
   // способ в тексте о мыслях о смерти раньше всего
@@ -657,8 +663,11 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   for (const x of pometki2) if (!pometki.some(y => y.kod === x.kod && y.fraza === x.fraza)) pometki.push(x)
   // фразы и подпись переписываются одновременно, если ни одна помеченная фраза не стоит в подписи; иначе по очереди,
   // и фразам оставляем запас времени на подпись (ревью 07.12: после редактора подпись чаще оставалась без времени)
-  const vPodpisi = !!rez.podpis && pometki2.some(x => rez.podpis.includes(x.fraza))
-  const frazyP = perepisatFrazy({ ...(g19 ? { golos: ktoGovorit19(avtor) } : {}), text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: pometki2, kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno'), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '', smert, rodAvtora: avtor.rod, zapasMs: vPodpisi ? 9000 : 0 })
+  // «Перевожу» (Арина 15.12: «главное чтобы правил то, что плохо: лекция, калька, ии-маркер»): переписываем только это, остальное
+  // лишь видно в проверке качества. Род и образы чужой речи перепись портила: «уговаривать будут цены на аренду» стало скучным (F11)
+  const naPerepis = g19f && f.kod === 'perevod' ? pometki2.filter(x => PEREVOD_PRAVIM.has(x.kod)) : pometki2
+  const vPodpisi = !!rez.podpis && naPerepis.some(x => rez.podpis.includes(x.fraza))
+  const frazyP = perepisatFrazy({ ...(g19 ? { golos: ktoGovorit19(avtor) } : {}), text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: naPerepis, ...(g19f && f.kod === 'perevod' ? { chuzhoy: true } : {}), kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno') && !((g19 || g19f) && tyazhelo19({ tema, mysl, primery, smert })), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '', smert, rodAvtora: avtor.rod, zapasMs: vPodpisi ? 9000 : 0 })
     .then(r => { for (const x of r.perepis) if (x.vzyato) zamenitFrazu(rez, x.do, x.posle); return r })
   const podpisP = () => podpisBezMorali(rez, avtor, mysl, f.kod === 'voprosy' ? null : 'vopros', false, red.podpis)
   const [pr, pp] = vPodpisi ? [await frazyP, await podpisP()] : await Promise.all([frazyP, podpisP()])
@@ -679,7 +688,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const podpisDoPred = rez.podpis
   dobavitSobir(rez)
   // опыт g15: без шаблонного представления (Арина 10.12: «живые темы не перечисляют»)
-  const oSebe19 = (g19 || g19f) && !rez.podpis && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis }))) : ''
+  const oSebe19 = (g19 || g19f) && !rez.podpis && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis }))) || prostayaPodpis(profile) : ''
   if (oSebe19) { rez.podpis = oSebe19; rez.tekst = `${rez.tekst.trimEnd()}\n\nПодпись: ${oSebe19}` }
   const pred = g19 || g19f ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)
 
