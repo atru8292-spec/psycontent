@@ -633,7 +633,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // плюс повтор обращения («Слушай,») в тексте или подряд с прошлым текстом (место может быть в подписи) и мораль
   // в конце текста: переписываются так же, одной фразой; копия живой строки темы первой (переписей не больше пяти)
   const red = await redaktor(rez)
-  const pometki2 = [...(opyt('g19') ? pometitLekciyu(rez.glavnoe) : []), ...(g16() ? pometitSovetShablon(`${rez.glavnoe}\n${rez.podpis}`) : []), ...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...(g19 && !/женщин|мужчин/i.test(avtor.gender || '') ? pometitRodVrazboy(rez.glavnoe) : pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod, avtor.rod)), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`, f.kod), ...pometitSposob(`${rez.nadpis || ''}\n${rez.glavnoe}\n${rez.podpis}`, smert), ...(perepisCelikom?.vzyato ? pometit(rez.glavnoe, f.kod, rez.nadpis) : pometki), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy)]
+  // g19: ходят и женщины, и мужчины: слушатель один, кто он, решает писатель по теме; следим только, чтобы не вразбой
+  const rodPoTeme = g19 && !/женщин|мужчин/i.test(avtor.gender || '')
+  const pometki2 = [...(opyt('g19') ? pometitLekciyu(rez.glavnoe) : []), ...(g16() ? pometitSovetShablon(`${rez.glavnoe}\n${rez.podpis}`) : []), ...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...(rodPoTeme ? pometitRodVrazboy(rez.glavnoe) : pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod, avtor.rod)), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`, f.kod), ...pometitSposob(`${rez.nadpis || ''}\n${rez.glavnoe}\n${rez.podpis}`, smert), ...(perepisCelikom?.vzyato ? pometit(rez.glavnoe, f.kod, rez.nadpis) : pometki), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy)]
   // фраза о том, что с такими мыслями идут к специалисту, моралью не считается: перепись могла бы ее убрать
   const mk0 = moralKonca(f, rez.tekst, rez.glavnoe, mysl)
   // g19: мораль не переписываем, только просим без нее: перепись ломала хорошую последнюю фразу («Вы услышали «прости»,
@@ -677,7 +679,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
 
   const proverka = proverit({
     f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: obrazcy.map(x => x.tekst), kusok: kusok.tekst,
-    opora, poslednyayaOpora: posledOpory[0] || null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || ''), mysl, proshlyy, smert,
+    opora, poslednyayaOpora: posledOpory[0] || null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || '') || rodPoTeme, mysl, proshlyy, smert,
   })
   if (scenaF) {
     if (scenaIspravleno.length) proverka.detali.scena = scenaIspravleno
@@ -688,7 +690,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   if (pr.perepis.length) proverka.detali.perepis = pr.perepis
   if (perepisCelikom) proverka.detali.perepisCelikom = perepisCelikom
   proverka.detali.redaktor = red
-  for (const x of [...pometit(rez.glavnoe, f.kod, rez.nadpis), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy), ...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod, avtor.rod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`, f.kod)]) if (!proverka.problemy.includes(`pometka_${x.kod}`)) proverka.problemy.push(`pometka_${x.kod}`)
+  for (const x of [...pometit(rez.glavnoe, f.kod, rez.nadpis), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy), ...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...(rodPoTeme ? pometitRodVrazboy(rez.glavnoe) : pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod, avtor.rod)), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`, f.kod)]) if (!proverka.problemy.includes(`pometka_${x.kod}`)) proverka.problemy.push(`pometka_${x.kod}`)
   const meta: Meta13 = {
     ...(z.slot ? { slot: z.slot, slotStroka: z.stroka || null } : {}), ...(sposob ? { sposob } : {}), ...(z.rubrika && z.formatKod === f.kod ? { rubrika: z.rubrika } : {}), kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery, opora, huk: huk || null, predstavlenie: pred, podpisVariant: podpisZ.variant, podpisTip: podpisZ.tip, obrazcy: obrazcy.map(x => x.id), kusok: kusok.id,
     kakSnyat: rez.kakSnyat, podoydet: rez.podoydet, nadpis: rez.nadpis, podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki,

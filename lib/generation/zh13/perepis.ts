@@ -62,6 +62,10 @@ export async function perepisatFrazy(o: {
       let nov = ochistit13(raw).replace(/^[«"]|[»"]$/g, '').replace(/\n+/g, ' ').trim()
       // открытая кавычка без закрытой (модель обрывает реплику): закрываем
       if ((nov.match(/«/g) || []).length > (nov.match(/»/g) || []).length) nov += '»'
+      // фраза кончала длинную реплику («...что я не справилась».), а новая потеряла закрывающую кавычку: реплика слипалась
+      // с текстом автора (прогон S10a, 15.12). Возвращаем ее, если в старой закрывающих было больше, чем открывающих
+      const lishnie = (x: string) => (x.match(/»/g) || []).length - (x.match(/«/g) || []).length
+      if (lishnie(p.fraza) > 0 && lishnie(nov) < lishnie(p.fraza)) nov = nov.replace(/([.!?…]*)$/u, '»$1')
       const a = slova(p.fraza).length, b = slova(nov).length
       let pochemu = ''
       if (!nov) pochemu = 'пусто'
