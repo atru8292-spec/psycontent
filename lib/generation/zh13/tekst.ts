@@ -108,6 +108,8 @@ export function bezTire(t: string): string {
     .replace(/\s+[—–]\s+/g, ', ')
 }
 export const ochistit13 = (t: string) => bezTire(String(t))
+  // «в пяти часах лёта» без «ё» читается как лето (Арина 15.12)
+  .replace(/(час(?:а|ов|ах)?\s+)л[её]т[ау](?![а-яё])/giu, '$1полета')
   .replace(/^\s*<\/?(?:текст|живой кусок|образец[^>]*|Образец[^>]*)>\s*$/gimu, '')
   .replace(/<\/?(?:текст|живой кусок)>/giu, '')
   .replace(/ё/g, 'е').replace(/Ё/g, 'Е').replace(/[—–]/g, '-').replace(/\*\*/g, '')
