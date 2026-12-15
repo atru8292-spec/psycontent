@@ -616,7 +616,8 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   let scenaIspravleno = svesti(rez)
 
   // пометки только явного (pometki.ts); «неудобные вопросы» не человеку переписываем целиком один раз, если есть время
-  const pometki = pometit(rez.glavnoe, f.kod, rez.nadpis)
+  // g19: короткие фразы подряд не склеиваем: «Опухшей. Ненужной. Еще и навязчивой.» живее того, что выходило после переписи (S11a)
+  const pometki = pometit(rez.glavnoe, f.kod, rez.nadpis).filter(x => !(g19 && x.kod === 'rvano'))
   let perepisCelikom: { do: string; posle: string; vzyato: boolean } | null = null
   const adresat = pometki.find(x => x.kod === 'adresat')
   if (adresat && deadline - Date.now() > 40000) {
