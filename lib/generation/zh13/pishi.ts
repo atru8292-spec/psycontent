@@ -299,6 +299,16 @@ export const prostayaPodpis = (profile: any): string => { const i = imyaDlyaPodp
 
 // лекция и совет в конце, кальки и книжное, ИИ-маркеры; копия живого и способ в теме смерти нужны всегда
 export const PEREVOD_PRAVIM = new Set(['lekciya', 'sovet_konec', 'moral_konec', 'yarlyk', 'knizhno', 'ne_a', 'tam_gde', 'shtamp', 'tehnika', 'detstvo', 'sovet_shablon', 'kopiya_zhizni', 'sposob'])
+// «Совет и как на деле»: ответ модели в слайды-пары. Пустая строка между советом и ответом держит раскладку пары (lib/carousel/layout.ts)
+export function paryNaSlaydy(t: string): string {
+  let n = 0
+  return String(t).replace(/\r/g, '').split(/\n(?=\s*(?:Слайд\s*\d+|Последний\s+слайд)\s*:)/iu).map(b => {
+    const m = b.trim().match(/^(?:Слайд\s*\d+|Последний\s+слайд)\s*:\s*([\s\S]*)$/iu)
+    if (!m) return ''
+    const telo = m[1].trim(), p = telo.match(/^(«[^\n]+?»[.,!?…]?)\s*(?:\/|\n)\s*([\s\S]+)$/u)
+    return `Слайд ${++n}: ${p ? `${p[1].replace(/[.,]?»[.,]?$/u, '»')}\n\n${p[2].replace(/\s*\n\s*/g, ' ').trim()}` : telo}`
+  }).filter(Boolean).join('\n')
+}
 const PRAVIM_ESHCHE = new Set(['neponyatno', 'obraz', 'telo', 'rod', 'obrashchenie'])
 
 // сценки по виду вывода: у них роли в строках
@@ -344,7 +354,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const istoriiAvtora = istoriiOSebe(buildAuthorSettings(profile).stories).map(x => x.text).filter(Boolean)
   const fakty = mysl || (istoriiAvtora.length ? istoriiAvtora.slice(0, 3).join('\n') : null)
   const scena = scenaDlya(tema, mysl, rows.slice(0, 5).map(r => r.z.scena).filter(Boolean))
-  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema, z.stroka || ''), mysl: !!mysl,
+  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema, z.stroka || ''), tyazhelo: tyazhelo19({ tema, mysl, primery: z.stroka ? [z.stroka] : [] }), mysl: !!mysl,
     video: buildAuthorSettings(profile).snimaetVideo !== false, povod: !!mysl && POVOD.test(mysl) }
   const lichno = lichnyeFormaty(rows.map(r => ({ kod: r.z.kod, opublikovan: r.opublikovan, izbrannoe: r.izbrannoe, verdict: r.verdict, reasons: r.reasons })))
   // свои слова автора: совпадение с ними копией живой строки не считается (ревью 27.11)
@@ -364,7 +374,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     if (vybran.trebuet === 'mysl' && !mysl) throw new KodOshibki('net_povoda')
     // мысль о смерти в комической роли, вредном совете или споре: пишем мыслью в камеру (ревью 28.11)
     // тому, кто не снимает, замена постом, а не мыслью в камеру (ревью 01.12)
-    const f0 = dostupen(vybran, usl) ? vybran : formatPo(usl.video === false ? 'p_portret' : 'mysl')!
+    const f0 = dostupen(vybran, usl) ? vybran : vybran.kod === 'karusel_sovet' ? formatPo('karusel')! : formatPo(usl.video === false ? 'p_portret' : 'mysl')!
     vybor = { kod: f0.kod, cel: f0.cel, huk: vybratHuk(f0, istoriyaSmesi[0]?.huk, n) || f0.huki[0], pochemu: f0 === vybran ? 'выбран психологом' : 'мысль о смерти: формат юмора или спора заменен' }
     if (f0 !== vybran) zamenaS = vybran.kod
   } else if (n === 0) {
@@ -389,10 +399,10 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // Строки о мыслях о смерти (28.11): не в самом первом тексте человека, не в черном юморе и вредном совете и не
   // в форматах спора (спорный тезис, парадокс, разоблачение); выбор идет внутри, поэтому берется следующая ситуация.
   // Если они остались (или они в теме и мысли автора), писатель получает правило безопасности (lib/mysli-o-smerti.ts)
-  const bezSmerti = n === 0 || f.cel === 'spor' || NE_DLYA_SMERTI.has(f.kod) || (f.kod === 'perevod' && opyt('g19'))
+  const bezSmerti = n === 0 || f.cel === 'spor' || NE_DLYA_SMERTI.has(f.kod) || f.kod === 'karusel_sovet' || (f.kod === 'perevod' && opyt('g19'))
   const strokaSlota = z.stroka && !(bezSmerti && estSmertVhod(z.stroka)) ? z.stroka : null
   const primery = strokaSlota ? [strokaSlota] : origin && primeryIz(origin.z).length ? primeryIz(origin.z).filter(x => !(bezSmerti && estSmertVhod(x)))
-    : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit, bezSmerti) : g17() ? g17Situacii(tema!, userId, bylyeSit, f.kod, opyt('g19') && f.kod === 'mysl').filter(x => !(bezSmerti && estSmertVhod(x))) : primeryZhizni(tema!, userId, bylyeSit, 2, [], bezSmerti)
+    : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit, bezSmerti) : g17() ? g17Situacii(tema!, userId, bylyeSit, f.kod, opyt('g19') && (f.kod === 'mysl' || FORMATY19.has(f.kod))).filter(x => !(bezSmerti && estSmertVhod(x))) : primeryZhizni(tema!, userId, bylyeSit, 2, [], bezSmerti)
   const smert = estSmertVhod(mysl, tema, ...primery)
   const hod = vybratHod(f.kod, n, sdvig, rows.map(r => r.z.hod))
   const ramka = f.kod === 'rol' ? vybratRamku(n + seedIz(tema || mysl || ''), sdvig, rows.map(r => r.z.ramka)) : null
@@ -614,6 +624,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     } catch (e) { console.warn('zh13 g18:', op, errTag(e)) }
   }
   syroe = kirillica(syroe)
+  if (g19f && f.kod === 'karusel_sovet') syroe = paryNaSlaydy(syroe)
   let rez = razobrat(syroe, f)
   // g19: описание не сочиняем (у живых пусто или строка о себе); если модель все же написала, убираем
   if ((g19 || g19f) && rez.podpis) { rez.tekst = rez.tekst.replace(/\n+\s*Подпись\s*:[\s\S]*$/u, '').trimEnd(); rez.podpis = '' }
@@ -669,7 +680,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // лишь видно в проверке качества. Род и образы чужой речи перепись портила: «уговаривать будут цены на аренду» стало скучным (F11)
   // «Мысль» и «Сценка» так же (Арина: «так везде надо»): еще непонятное, странные образы, тело и род вразбой; рваные фразы и прочее
   // код склеивал в гладкое («Опухшей. Ненужной. Еще и навязчивой.» → «Опухшей, ненужной и вдобавок навязчивой», S11a)
-  const naPerepis = g19 || g19f ? pometki2.filter(x => PEREVOD_PRAVIM.has(x.kod) || (f.kod !== 'perevod' && PRAVIM_ESHCHE.has(x.kod))) : pometki2
+  const naPerepis = g19 || g19f ? pometki2.filter(x => PEREVOD_PRAVIM.has(x.kod) || (f.kod !== 'perevod' && f.kod !== 'karusel_sovet' && PRAVIM_ESHCHE.has(x.kod))) : pometki2
   const vPodpisi = !!rez.podpis && naPerepis.some(x => rez.podpis.includes(x.fraza))
   const frazyP = perepisatFrazy({ ...(g19 ? { golos: ktoGovorit19(avtor) } : {}), text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: naPerepis, ...(g19f && f.kod === 'perevod' ? { chuzhoy: true } : {}), kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno') && !((g19 || g19f) && tyazhelo19({ tema, mysl, primery, smert })), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '', smert, rodAvtora: avtor.rod, zapasMs: vPodpisi ? 9000 : 0 })
     .then(r => { for (const x of r.perepis) if (x.vzyato) zamenitFrazu(rez, x.do, x.posle); return r })

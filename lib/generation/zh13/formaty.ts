@@ -159,6 +159,11 @@ export const FORMATY: Format13[] = ([
   // карусели zh13 слабые во всех вариантах (оценки 19.11): одна «Карусель», пишется рецептом zh6 как на проде
   { kod: 'karusel', vid: 'carousel', imya: 'Карусель', korotko: 'Слайды по одной мысли, пишутся как сейчас',
     kak: '', podachi: [], vyvod: 'carousel', bazaFormat: 'carousel', zh6: true },
+  // 15.12, карусель-образец Арины DgdLpuaDTEq (3 581 лайк): совет и честный ответ, отдельной обложки нет. Пишется коротким заданием
+  // (prompt.ts promptSovet), kak только на случай выключенных опытов
+  { kod: 'karusel_sovet', vid: 'carousel', imya: 'Карусель: совет и как на деле', korotko: 'Сверху совет, который всем дают, снизу что из него вышло', cel: 'uznavanie', huki: ['net'],
+    kak: '6-7 слайдов, на каждом пара: совет, который по этой теме дают мама и подруга, в кавычках, и с новой строки от «я», что вышло, когда человек так сделал. Первый слайд сразу сильная пара. Последний слайд одна теплая фраза без совета',
+    podachi: ['перевод «говорит / на самом деле»', 'парадокс', 'признание'], vyvod: 'carousel', bazaFormat: 'carousel' },
 
   { kod: 'p_priznanie', vid: 'post', imya: 'Пост: признание', korotko: 'Честно о том, что психологу неловко сказать вслух',
     kak: 'признание: честно говоришь то, что психологу неловко сказать вслух (о профессии или о своем взгляде, без фактов своей жизни)', podachi: ['признание', 'парадокс'], vyvod: 'post', bazaFormat: 'post' },
@@ -263,7 +268,7 @@ export const SUT: Record<string, string> = {
 }
 
 export const KRUG_AUTO = ['mysl', 'kabinet', 'scenka', 'rol', 'karusel', 'yarlyk', 'ekran', 'spisok', 'p_razoblachenie', 'do_posle', 'kommentariy',
-  'perevod', 'vrednye', 'p_portret', 'spor', 'golos', 'malysh', 'poslanie', 'doska', 'p_otvet', 'ugadayka', 'sessiya', 'napaltsah', 'pravila',
+  'perevod', 'karusel_sovet', 'vrednye', 'p_portret', 'spor', 'golos', 'malysh', 'poslanie', 'doska', 'p_otvet', 'ugadayka', 'sessiya', 'napaltsah', 'pravila',
   'p_udar', 'p_fraza', 'p_razlichenie', 'p_perevod', 'p_priznanie', 'p_povod', 'p_istoriya', 'film_bez', 'film_lico']
 export function vybratAuto(n: number, poslednie: string[]): string {
   for (let i = 0; i < KRUG_AUTO.length; i++) {
@@ -293,6 +298,7 @@ const EKRAN: Record<string, { imya?: string; korotko?: string }> = {
   sebe20: { korotko: 'Совет себе в 20 лет, по твоей истории' },
   istoriya: { korotko: 'История из твоей жизни' },
   karusel: { korotko: '8-10 слайдов, на каждом одна мысль' },
+  karusel_sovet: { imya: 'Совет и как на деле' },
   p_priznanie: { imya: 'Признание' },
   p_razoblachenie: { imya: 'Разбор расхожей фразы' },
   p_paradoks: { imya: 'Парадокс' },

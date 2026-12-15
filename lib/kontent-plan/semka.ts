@@ -20,7 +20,7 @@ export const POSTY = ['p_razoblachenie', 'p_portret', 'p_otvet', 'p_udar', 'p_fr
 const vPlan = (f: Format13) => !f.trebuet && f.chastota !== 'redko'
 
 export function dozvoleny(semka: Semka): string[] {
-  if (semka !== 'v_kadre') return [...BEZ_LICA_PLAN, 'karusel', ...POSTY]
+  if (semka !== 'v_kadre') return [...BEZ_LICA_PLAN, 'karusel', 'karusel_sovet', ...POSTY]
   return FORMATY.filter(vPlan).map(f => f.kod)
 }
 

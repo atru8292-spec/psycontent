@@ -5,7 +5,9 @@ import { prompt13, prompt19, prompt19f, TYAZHELO, ZHIVYE_PEREVODY } from '../lib
 import { dostupen } from '../lib/generation/zh13/smes'
 import { spisokOpytov } from '../lib/generation/zh13/opyt'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
-import { PEREVOD_PRAVIM, prostayaPodpis } from '../lib/generation/zh13/pishi'
+import { fallbackLayout } from '../lib/carousel/layout'
+import { parseCarouselText } from '../lib/carousel/parse'
+import { PEREVOD_PRAVIM, paryNaSlaydy, prostayaPodpis } from '../lib/generation/zh13/pishi'
 import { YA_DELAYU } from '../lib/generation/zh13/perepis'
 import { proverit } from '../lib/generation/zh13/proverka'
 
@@ -53,6 +55,16 @@ for (const k of ['rod', 'obraz', 'giperbola', 'pervaya']) assert.ok(!PEREVOD_PRA
 assert.ok(YA_DELAYU.test('Но тогда я сделаю вид, что вы плохой человек.') && !['Хоть ненадолго дать тебе тишину.', 'Я за твою маму.', 'Я в школу.', 'Я такую боль.', 'Я снова одну таблетку.'].some(x => YA_DELAYU.test(x)))
 assert.equal(prostayaPodpis({ full_name: 'Психолог Анна Иванова' }), 'Я Анна, психолог.'); assert.equal(prostayaPodpis({}), '')
 for (const [x, y] of [['Клинический психолог Мария', 'Мария'], ['Врач-психотерапевт Анна', 'Анна'], ['Гештальт-терапевт Оля', 'Оля'], ['Психологический центр Гармония', ''], ['Иванова Анна', 'Анна'], ['Анна, психолог', 'Анна'], ['анна', 'Анна'], ['Любовь Петрова', 'Любовь'], ['Аэлита', 'Аэлита'], ['Аэлита Зорге', '']]) assert.equal(prostayaPodpis({ full_name: x }), y ? `Я ${y}, психолог.` : '', x)
+
+// «Совет и как на деле»: разбор в пары, раскладка, тяжелые темы
+const ks = paryNaSlaydy('Слайд 1: «Заблокируй его.» / Заблокировала. Смотрю со второго.\nСлайд 2: «Займи себя»\nУбрала квартиру.\nПлачу в чистой.\nПоследний слайд: Тебе просто больно.')
+assert.equal(ks, 'Слайд 1: «Заблокируй его»\n\nЗаблокировала. Смотрю со второго.\nСлайд 2: «Займи себя»\n\nУбрала квартиру. Плачу в чистой.\nСлайд 3: Тебе просто больно.')
+const ksL = fallbackLayout(parseCarouselText(ks).slides, 't_vozduh' as any)
+assert.deepEqual(ksL.map(s => s.role), ['cover', 'pair', 'final']); assert.equal(ksL[0].big, '«Заблокируй его»'); assert.equal(ksL[1].small, 'Убрала квартиру. Плачу в чистой.')
+for (const [tema, da] of [['Расставание и тоска по бывшему', true], ['Неумение отдыхать и вина за отдых', true], ['Вина мамы и срывы', true], ['Переедание и срывы', false], ['Утрата и горе', false], ['Депрессия и апатия', false], ['Абьюз и манипуляции', false]] as const) assert.equal(dostupen(formatPo('karusel_sovet')!, { fakty: false, scena: false, tema }), da, tema)
+assert.equal(dostupen(formatPo('karusel_sovet')!, { fakty: false, scena: false, tema: 'Одиночество', tyazhelo: true }), false)
+const kp = prompt19f(a, z('karusel_sovet', { primery: ['не можешь отпустить бывшего'] })).user
+assert.ok(/мама, подруга, коллега/.test(kp) && kp.includes('не можешь отпустить') && !/undefined|—/.test(kp))
 
 // на сайте пустой список почт не включает опыт никому
 const env = process.env as Record<string, string | undefined>, bylo = env.NODE_ENV

@@ -1006,7 +1006,7 @@ export default function Zh13Flow() {
             <h1 className="mt-0.5 text-[24px] leading-8 lg:text-[28px] lg:leading-9 font-semibold tracking-[-0.2px] text-brand-text break-words">{zagolovok(ready)}</h1>
             {ready.zamenaS && (
               <p className="mt-2 rounded-[12px] border border-brand-border-soft bg-brand-soft-2 px-3 py-2 text-[14px] leading-5 text-brand-text">
-                {`В теме есть мысли о смерти, шутка тут может больно задеть, поэтому вместо «${imyaNaEkrane(ready.zamenaS)}» здесь «${imyaNaEkrane(ready.kod)}».`}
+                {`${ready.zamenaS === 'karusel_sovet' ? 'Тема тяжелая' : 'В теме есть мысли о смерти'}, шутка тут может больно задеть, поэтому вместо «${imyaNaEkrane(ready.zamenaS)}» здесь «${imyaNaEkrane(ready.kod)}».`}
               </p>
             )}
 

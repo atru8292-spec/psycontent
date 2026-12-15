@@ -58,6 +58,7 @@ export const isHeavy = (risks: unknown): boolean =>
 export const norm = (t: string) => String(t || '').replace(/\s+/g, ' ').trim()
 const words = (t: string) => norm(t).split(' ').filter(Boolean)
 
+export const PARA_RE = /^\s*«[^\n]+»[.,!?…]?\s*\n\s*\n\s*\S/u
 function roleFor(i: number, total: number, text: string): SlideRole {
   if (i === 0) return 'cover'
   if (i === total - 1 && total > 2) return 'final'
@@ -78,9 +79,11 @@ export function fallbackSlide(text: string, i: number, total: number, style: Tem
   let small = t
   if (role === 'dialog') {
     // реплики раскладывает сам слайд-диалог: весь текст в small
-  } else if (role === 'pair') {
+  } else if (role === 'pair' || (role === 'cover' && PARA_RE.test(t))) {
     const m = t.match(/^([\s\S]*?)\n\s*\n([\s\S]*)$/)
     if (m) { big = m[1].trim(); small = m[2].trim() }
+    // в «Переписке» и на первом слайде совет пишет подруга, а ответ свой, справа
+    if (role === 'cover' && style === 't_perepiska') return { n: 1, role: 'pair', big, small, accent: null, photo: false }
   } else if (role === 'list') {
     // список: крупно первая строка до пунктов («7 признаков:»), пункты мелко. Точка после номера пункта не конец фразы.
     const lines = t.split('\n')
@@ -171,6 +174,8 @@ export function checkLayout(slides: string[], raw: any, style: TemplateStyle): {
     if (accent && prevAccent && accent.toLowerCase() === prevAccent.toLowerCase()) accent = null
     if (accent && words(accent).length > 3) accent = null
     prevAccent = accent
+    // пара «совет» и ответ (пустая строка между ними) тоже только кодом: модель делила ответ по своему вкусу
+    if (PARA_RE.test(text)) return { ...fallbackSlide(text, i, slides.length, style), accent: null }
     // диалог определяет код по тексту: модель могла разложить реплики по big и small, собираем обратно
     if (roleFor(i, slides.length, text) === 'dialog') {
       const pose = r.pose && typeof r.pose === 'object' ? { ...(isPose(r.pose.a) ? { a: r.pose.a } : {}), ...(isPose(r.pose.b) ? { b: r.pose.b } : {}) } : {}
