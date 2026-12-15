@@ -23,6 +23,7 @@ import { predstavlenie } from './predstavlenie'
 import { vybratHod, vybratRamku } from './hody'
 import { ozvuchit, type Ozvuchka } from './ozvuchka'
 import { opyt, spisokOpytov } from './opyt'
+import { vybratSposob, type Sposob } from './sposoby'
 import { opytyCheloveka, sOpytami } from './opyt-kontekst'
 import { podpisZadanie, podpisBlok } from './podpis'
 import { perepisatFrazy, perepisatPodpis, type Perepis } from './perepis'
@@ -57,6 +58,8 @@ export type Meta13 = {
   kod: string; vid: string; rezhim: 'tema' | 'mysl'; tema: string | null; mysl: string | null
   // опыты генератора, которыми написан текст (opyt.ts); нет поля: обычный генератор
   opyty?: string
+  // что текст делает с мыслью (опыт g19, sposoby.ts)
+  sposob?: string
   // situaciya: одна готовая ситуация (до 27.11, старые записи); primery: живые строки темы образцом уровня
   situaciya?: string | null; primery?: string[]
   opora: string; huk: string | null; obrazcy: string[]; kusok: string; kakSnyat: string[]; podoydet: Rezultat13['podoydet']
@@ -284,7 +287,7 @@ const SO_SCEN = new Set(['scenka', 'sessiya'])
 
 // bezUcheta: прогон без базы (scripts/zh13-progon.ts), расход не пишется в usage_log боевой базы
 // Опыты по почте (14.12): все точки сайта (роут, «Написать неделю», разбор блога) идут сюда, поэтому решаем тут один раз
-export async function napisat(db: SupabaseClient, userId: string, profile: any, z: Zapros13, knownNames: string[], opts?: { bezUcheta?: boolean; t0?: number }): Promise<Itog13> {
+export async function napisat(db: SupabaseClient, userId: string, profile: any, z: Zapros13, knownNames: string[], opts?: { bezUcheta?: boolean; t0?: number; sposob?: Sposob }): Promise<Itog13> {
   const t0 = opts?.t0 || Date.now()
   const opyty = await opytyCheloveka(db, userId)
   const pishem = () => napisatTekst(db, userId, profile, z, knownNames, { ...opts, t0 })
@@ -293,7 +296,7 @@ export async function napisat(db: SupabaseClient, userId: string, profile: any, 
   if (bylo) it.meta.opyty = bylo
   return it
 }
-async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z: Zapros13, knownNames: string[], opts?: { bezUcheta?: boolean; t0?: number }): Promise<Itog13> {
+async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z: Zapros13, knownNames: string[], opts?: { bezUcheta?: boolean; t0?: number; sposob?: Sposob }): Promise<Itog13> {
   const t0 = opts?.t0 || Date.now()
   const deadline = t0 + 95000
   const [{ n, rows }, feedback] = await Promise.all([istoriya(db, userId), feedbackAvtora(db, userId)])
@@ -552,7 +555,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
 
   const p = prompt13(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: f.trebuet === 'fakty' ? fakty : null, scena: f.trebuet === 'scena' && scena ? scenaBlok(scena) : null, smert, hod, ramka, rubrika: z.rubrika && z.formatKod === f.kod ? z.rubrika : null, privychka, mnenie: g16() ? g16SMneniem(g15Klyuch) : true, ekspert: g16() ? g16Ekspertom(g15Klyuch, f.kod) : false, sfera: g16() && !g17() ? g16Sfera(g15Klyuch, tema || mysl || '') : null, podpisVopros: g16() ? g16PodpisSVoprosom(g15Klyuch) : undefined })
   // g18: «мысль в камеру» коротким заданием (prompt18) и одной чисткой «убери ИИ-маркеры и кальки»
-  const p18 = g18() && G18_FORMATY.has(f.kod) ? prompt18(avtor, { podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: null, scena: null, smert } as any) : null
+  // g19: что текст делает с мыслью, по теме и по кругу (sposoby.ts); opts.sposob только у прогонов
+  const sposob = g18() && opyt('g19') && f.kod === 'mysl' && !mysl && !smert ? opts?.sposob || vybratSposob(tema, userId, rows.map(r => r.z)) : null
+  const p18 = g18() && G18_FORMATY.has(f.kod) ? prompt18(avtor, { sposob, podpis: podpisZ, f, tema, mysl, primery, opora, huk, obrazcy, kusok: kusok.tekst, fakty: null, scena: null, smert } as any) : null
   const pisat = async (user: string, sroki: readonly (readonly ['medium' | 'low', number])[]) => {
     for (const [effort, max] of sroki) {
       const ms = Math.min(max, deadline - Date.now())
@@ -665,7 +670,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   proverka.detali.redaktor = red
   for (const x of [...pometit(rez.glavnoe, f.kod, rez.nadpis), ...pometitObrashcheniya(rez.glavnoe, rez.podpis, proshlyy), ...pometitKopiyuZhizni(`${rez.glavnoe}\n${rez.podpis}`, primery, svoe), ...pometitRod(`${rez.glavnoe}\n${rez.podpis}`, avtor.gender || '', f.kod, avtor.rod), ...pometitShtamp(`${rez.glavnoe}\n${rez.podpis}`, f.kod)]) if (!proverka.problemy.includes(`pometka_${x.kod}`)) proverka.problemy.push(`pometka_${x.kod}`)
   const meta: Meta13 = {
-    ...(z.slot ? { slot: z.slot, slotStroka: z.stroka || null } : {}), ...(z.rubrika && z.formatKod === f.kod ? { rubrika: z.rubrika } : {}), kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery, opora, huk: huk || null, predstavlenie: pred, podpisVariant: podpisZ.variant, podpisTip: podpisZ.tip, obrazcy: obrazcy.map(x => x.id), kusok: kusok.id,
+    ...(z.slot ? { slot: z.slot, slotStroka: z.stroka || null } : {}), ...(sposob ? { sposob } : {}), ...(z.rubrika && z.formatKod === f.kod ? { rubrika: z.rubrika } : {}), kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery, opora, huk: huk || null, predstavlenie: pred, podpisVariant: podpisZ.variant, podpisTip: podpisZ.tip, obrazcy: obrazcy.map(x => x.id), kusok: kusok.id,
     kakSnyat: rez.kakSnyat, podoydet: rez.podoydet, nadpis: rez.nadpis, podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki,
     pometki, perepis: pr.perepis, ...(perepisCelikom ? { perepisCelikom } : {}), pary: p.pary, hod: hod?.kod || null, ramka,
     ...(ozv ? { ozvuchka: { vzyato: ozv.vzyato, ...(ozv.pochemu ? { pochemu: ozv.pochemu } : {}) } } : {}),

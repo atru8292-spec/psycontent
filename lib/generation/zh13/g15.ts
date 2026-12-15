@@ -22,11 +22,13 @@ export const g16 = () => opyt('g15') && opyt('g16')
 const REELS: Record<string, string[]> = {
   scenka: ['rils26:DblMScTsOis.txt', 'rils26:Ddq1f3uNmD5.txt', 'rils26:DcIzBhlN8gf.txt', 'rils26:Ddbf8IStz5m.txt', 'insta:DcJIMK4sl3u'],
   golos: ['insta:Dfhc8BbqGAW', 'insta:DfpQ_v5qA3m', 'insta:DcJIMK4sl3u'],
-  sessiya: ['rils26:Dc1FsOaAxZO.txt', 'insta:Ddi4r3xvfjR', 'rils:25'],
-  mysl: ['insta:DZInJgOO2BP', 'r1811:04', 'rils26:DeHiyzAO3yz.txt', 'rils26:DcreAfjod7x.txt', 'insta:DbsP9MwM5Wx', 'rils:28', 'rils:12', 'rils:52', 'rils:46'],
-  spisok: ['insta:DfPrzYAI2tj', 'rils:51', 'rils:46'],
-  perevod: ['rils26:DeE4fmUNIRO.txt', 'r1811:04', 'insta:DZInJgOO2BP'],
+  sessiya: ['zh6-primery:Dc1FsOaAxZO', 'insta:Ddi4r3xvfjR', 'rils:25'],
+  mysl: ['zh6-primery:r28', 'r1811:04', 'rils26:DeHiyzAO3yz.txt', 'rils26:DcreAfjod7x.txt', 'insta:DbsP9MwM5Wx', 'live-bank:r12', 'rils:52', 'live-bank:r46'],
+  spisok: ['insta:DfPrzYAI2tj', 'rils:51', 'live-bank:r46'],
+  perevod: ['rils26:DeE4fmUNIRO.txt', 'r1811:04', 'zh6-primery:r28'],
 }
+// 15.12: повторы одного ролика из разных подборок убраны (scripts/zh13-dubli.py), id ниже на оставленные записи;
+// в «мысли» один и тот же ролик стоял дважды (insta:DZInJgOO2BP и rils:28)
 // живые посты целиком (_знания/живые-посты, «===== ПОСТ N»): повод, мнение, своя жизнь, письмо подписчика, короткие
 const POSTY: [string, number][] = [
   ['olga_prokopova_s', 4], ['olga_prokopova_s', 8], ['olga_prokopova_s', 9], ['olga_prokopova_s', 13], ['labkovskiy', 4], ['labkovskiy', 6],
