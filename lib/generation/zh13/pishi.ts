@@ -671,7 +671,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const podpisDoPred = rez.podpis
   dobavitSobir(rez)
   // опыт g15: без шаблонного представления (Арина 10.12: «живые темы не перечисляют»)
-  const oSebe19 = g19 && !rez.podpis && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile) : ''
+  const oSebe19 = g19 && !rez.podpis && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis }))) : ''
   if (oSebe19) { rez.podpis = oSebe19; rez.tekst = `${rez.tekst.trimEnd()}\n\nПодпись: ${oSebe19}` }
   const pred = g19 ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)
 

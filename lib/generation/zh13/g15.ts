@@ -132,7 +132,16 @@ export const G16_POV = 'В этом ролике можно до 6 кадров:
 // g16: представление одной строкой, которую психолог написал сам (у живых одна и та же строка под постами), в каждой третьей
 // подписи. Пока такого поля в профиле нет, на сайте не срабатывает; в прогоне строка задается в профиле
 // g19: описание под роликом это и есть строка о себе, каждый раз
-export const g19Podpis = (profile: any): string => String(profile?.o_sebe_stroka || '').trim()
+// фраза с приглашением («места есть», «пиши в директ») не больше трех раз в календарный месяц (решение Арины 13.12):
+// дальше до конца месяца строка идет без нее
+const ZOVET = /(?<![а-яё])(?:мест[ао](?![а-яё])|запис[а-яё]+|директ|личк[а-яё]+|консультац[а-яё]+|пиши(?:те)?(?![а-яё]))/iu
+const mesyacMsk = (d: string | number) => new Date(new Date(d).getTime() + 3 * 3600000).toISOString().slice(0, 7)
+export function g19Podpis(profile: any, proshlye: { created_at: string; podpis?: string | null }[] = [], seychas = Date.now()): string {
+  const s = String(profile?.o_sebe_stroka || '').trim()
+  if (!s || !ZOVET.test(s)) return s
+  const bylo = proshlye.filter(p => mesyacMsk(p.created_at) === mesyacMsk(seychas) && ZOVET.test(p.podpis || '')).length
+  return bylo < 3 ? s : s.split(/(?<=[.!?…])\s+/u).filter(f => !ZOVET.test(f)).join(' ').trim()
+}
 export const g16Predstavlenie = (profile: any, n: number): string | null => {
   const s = String(profile?.o_sebe_stroka || '').trim()
   return s && n % 3 === 0 ? s : null

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { SPOSOBY, lichnyeSposoby, nelzyaTeme, sposobyTemy, svoiSposoby, vybratSposob, type Sposob } from '../lib/generation/zh13/sposoby'
 import { GRUPPY, OBSHAYA } from '../lib/anketa'
-import { g15Obrazcy } from '../lib/generation/zh13/g15'
+import { g15Obrazcy, g19Podpis } from '../lib/generation/zh13/g15'
 import { prompt18, prompt19 } from '../lib/generation/zh13/prompt'
 import { formatPo } from '../lib/generation/zh13/formaty'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
@@ -72,6 +72,12 @@ for (const f of ['Так бывает, когда вы привыкли оцен
 for (const f of ['Он реально не может вспомнить ничего остального.', 'Мама говорит: «Со временем пройдет».', 'Когда такой человек злится, он забывает все хорошее о вас.', 'Если вам стыдно отдыхать, вы не ленивая.']) assert.ok(!pometitLekciyu(f).length, f)
 const zhiv = (dannye as any).obrazcy as { tekst: string }[]
 assert.ok(zhiv.filter(x => pometitLekciyu(x.tekst).length).length / zhiv.length <= 0.04)
+
+// строка о себе: фраза с приглашением не больше трех раз в месяц по Москве
+const prof = { o_sebe_stroka: 'Я Ольга, психолог. Тут про тревогу без соплей. Места в терапию есть, пиши в директ' }, dek = Date.parse('2026-12-15T09:00:00Z')
+const byl = (n: number, d = '2026-12-02T09:00:00Z') => Array.from({ length: n }, () => ({ created_at: d, podpis: prof.o_sebe_stroka }))
+assert.equal(g19Podpis(prof, byl(2), dek), prof.o_sebe_stroka); assert.equal(g19Podpis(prof, byl(3), dek), 'Я Ольга, психолог. Тут про тревогу без соплей.')
+assert.equal(g19Podpis(prof, byl(5, '2026-11-20T09:00:00Z'), dek), prof.o_sebe_stroka); assert.equal(g19Podpis({}, [], dek), ''); assert.equal(g19Podpis({ o_sebe_stroka: 'Дмитрий, психолог' }, byl(9), dek), 'Дмитрий, психолог')
 
 // образцы генератора без повторов (scripts/zh13-dubli.py)
 const o = (dannye as any).obrazcy.filter((x: any) => x.format !== 'carousel').map((x: any) => ({ id: x.id, s: new Set(x.tekst.toLowerCase().match(/[а-яё]{4,}/g) || []) }))
