@@ -88,11 +88,13 @@ const YA_M = new RegExp(`(?<!\\p{L})я\\s+(?:(?:${YA_VSTAVKI})[,\\s]+){0,3}\\p{L
 const vKavychkah = (f: string) => (f.match(/«[^«»]*(?:»|$)/gu) || [])
 export function pometitRod(text: string, auditoriya: string, kod = '', rodAvtora: 'm' | 'f' | '' = ''): Pometka[] {
   if (kod === 'voprosy') return []
+  // «Перевожу»: в переводе говорит чужой человек своей дочери или жене («чтобы ты сама перебрала»), род там не наш: перепись
+  // сломала фразу («чтобы ты перебираешь», F13, 15.12)
+  if (kod === 'perevod') text = text.split('\n').filter(l => !/^\s*Переводится/u.test(l)).join('\n')
   const zh = /женщин/i.test(auditoriya), m = /мужчин/i.test(auditoriya)
   // внутренний голос читательницы мужским родом: у автора-женщины с женской аудиторией в любой фразе (свое «я» она
   // тоже пишет в женском), у автора-мужчины только в кавычках (вне кавычек «я сам так делал» это он сам)
-  // в «Перевожу» «я» это чужой человек («я уже сказал» говорит муж), его род не трогаем (F2, 15.12)
-  const yaM = (f: string) => zh && kod !== 'perevod' && (rodAvtora === 'f' ? YA_M.test(f) : vKavychkah(f).some(q => YA_M.test(q)))
+  const yaM = (f: string) => zh && (rodAvtora === 'f' ? YA_M.test(f) : vKavychkah(f).some(q => YA_M.test(q)))
   // средний род к читателю («ты не обязано») не по-русски при любой аудитории (28.11, прогон zhivoy: так модель обходила род)
   const ploho = (f: string) => ROD_SR.test(f) || (!zh && ROD_Z.test(f)) || (!m && ROD_M.test(f)) || yaM(f)
   return [...new Set(frazy(bezRoley(text)).filter(ploho))].map(fraza => ({ kod: 'rod', fraza }))
