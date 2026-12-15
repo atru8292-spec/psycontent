@@ -29,8 +29,12 @@ export async function opytyCheloveka(db: SupabaseClient, userId: string): Promis
   if (!pochty) return null
   const opyty = String(process.env.ZH13_OPYT || '').trim()
   if (!opyty) return ''
+  if (pochty === '*@*') return opyty // всем: за почтой не ходим
   try {
-    const { data, error } = await db.auth.admin.getUserById(userId)
+    // зависший ответ auth не держит генерацию дольше трех секунд (ревью 15.12)
+    let chasy: ReturnType<typeof setTimeout> | undefined
+    const dolgo = new Promise<never>((_, net) => { chasy = setTimeout(() => net(Object.assign(new Error('auth_timeout'), { code: 'auth_timeout' })), 3000) })
+    const { data, error } = await Promise.race([db.auth.admin.getUserById(userId), dolgo]).finally(() => clearTimeout(chasy))
     if (error) { console.warn('zh13 opyty:', errTag(error)); return '' }
     return pochtaVSpiske(pochty, data?.user?.email) ? opyty : ''
   } catch (e) {

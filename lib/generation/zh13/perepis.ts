@@ -88,7 +88,7 @@ export async function perepisatFrazy(o: {
       else if (est('rod') && pometitRod(nov, o.auditoriya || '', o.kod, o.rodAvtora || '').length) pochemu = 'снова род'
       else if (est('tehnika') && TEHNIKA.test(nov)) pochemu = 'снова техника'
       // новая фраза без глагола там, где он был, висит обрывком (07.12: «Хоть ненадолго дать кому-то позаботиться о тебе.»)
-      else if (estGlagol(p.fraza) && !frazy(nov).some(estGlagol) && !YA_DELAYU.test(nov)) pochemu = 'обрывок без глагола'
+      else if (estGlagol(p.fraza) && !frazy(nov).some(estGlagol) && !(o.chuzhoy && YA_DELAYU.test(nov))) pochemu = 'обрывок без глагола'
       else if (est('giperbola') && GIPERBOLA_RE.test(nov)) pochemu = 'снова преувеличение'
       else if (est('sovet_konec') && frazy(nov).some(x => SOVET_RE.test(x))) pochemu = 'снова совет'
       else if (pometitShtamp(nov, o.kod).length) pochemu = 'снова дежурная поддержка'
@@ -114,7 +114,7 @@ export async function perepisatFrazy(o: {
 // подпись с моралью (или у карусели zh6 с вопросом подписчикам): переписываем только подпись одним коротким вызовом
 // по живым подписям-образцам. Новая тоже с моралью, с вопросом, длинная или с пометкой: оставляем старую.
 // «Я сделаю вид, что вы плохой человек»: estGlagol не знает «сделаю», и хорошую замену отклоняли (F8, 15.12)
-export const YA_DELAYU = /(?<![а-яё])я\s+(?:[а-яё]+\s+){0,2}[а-яё]{2,}[ую](?:сь)?(?![а-яё])/iu
+export const YA_DELAYU = /(?<![а-яё])я\s+(?:(?:не|тебе|тебя|вам|вас|это|уже|еще|просто|потом|сам|сама|все)\s+){0,2}(?!(?:такую|одну|свою|твою|вашу|эту|самую|всю|кому|чему|сразу)(?![а-яё]))[а-яё]{2,}[ую](?:сь)?(?![а-яё])/iu
 export async function perepisatPodpis(o: {
   podpis: string; glavnoe: string; prichina: 'moral' | 'vopros' | 'perevertysh' | 'pereskaz' | 'spor'; obrazcy: string[]; mat: boolean; matPravilo?: string
   pereskaz?: (p: string) => boolean

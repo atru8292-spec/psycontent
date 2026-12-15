@@ -228,6 +228,9 @@ const LABEL: Record<string, string> = {
 // Имена, которые нашла служба imena (spaCy + словарь имен, lib/imena-ner.ts): точные словоформы из этого текста
 // и род, если служба в нем уверена (m, f или пусто). Метка с родом [ИМЯ-М-1], [ИМЯ-Ж-1] подсказывает нейросети,
 // «он» это или «она», чтобы в тексте не вышло «Андрей пришла».
+// слово есть в словаре имен (подпись «Я Анна, психолог.» из поля «Иванова Анна», lib/generation/zh13/predstavlenie.ts)
+export const estImyaVSlovare = (w: string): boolean => { const k = nameStem(w); return NAME_STEMS.includes(k) || AMBIGUOUS_STEMS.has(k) }
+
 export type NerImya = { t: string; g: '' | 'm' | 'f' }
 
 export function anonymize(text: string, opts?: { extraNames?: string[]; ner?: NerImya[] }): { masked: string; map: AnonMap } {

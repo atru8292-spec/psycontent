@@ -19,7 +19,7 @@ import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
 import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka, pometitSovetShablon, pometitLekciyu, pometitRodVrazboy } from './pometki'
 import { estSmert, estSmertVhod, estPomosh, estPrizyv, oSmerti, vyrezatSposob, pomoshVKonce, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
-import { predstavlenie, imyaAvtora } from './predstavlenie'
+import { predstavlenie, imyaDlyaPodpisi } from './predstavlenie'
 import { vybratHod, vybratRamku } from './hody'
 import { ozvuchit, type Ozvuchka } from './ozvuchka'
 import { opyt, spisokOpytov } from './opyt'
@@ -295,10 +295,11 @@ function primeryDlyaMysli(mysl: string, temy: string[], userId: string, bylo: st
 const primeryIz = (z: any): string[] => (Array.isArray(z?.primery) ? z.primery.filter((x: unknown) => typeof x === 'string') : z?.situaciya ? [String(z.situaciya)] : [])
 
 // строки о себе в профиле еще нет (раздел «О тебе»): имя и кто, без перечня тем (Арина: живые темы не перечисляют)
-export const prostayaPodpis = (profile: any): string => { const i = imyaAvtora(profile?.full_name); return i ? `Я ${i}, психолог.` : '' }
+export const prostayaPodpis = (profile: any): string => { const i = imyaDlyaPodpisi(profile?.full_name); return i ? `Я ${i}, психолог.` : '' }
 
 // лекция и совет в конце, кальки и книжное, ИИ-маркеры; копия живого и способ в теме смерти нужны всегда
 export const PEREVOD_PRAVIM = new Set(['lekciya', 'sovet_konec', 'moral_konec', 'yarlyk', 'knizhno', 'ne_a', 'tam_gde', 'shtamp', 'tehnika', 'detstvo', 'sovet_shablon', 'kopiya_zhizni', 'sposob'])
+const PRAVIM_ESHCHE = new Set(['neponyatno', 'obraz', 'telo', 'rod', 'obrashchenie'])
 
 // сценки по виду вывода: у них роли в строках
 const SO_SCEN = new Set(['scenka', 'sessiya'])
@@ -381,6 +382,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     rang = await ranzhirovat({ tema, mysl, situaciya: null, formaty: FORMATY.filter(x => dlyaAvto(x, usl)), timeoutMs: Math.min(15000, deadline - Date.now() - 50000), userId: uchet, knownNames, lichno })
     vybor = vybratFormat(rang.map(x => x.kod), istoriyaSmesi, n, usl, lichno)
   }
+  const novyyPerevod = opyt('g19') // до сужения: у прочих форматов опытов дальше нет, а «Подойдет еще» это помнит
   suzitOpyty(vybor.kod)
   const f = g16() ? formatG16(formatPo(vybor.kod)!) : formatPo(vybor.kod)!
   // «другой формат» на ту же мысль: примеры жизни те же, что у исходного текста (если у него они были).
@@ -423,7 +425,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const podoydetIzRanga = (rez: Rezultat13) => {
     // «Подойдет еще» от модели тоже через dostupen: при мысли о смерти без роли и спора (ревью 28.11)
     // «Реакция на повод» подсказкой только при поводе в мысли (ревью 30.11: иначе подсказка толкала к выдуманному поводу)
-    const mozhno = (ff: Format13) => dostupen(ff, usl) && (ff.trebuet !== 'mysl' || !!usl.povod)
+    const mozhno = (ff: Format13) => dostupen(ff, usl) && !(novyyPerevod && ff.kod === 'perevod' && (usl.smert || smert)) && (ff.trebuet !== 'mysl' || !!usl.povod)
     rez.podoydet = rez.podoydet.filter(x => { const ff = formatPo(x.kod); return !ff || mozhno(ff) })
     const iz = rang.filter(x => x.kod !== f.kod && mozhno(formatPo(x.kod) || f)).slice(0, 3)
     if (!iz.length) return
@@ -665,7 +667,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // и фразам оставляем запас времени на подпись (ревью 07.12: после редактора подпись чаще оставалась без времени)
   // «Перевожу» (Арина 15.12: «главное чтобы правил то, что плохо: лекция, калька, ии-маркер»): переписываем только это, остальное
   // лишь видно в проверке качества. Род и образы чужой речи перепись портила: «уговаривать будут цены на аренду» стало скучным (F11)
-  const naPerepis = g19f && f.kod === 'perevod' ? pometki2.filter(x => PEREVOD_PRAVIM.has(x.kod)) : pometki2
+  // «Мысль» и «Сценка» так же (Арина: «так везде надо»): еще непонятное, странные образы, тело и род вразбой; рваные фразы и прочее
+  // код склеивал в гладкое («Опухшей. Ненужной. Еще и навязчивой.» → «Опухшей, ненужной и вдобавок навязчивой», S11a)
+  const naPerepis = g19 || g19f ? pometki2.filter(x => PEREVOD_PRAVIM.has(x.kod) || (f.kod !== 'perevod' && PRAVIM_ESHCHE.has(x.kod))) : pometki2
   const vPodpisi = !!rez.podpis && naPerepis.some(x => rez.podpis.includes(x.fraza))
   const frazyP = perepisatFrazy({ ...(g19 ? { golos: ktoGovorit19(avtor) } : {}), text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: naPerepis, ...(g19f && f.kod === 'perevod' ? { chuzhoy: true } : {}), kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno') && !((g19 || g19f) && tyazhelo19({ tema, mysl, primery, smert })), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '', smert, rodAvtora: avtor.rod, zapasMs: vPodpisi ? 9000 : 0 })
     .then(r => { for (const x of r.perepis) if (x.vzyato) zamenitFrazu(rez, x.do, x.posle); return r })
