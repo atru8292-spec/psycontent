@@ -72,7 +72,9 @@ const NE_A_NACH = /^[«"\s]*(?:(?:и|но)\s+)?(?:не\s+потому,?\s+что
 const ROLEVYE = new Set(['scenka', 'golos', 'sessiya', 'pov_scenka', 'dve_zhizni', 'film_bez', 'film_lico', 'do_posle', 'kabinet'])
 export const DETSTVO = /(?<![а-яё])(?:когда|если)\s+(?:(?:дома|в\s+детстве|в\s+семье|в\s+\d+\s+лет|в\s+(?:три|четыре|пять|шесть|семь|восемь)\s+(?:года|лет))[^.!?]{0,160}?|(?:мама|родители|раньше)[^.!?]{0,60}?(?:(?!(?:или|если|мало|тепло|зло|пока)(?!\p{L}))\p{L}+(?:ли|ла|ло|л)|было)(?!\p{L})[^.!?]{0,100}?)(?:вы|ты)\s+(?:научил\p{L}*|привык\p{L}*|усвоил\p{L}*|выучил\p{L}*)/iu
 const ROL = /^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?:,\s*[^:\n]{1,40})?\s*:/u
-export const estNeA = (s: string) => NE_A_ODNA.test(s) || frazy(s).some((f, i, F) => (NE_A_NACH.test(f) && /^[«"\s]*А\s/u.test(F[i + 1] || '')) || (() => { const a = f.match(/^[«"\s]*(ты|вы)\s+не\s+(\p{L}+)/iu), b = (F[i + 1] || '').match(/^[«"\s]*(ты|вы)\s+(\p{L}+)/iu); return !!a && !!b && a[1].toLowerCase() === b[1].toLowerCase() && a[2].toLowerCase() === b[2].toLowerCase() })())
+// «И, может, ты остаешься не потому, что... . А потому, что...»: противопоставление в двух фразах, начало не первое (S12a, 15.12)
+const NE_POTOMU = /(?<![а-яё])не\s+потому,?\s+что(?![а-яё])/iu
+export const estNeA = (s: string) => NE_A_ODNA.test(s) || frazy(s).some((f, i, F) => (NE_A_NACH.test(f) && /^[«"\s]*А\s/u.test(F[i + 1] || '')) || (NE_POTOMU.test(f) && /^[«"\s]*А\s+потому/u.test(F[i + 1] || '')) || (() => { const a = f.match(/^[«"\s]*(ты|вы)\s+не\s+(\p{L}+)/iu), b = (F[i + 1] || '').match(/^[«"\s]*(ты|вы)\s+(\p{L}+)/iu); return !!a && !!b && a[1].toLowerCase() === b[1].toLowerCase() && a[2].toLowerCase() === b[2].toLowerCase() })())
 // строка с ролью («Мама:», «Я:», «Сестра с ключами:»): до четырех слов перед двоеточием в начале строки
 export const bezRoley = (text: string) => text.split('\n').filter(l => !/^\s*[А-ЯЁ][а-яё]*(?:\s+[а-яё]+){0,3}(?: \d)?(?:,\s*[^:\n]{1,40})?\s*:/u.test(l)).join('\n')
 // «я» с глаголом мужского рода (сравнение с Trendy 07.12: читательница думает «вдруг я что-то не так сделал»)
