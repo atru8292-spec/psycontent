@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { SPOSOBY, lichnyeSposoby, nelzyaTeme, sposobyTemy, svoiSposoby, vybratSposob, type Sposob } from '../lib/generation/zh13/sposoby'
 import { GRUPPY, OBSHAYA } from '../lib/anketa'
+import { GLAVNYE } from '../lib/generation/zh13/stroki-glavnye'
 import { NEPONYATNYE } from '../lib/generation/zh13/stroki-krome'
 import { g15Obrazcy, g17Situacii, g19Podpis } from '../lib/generation/zh13/g15'
 import { prompt18, prompt19 } from '../lib/generation/zh13/prompt'
@@ -70,6 +71,15 @@ assert.ok(!pometitRodVrazboy('Ты потратила столько сил. Т�
 const vseStroki = new Set([...GRUPPY, OBSHAYA].flatMap(x => x.temy.flatMap(t => t.situacii)))
 for (const x of NEPONYATNYE) assert.ok(vseStroki.has(x), `нет в анкете: ${x}`)
 for (const x of [...GRUPPY, OBSHAYA]) for (const t of x.temy) assert.ok(t.tema === 'Знакомство с психологом' || t.situacii.some(y => !NEPONYATNYE.has(y)), t.tema)
+for (const x of GLAVNYE) assert.ok(vseStroki.has(x) && !NEPONYATNYE.has(x), `главная строка: ${x}`)
+// первый текст темы о том, что болит (где такие строки есть); дальше легких примерно каждая пятая
+for (const x of [...GRUPPY, OBSHAYA]) for (const t of x.temy) if (t.situacii.some(y => GLAVNYE.has(y))) for (let i = 0; i < 5; i++) assert.ok(GLAVNYE.has(g17Situacii(t.tema, `q${i}`, [], 'mysl', true)[0]), t.tema)
+{
+  const T5 = ['Перфекционизм', 'Отношения без статуса', 'Вина мамы и срывы', 'Тревожная привязанность', 'Мамы и взрослые дочери', 'Переедание и срывы', '«Хорошая девочка» и быть удобной']
+  let l = 0, n = 0
+  for (let u = 0; u < 20; u++) { const b: string[] = []; for (let i = 0; i < 14; i++) { const r = g17Situacii(T5[i % T5.length], `w${u}`, b, 'mysl', true)[0]; b.unshift(r); n++; if (!GLAVNYE.has(r)) l++ } }
+  assert.ok(l / n > 0.1 && l / n < 0.3, `легких ${l / n}`)
+}
 for (let i = 0; i < 30; i++) assert.ok(!NEPONYATNYE.has(g17Situacii('Вина мамы и срывы', `k${i}`, [], 'mysl', true)[0]))
 for (const k of VSE) assert.ok(!/зрител|текст|крюч/i.test(SPOSOBY[k].stroka), k)
 // психологу без мата образцы без мата; лекций в образцах «мысли» нет

@@ -13,6 +13,7 @@ import type { Format13 } from './formaty'
 import type { Obrazec13 } from './prompt'
 import { opyt } from './pravki'
 import { NEPONYATNYE } from './stroki-krome'
+import { GLAVNYE } from './stroki-glavnye'
 
 export const g15 = () => opyt('g15')
 // опыт g16 (12.12) поверх g15: по градуснику (у Г мнение психолога в 33-43% текстов против 10% у живых, «ты» и двоеточий
@@ -174,6 +175,14 @@ export function g17Situacii(tema: string, userId: string, bylo: string[], kod: s
   const ochered = [...new Set([...peremeshat(anketa, 'a'), ...peremeshat(bank, 'b')])]
   // непонятные строки убираем после перемешивания: иначе сдвигался весь порядок, и «до и после» писались по разным строкам (15.12)
   const svezhie = [...ochered.filter(x => !bylo.includes(x)), ...ochered.filter(x => bylo.includes(x))].filter(x => !bezNeponyatnyh || !NEPONYATNYE.has(x))
+  if (bezNeponyatnyh) {
+    // сначала то, что болит и бывает у многих; примерно каждый пятый текст легкий. Первый текст темы всегда о том, что болит
+    const legkiy = bylo.length > 0 && seedIz(`lg|${userId}|${bylo[0]}`) % 5 === 0
+    const svezh = (x: string) => !bylo.includes(x)
+    const bolit = svezhie.filter(x => GLAVNYE.has(x)), legkoe = svezhie.filter(x => !GLAVNYE.has(x))
+    const poryadok = legkiy ? [...legkoe.filter(svezh), ...bolit, ...legkoe] : [...bolit.filter(svezh), ...legkoe.filter(svezh), ...bolit, ...legkoe]
+    return [...new Set(poryadok)].slice(0, MNOGO_SCEN.has(kod) ? 3 : 1)
+  }
   return svezhie.slice(0, MNOGO_SCEN.has(kod) ? 3 : 1)
 }
 export const g17Zadacha = (primery: string[]) => `Основа текста: настоящая жизнь, как ее описали сами люди: ${primery.map(x => `«${x}»`).join('; ')}. Держи текст на этом${primery.length > 1 ? ', первая строка главная' : ''}: перескажи просто, своими словами, как было, без раздувания и без придуманной драмы. Других ситуаций не сочиняй.`
