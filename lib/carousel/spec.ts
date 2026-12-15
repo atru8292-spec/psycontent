@@ -7,7 +7,7 @@ import type { SlideLayout } from './layout'
 import { ctaOf } from './cta'
 import { pairOf } from './pairs'
 import type { TemplateStyle } from './styles'
-import { fitBlock, isWidow, layoutBlock, longestUnitAt1, paraGapPx, xHeight, type Block, type BlockStyle } from './fit'
+import { fitBlock, isWidow, layoutBlock, longestUnitAt1, measure, paraGapPx, xHeight, type Block, type BlockStyle } from './fit'
 
 export const W = 1080
 export const H = 1440
@@ -27,6 +27,7 @@ export type Spec = {
   bigWidth?: number
   smallBox?: Rect           // мелкий текст в своем блоке (скрапбук с фото)
   align: 'left' | 'center'
+  para?: boolean            // пара «совет» и ответ: кегль подбирается своим путем и на обложке
   fixed: Rect[]             // прочие элементы слайда: номер, ник, стрелка, счетчик
   list?: boolean            // мелкий текст списком: каждый пункт отдельно, с маркером
   smallText?: (t: string) => string // как мелкий текст подается в верстку (первое предложение отдельно, пункты без номеров)
@@ -35,12 +36,23 @@ export const firstSentenceApart = (t: string) => {
   const m = t.match(/^([\s\S]*?[.!?…])(\s+[\s\S]*)?$/)
   return m && m[2] ? `${m[1]}\n${m[2].trim()}` : t
 }
+// Премиум: первая фраза отдельным абзацем, если она не обрубок («Вечер.») и не на полслайда
+export const leadApart = (t: string) => { const n = t.split(/(?<=[.!?…])\s/)[0].split(/\s+/).length; return n >= 4 && n <= 16 ? firstSentenceApart(t) : t }
 export const listItems = (t: string) => t.split(/\n+/).map(l => l.trim().replace(/^\s*(\d+[.)]|[-•])\s*/, '')).filter(Boolean).join('\n')
 export const smallOf = (sp: Spec, s: SlideLayout) => (sp.smallText ? sp.smallText(s.small) : s.small)
 
 // Нижние границы по задаче: основной текст от 34 px при ширине 1080 (на телефоне около 13 px), рукописные от 40-44
 const ONEST = (w = 400): BlockStyle => ({ family: 'Onest', weight: w, lh: 1.35, paraGap: 0.5 })
 const t = (b: BlockStyle, max: number, min: number, extra: Partial<TextStyle> = {}): TextStyle => ({ ...b, max, min, ...extra })
+
+// Пять стилей, переделанных 15.12 (Арина: «мелко и пусто»): крупнее, пара «совет» и ответ с главным ответом,
+// свой последний слайд. Остальные девять стилей не трогаем: на них ссылаются сохраненные карусели.
+export type Stil5 = 't_perepiska' | 't_zametki' | 't_stikery' | 't_plakat' | 't_premium'
+const STILI5: TemplateStyle[] = ['t_perepiska', 't_zametki', 't_stikery', 't_plakat', 't_premium']
+export const isStil5 = (s: TemplateStyle): s is Stil5 => STILI5.includes(s)
+// Переписка: пузырь 880 шириной, поля внутри. Стикер один на всех слайдах, почти во весь экран
+export const PP = { w: 880, padX: 44, padY: 36, gap: 32, head: 180 }
+export const ST = { x: 70, y: 132, w: 940, h: 1136, padX: 78, padTop: 96, padBottom: 70 }
 
 // Настройки оформления поверх стиля (carousel_designs.options): вид акцента, крупные номера списка, рубрика, фото на обложке
 export type AccentKind = 'color' | 'marker' | 'underline'
@@ -55,11 +67,29 @@ export const AUTHOR_BLOCK_H = 520
 const wordCount = (t: string) => String(t || '').trim().split(/\s+/).filter(Boolean).length
 export function specFor(style: TemplateStyle, s: SlideLayout, total: number, c: SpecCtx): Spec {
   let sp = withPair(style, specRole(style, s, total, c), c.fontPair)
+  if (isStil5(style)) {
+    // строчными: капс через слайд читался криком (остался у Плаката в узких шрифтах, там он и есть плакат)
+    const upper = !!sp.big.upper && style === 't_plakat' && !!c.fontPair
+    // один короткий текст без заголовка крупнее, чтобы держал слайд
+    const solo = s.n !== 1 && s.role === 'text' && !s.big && s.small.length <= 150
+    sp = { ...sp, big: { ...sp.big, upper }, small: { ...sp.small, rovno: true, max: Math.round(sp.small.max * (!solo ? 1 : style === 't_perepiska' ? 1.08 : 1.2)) } }
+  }
+  // пара «совет» и ответ: своя иерархия, правила обложки и капса к ней не относятся
+  if (isPara(style, s, c)) {
+    sp = paraSpec(style as Stil5, sp)
+    const r = c.opts?.rubric && style !== 't_perepiska' && style !== 't_zametki' ? rubricRect(style) : null
+    if (r) sp = { ...sp, fixed: [...sp.fixed, r] }
+    const k = c.opts?.accentKind
+    return k && k !== 'color' ? { ...sp, big: { ...sp.big, accentKind: k }, small: { ...sp.small, accentKind: k } } : sp
+  }
   // фото на весь слайд, текст на плашках-полосках поверх: обложка и стоп, если фото загружено и включено
   if (c.opts?.coverPhoto && c.hasPhotos && (s.n === 1 || s.role === 'stop')) {
     sp = { ...sp, box: { x: 80, y: H - 200 - 760, w: W - 160 - 40, h: 760, what: 'текст' }, bigWidth: undefined, smallWidth: undefined, smallBox: undefined,
       big: { ...sp.big, max: 96, min: 52, lh: Math.max(sp.big.lh, 1.25) }, small: { ...sp.small, max: 44, min: 36 }, gap: 24, extra: 0, align: 'left',
       fixed: [{ x: 80, y: H - 110 - 34, w: 520, h: 34, what: 'ник' }] }
+    // пара поверх фото: полоски те же, но ответ крупнее совета
+    const ruka = style === 't_stikery' ? 1.35 : 1 // рукописные буквы ниже при том же кегле
+    if (paraText(style, s)) sp = { ...sp, para: true, big: { ...sp.big, max: Math.round(60 * ruka), min: 44 }, small: { ...sp.small, max: Math.round(76 * ruka), min: 48 } }
   }
   // Обложка с очень длинным словом («Гиперответственность»): слово целиком держит заголовок мелким при пустом слайде.
   // Тогда на обложке разрешаем перенос с дефисом (одно деление на слово, fit.ts bestTwo), и кегль считается по части слова
@@ -70,16 +100,65 @@ export function specFor(style: TemplateStyle, s: SlideLayout, total: number, c: 
   }
   // Крупный текст по длине: до 6 слов можно капсом и крупно, но не больше 4 строк; от 7 слов строчными,
   // кеглем меньше (60% предела) и не больше 5 строк. Иначе длинная фраза встает плакатом-стеной (Арина 03.10)
-  sp = { ...sp, big: s.n === 1 ? coverPolicy(sp.big, s.big) : phrasePolicy(sp.big, s.big, sp.small.max) }
+  sp = { ...sp, big: s.n === 1 ? coverPolicy(sp.big, s.big) : isStil5(style) ? phrase5(sp.big, s) : phrasePolicy(sp.big, s.big, sp.small.max) }
   if (s.n === 1 && s.big && sp.big.upper && s.role === 'cover') {
     const lower = { ...sp, big: { ...sp.big, upper: false, maxLines: 5 } }
     // строчными, если кегль выходит хотя бы на 15% больше капса (Арина 03.10)
     if (fitCover(lower, s).bs >= fitCover(sp, s).bs * 1.15) sp = lower
   }
+  // у пяти стилей так же и короткая фраза на весь слайд
+  if (isStil5(style) && s.n !== 1 && s.big && !s.small && sp.big.upper) {
+    const lower = { ...sp, big: { ...sp.big, upper: false } }
+    if (fitOne(lower, s).bs >= fitOne(sp, s).bs * 1.15) sp = lower
+  }
   const rub = c.opts?.rubric && s.role !== 'final' && style !== 't_perepiska' && style !== 't_zametki' ? rubricRect(style) : null
   if (rub) sp = { ...sp, fixed: [...sp.fixed, rub] }
   const kind = c.opts?.accentKind
   return kind && kind !== 'color' ? { ...sp, big: { ...sp.big, accentKind: kind }, small: { ...sp.small, accentKind: kind } } : sp
+}
+
+// Слайд-пара: роль pair или обложка, где крупная строка целиком в «кавычках» и под ней ответ
+const paraText = (style: TemplateStyle, s: SlideLayout) => isStil5(style) && !!s.big && !!s.small &&
+  (s.role === 'pair' || (s.role === 'cover' && /^«[^\n]+»[.,!?…]?$/u.test(s.big.trim())))
+export const isPara = (style: TemplateStyle, s: SlideLayout, c: SpecCtx) => paraText(style, s) &&
+  !(s.n === 1 && c.opts?.coverPhoto && c.hasPhotos)
+// Кегли пары [мин, макс]: совет тише, ответ всегда крупнее. У рукописного и антиквы строчная «о» ниже, поэтому числа больше
+const PARA: Record<Stil5, { sovet: [number, number]; otvet: [number, number]; lh: number; gap: number }> = {
+  t_perepiska: { sovet: [50, 68], otvet: [54, 92], lh: 1.2, gap: PP.gap },
+  t_zametki: { sovet: [48, 70], otvet: [56, 100], lh: 1.18, gap: 56 },
+  t_stikery: { sovet: [66, 92], otvet: [78, 136], lh: 1.06, gap: 52 },
+  t_plakat: { sovet: [48, 66], otvet: [52, 84], lh: 1.2, gap: 64 },
+  t_premium: { sovet: [46, 60], otvet: [70, 120], lh: 1.12, gap: 64 },
+}
+// Совет шрифтом текста, ответ шрифтом заголовка строчными. В Переписке обе реплики обычным шрифтом чата.
+// Узкий шрифт другой пары при том же кегле выходит мельче: предел выше на разницу в ширине с родным шрифтом (до 1.5),
+// у широких прописей нижний предел ниже (до 0.7), иначе длинный ответ не влез бы на стикер
+const OBRAZEC = 'Теперь смотрю его страницу'
+function shire(style: Stil5, font: BlockStyle, lo = 1): number {
+  const own = baseSpec(style, { n: 2, role: 'text', big: 'x', small: '', accent: null, photo: false }, 3, { variant: 0, long: false, hasPhotos: false }).big
+  return Math.min(1.5, Math.max(lo, measure(OBRAZEC, { ...own, upper: false }, 1) / measure(OBRAZEC, { ...font, upper: false }, 1)))
+}
+// у Caveat строки можно ставить плотно, у прописных шрифтов других пар хвосты букв длиннее
+const plotno = (font: BlockStyle, lh: number) => (HAND_FAMILIES.has(font.family) ? (font.family === 'Caveat' ? 1.06 : 1.24) : lh)
+function paraSpec(style: Stil5, sp: Spec): Spec {
+  const p = PARA[style]
+  const font = style === 't_perepiska' ? sp.small : sp.big
+  const k = style === 't_perepiska' ? 1 : shire(style, font)
+  const mk = style === 't_stikery' && font.family !== 'Caveat' ? Math.min(0.85, shire(style, font, 0.7)) : 1
+  return {
+    ...sp, para: true, gap: p.gap, smallText: undefined,
+    extra: style === 't_perepiska' ? PP.padY * 4 : 0,
+    big: { ...sp.small, weight: 400, accentBold: false, lh: 1.28, paraGap: 0.3, balance: true, rovno: true, min: Math.round(p.sovet[0] * mk), max: p.sovet[1], maxLines: undefined, marker: undefined },
+    small: { ...font, upper: false, accentBold: style === 't_perepiska', lh: plotno(font, p.lh), paraGap: 0.35, balance: true, rovno: true, min: Math.round(p.otvet[0] * mk), max: Math.round(p.otvet[1] * k), maxLines: undefined },
+  }
+}
+// Заголовок пяти стилей: от 7 слов строчными, но кегль почти не режем (раньше 60% предела и пустой слайд)
+function phrase5(st: TextStyle, s: SlideLayout): TextStyle {
+  const n = wordCount(s.big)
+  st = { ...st, rovno: true }
+  if (!n) return st
+  if (n > CAPS_MAX_WORDS) return { ...st, upper: false, max: Math.round(st.max * (s.small ? 0.85 : 1)), maxLines: 6 }
+  return { ...st, maxLines: st.upper ? 4 : 5 }
 }
 
 // Шрифтовая пара поверх стиля: другие семейства у крупного и мелкого текста, рукописным выше нижний предел кегля
@@ -93,6 +172,11 @@ function withPair(style: TemplateStyle, sp: Spec, pair?: number): Spec {
 }
 
 function specRole(style: TemplateStyle, s: SlideLayout, total: number, c: SpecCtx): Spec {
+  if (s.role === 'stop' && isStil5(style)) {
+    // стоп-слайд в раскладке самого стиля, кегль до обложечного
+    const b = baseSpec(style, { ...s, role: 'text' }, total, c), cov = baseSpec(style, { ...s, n: 1 }, total, c)
+    return { ...b, big: { ...b.big, max: Math.round(cov.big.max * 1.2) } }
+  }
   if (s.role === 'stop') {
     const cov = baseSpec(style, { ...s, n: 1 }, total, c)
     return { ...cov, box: { x: 110, y: 260, w: W - 220, h: H - 520, what: 'текст' }, bigWidth: undefined, smallWidth: undefined, smallBox: undefined,
@@ -191,16 +275,16 @@ function baseSpec(style: TemplateStyle, s: SlideLayout, total: number, c: SpecCt
       }
     }
     case 't_perepiska': {
-      // пузыри: ширина текста 820 минус поля 40+40; у каждого пузыря поля 30 сверху и снизу
+      // пузыри: ширина текста PP.w минус поля; у каждого пузыря поля PP.padY сверху и снизу
       const both = !!(s.big && s.small)
       const bubbles = cover ? 2 : (s.big ? 1 : 0) + (s.small ? 1 : 0)
       return {
-        box: { x: 60, y: 220, w: 960, h: H - 220 - 200, what: 'текст' },
-        bigWidth: 740, smallWidth: 740,
-        big: t({ ...ONEST(700), lh: 1.3 }, cover ? 84 : 66, cover ? 52 : 40),
-        small: t({ ...ONEST(), lh: 1.3 }, 58, 38, { accentBold: true }),
-        gap: both || cover ? 34 : 0, extra: bubbles * 60 + (cover ? 18 : 0), align: 'left',
-        fixed: [{ x: 60, y: 70, w: 960, h: 110, what: 'шапка чата' }, { x: 60, y: H - 80 - 74, w: 960, h: 74, what: 'строка ввода' }],
+        box: { x: 60, y: 232, w: 960, h: H - 232 - 190, what: 'текст' },
+        bigWidth: PP.w - PP.padX * 2, smallWidth: PP.w - PP.padX * 2,
+        big: t({ ...ONEST(700), lh: 1.22 }, cover ? 100 : 78, cover ? 52 : 40),
+        small: t({ ...ONEST(), lh: 1.3 }, 68, 38, { accentBold: true }),
+        gap: both || cover ? PP.gap : 0, extra: bubbles * PP.padY * 2 + (cover ? 24 + PP.gap : 0), align: 'left',
+        fixed: [{ x: 60, y: 60, w: 960, h: PP.head - 60, what: 'шапка чата' }, { x: 60, y: H - 80 - 74, w: 960, h: 74, what: 'строка ввода' }],
       }
     }
     case 't_tetrad': {
@@ -215,13 +299,13 @@ function baseSpec(style: TemplateStyle, s: SlideLayout, total: number, c: SpecCt
       }
     }
     case 't_plakat': {
-      const fixed: Rect[] = [{ x: 70, y: 90, w: 420, h: 34, what: 'ник' }]
+      const fixed: Rect[] = [{ x: 70, y: 104, w: 620, h: 40, what: 'ник' }, { x: W - 70 - 160, y: 104, w: 160, h: 40, what: 'счетчик' }]
       if (!last) fixed.push({ x: 70, y: H - 86 - 44, w: 110, h: 44, what: 'стрелка' })
       return {
-        box: { x: 70, y: 180, w: 940, h: H - 200 - 180, what: 'текст' },
+        box: { x: 70, y: 196, w: 940, h: H - 200 - 196, what: 'текст' },
         big: t({ family: 'Unbounded', weight: 700, upper: true, lh: 1.08, paraGap: 0.15, balance: true }, cover ? 130 : 96, cover ? 64 : 52),
-        small: t({ ...ONEST(), lh: 1.3 }, 60, 38, { accentBold: true }),
-        gap: 50, extra: 0, align: 'left', fixed,
+        small: t({ ...ONEST(), lh: 1.32 }, 72, 38, { accentBold: true }),
+        gap: 56, extra: 0, align: 'left', fixed,
       }
     }
     case 't_mono':
@@ -236,10 +320,10 @@ function baseSpec(style: TemplateStyle, s: SlideLayout, total: number, c: SpecCt
       const photoCover = cover && c.hasPhotos
       return {
         box: photoCover ? { x: 80, y: 560, w: 920, h: H - 200 - 560, what: 'текст' } : { x: 90, y: 180, w: 900, h: H - 180 - 180, what: 'текст' },
-        big: t({ family: 'Cormorant Garamond', weight: 600, upper: true, lh: 1.05, paraGap: 0.15, balance: true }, cover ? 104 : 90, 54),
-        small: t({ family: 'Manrope', weight: 600, lh: 1.4, paraGap: 0.4 }, 52, 38),
-        gap: photoCover ? 28 : 44, extra: 0, align: 'left', smallText: photoCover ? undefined : firstSentenceApart,
-        fixed: [{ x: 80, y: 88, w: 920, h: 40, what: 'стрелка и точки' }, { x: 80, y: H - 90 - 30, w: 920, h: 30, what: 'подвал' }],
+        big: t({ family: 'Cormorant Garamond', weight: 600, upper: true, lh: 1.05, paraGap: 0.15, balance: true }, cover ? 128 : 108, 54),
+        small: t({ family: 'Manrope', weight: 600, lh: 1.4, paraGap: 0.4 }, 66, 38),
+        gap: photoCover ? 28 : 56, extra: 0, align: 'left', smallText: photoCover || s.big ? undefined : leadApart,
+        fixed: [{ x: 80, y: 88, w: 920, h: 40, what: 'точки' }, { x: 80, y: H - 90 - 40, w: 920, h: 40, what: 'подвал' }],
       }
     }
     case 't_skrapbuk': {
@@ -294,20 +378,20 @@ function baseSpec(style: TemplateStyle, s: SlideLayout, total: number, c: SpecCt
       return {
         box: { x: ZM.side, y, w: W - ZM.side * 2, h: H - ZM.bottom - 20 - y, what: 'текст' },
         smallWidth: isList ? W - ZM.side * 2 - ZM.check : undefined,
-        big: t({ ...ONEST(700), lh: 1.18, paraGap: 0.15, balance: true }, cover ? 120 : 84, 50),
-        small: t({ ...ONEST(), lh: 1.42, paraGap: 0.5 }, 60, 38),
+        big: t({ ...ONEST(700), lh: 1.18, paraGap: 0.15, balance: true }, cover ? 120 : 92, 50),
+        small: t({ ...ONEST(), lh: 1.4, paraGap: 0.5 }, 72, 38),
         gap: 40, extra: 0, align: 'left', list: isList, smallText: isList ? listItems : undefined,
         fixed: zametkiChrome(cover),
       }
     }
     case 't_stikery':
-      // стикер 860 шириной, поля 80 по бокам, 110 сверху и 90 снизу; рукописный шрифт мелко не читается
+      // стикер почти во весь слайд (ST), одинаковый на всех; рукописный шрифт мелко не читается
       return {
-        box: { x: 110 + 80, y: 150 + 110, w: 860 - 160, h: H - 300 - 200, what: 'текст' },
-        big: t({ family: 'Caveat', weight: 700, lh: 1.05, paraGap: 0.1, balance: true }, cover ? 124 : 104, 60),
-        small: t({ family: 'Caveat', weight: 400, lh: 1.2, paraGap: 0.4 }, 72, 46, { accentBold: true }),
+        box: { x: ST.x + ST.padX, y: ST.y + ST.padTop, w: ST.w - ST.padX * 2, h: ST.h - ST.padTop - ST.padBottom, what: 'текст' },
+        big: t({ family: 'Caveat', weight: 700, lh: 1.05, paraGap: 0.1, balance: true }, cover ? 150 : 124, 60),
+        small: t({ family: 'Caveat', weight: 400, lh: 1.16, paraGap: 0.4 }, 100, 46, { accentBold: true }),
         gap: 40, extra: 0, align: 'left',
-        fixed: [{ x: 80, y: H - 90 - 50, w: 360, h: 50, what: 'ник' }, { x: W - 80 - 120, y: H - 90 - 50, w: 120, h: 50, what: 'счетчик' }],
+        fixed: [{ x: 80, y: H - 80 - 50, w: 560, h: 50, what: 'ник' }, { x: W - 80 - 120, y: H - 80 - 50, w: 120, h: 50, what: 'счетчик' }],
       }
     case 't_citata': {
       const center = v === 1 && !c.long
@@ -411,7 +495,7 @@ function fitCover(sp: Spec, s: SlideLayout): { bs: number; ss: number; ok: boole
 }
 
 export function fitOne(sp: Spec, s: SlideLayout): { bs: number; ss: number; ok: boolean } {
-  if (s.n === 1 && s.big && s.role === 'cover') return fitCover(sp, s)
+  if (s.n === 1 && s.big && s.role === 'cover' && !sp.para) return fitCover(sp, s)
   // длинное слово («самообесценивание» капсом): заголовок не крупнее, чем слово влезает в строку; ниже минимума только ради него
   const capWord = s.big ? Math.floor(widthOf(sp, 'big', !!s.accent) / Math.max(1e-6, longestUnitAt1(s.big, sp.big))) : Infinity
   const bMax = Math.min(sp.big.max, capWord), bMin = Math.min(sp.big.min, bMax)
@@ -448,6 +532,7 @@ export function fitCarousel(style: TemplateStyle, all: SlideLayout[], c: SpecCtx
   const key = JSON.stringify([style, c, all.map(s => [s.n, s.role, s.big, s.small, s.accent])])
   const hit = memo.get(key)
   if (hit) return hit
+  const finish = (x: SlideFit[]) => { if (memo.size > 200) memo.clear(); memo.set(key, x); return x }
   const total = all.length
   const specs = all.map(s => specFor(style, s, total, c))
   const own = all.map((s, i) => fitOne(specs[i], s))
@@ -457,6 +542,8 @@ export function fitCarousel(style: TemplateStyle, all: SlideLayout[], c: SpecCtx
   const med = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : Infinity }
   const smallSizes = body.filter(({ s }) => s.small).map(({ i }) => own[i].ss)
   const mSmall = med(smallSizes)
+  // пять стилей: пары, списки, текст с заголовком и без ровняем отдельно, иначе длинный список мельчит короткие слайды
+  if (isStil5(style)) return finish(fit5(style, all, c, specs, own, med))
   const outlier = new Set(body.filter(({ s, i }) => s.small && own[i].ss < mSmall * 0.85).map(({ i }) => i))
   const sharedSmall = Math.min(...body.filter(({ s, i }) => s.small && !outlier.has(i)).map(({ i }) => own[i].ss), Infinity)
   // заголовок слайда без мелкого текста (короткая фраза крупно) держит свой кегль; длинное слово в заголовке общий кегль не тянет
@@ -481,9 +568,44 @@ export function fitCarousel(style: TemplateStyle, all: SlideLayout[], c: SpecCtx
       heightUsed: r.h, spec: sp,
     }
   })
-  if (memo.size > 200) memo.clear()
-  memo.set(key, out)
-  return out
+  return finish(out)
+}
+
+// Кегли карусели для пяти стилей. Внутри группы (пары, списки, текст с заголовком, один текст) кегль один, заметно длинный слайд держит свой.
+// Обложка-пара держит свой кегль, но остальные пары не крупнее ее. Ответ в паре никогда не мельче совета.
+export const gruppa5 = (style: TemplateStyle, s: SlideLayout, c: SpecCtx) => (isPara(style, s, c) ? 'pary' : s.role === 'list' ? 'spisok' : s.big ? 'tekst' : 'solo')
+function fit5(style: Stil5, all: SlideLayout[], c: SpecCtx, specs: Spec[], own: ReturnType<typeof fitOne>[], med: (xs: number[]) => number): SlideFit[] {
+  const svoy = (s: SlideLayout) => s.n === 1 || s.role === 'stop' || s.role === 'final' || s.role === 'dialog'
+  const gr = all.map(s => gruppa5(style, s, c))
+  const inG = (g: string) => all.map((s, i) => i).filter(i => gr[i] === g && all[i].small && (!svoy(all[i]) || (g === 'pary' && all[i].n === 1)))
+  // «длинноват» (в интерфейсе предлагаем разделить): заметно мельче соседей и близко к нижнему пределу.
+  // Слайд мельче соседей, но крупный сам по себе, общий кегль просто опускает до своего
+  const obshiy = new Map<string, { ss: number; bs: number; med: number }>()
+  const dlinen = (i: number, m: number) => {
+    const { min, max } = specs[i].small
+    return own[i].ss < m * 0.85 && own[i].ss < min + (max - min) * (gr[i] === 'pary' ? 0.15 : 0.3)
+  }
+  for (const g of ['pary', 'spisok', 'tekst', 'solo']) {
+    const ids = inG(g), m = med(ids.map(i => own[i].ss))
+    const norm = ids.filter(i => !dlinen(i, m))
+    const slovo = (i: number) => Math.floor(widthOf(specs[i], 'big', !!all[i].accent) / Math.max(1e-6, longestUnitAt1(all[i].big, specs[i].big))) <= own[i].bs
+    obshiy.set(g, { med: m, ss: Math.min(...norm.map(i => own[i].ss), Infinity), bs: Math.min(...norm.filter(i => all[i].big && !slovo(i)).map(i => own[i].bs), Infinity) })
+  }
+  const coverBig = all[0]?.n === 1 && all[0].big ? (specs[0].para ? Infinity : own[0].bs) : Infinity
+  return all.map((s, i) => {
+    const sp = specs[i], o = obshiy.get(gr[i])!
+    const dlinnyy = !svoy(s) && !!s.small && dlinen(i, o.med)
+    let bs = own[i].bs, ss = own[i].ss
+    if (!svoy(s) && s.small) {
+      if (!dlinnyy) { ss = Math.min(ss, o.ss); bs = Math.min(bs, o.bs) }
+      bs = Math.min(bs, coverBig)
+    }
+    if (gr[i] === 'pary') { ss = Math.min(ss, Math.max(coverBig, sp.small.min)); bs = Math.min(bs, ss) }
+    const r = totalH(sp, s, bs, ss)
+    const empty = { paras: [], size: 0, height: 0, width: 0, lines: 0, longWord: false }
+    const longWord = !!s.big && fitBlock(s.big, sp.big, widthOf(sp, 'big', !!s.accent), 99999, sp.big.min, sp.big.max).longWord
+    return { big: r.big || empty, small: r.small || empty, overflow: !own[i].ok, longWord, tooLong: dlinnyy || !own[i].ok, heightUsed: r.h, spec: sp }
+  })
 }
 
 // Делим длинный слайд на два по границе предложения ближе к середине (кнопка «Разделить на два слайда», без модели)
@@ -542,8 +664,8 @@ const BUBBLE_GAP = 30 // место под хвостик пузыря
 // Фигуры крупно (около 42% высоты) и в обрез снизу, как будто сидят у нижней кромки; люди внутри картинки
 // стоят ближе друг к другу (между ними 150-180 px), чтобы смотрели друг на друга, а не жили в разных комнатах.
 // В Переписке фигур нет: стиль сам про разговор, там чистый чат на всю высоту.
-// Нижняя кромка: край слайда, а у стилей с рамкой (доска, воздух) край рамки.
-const DIALOG_BOTTOM: Partial<Record<TemplateStyle, number>> = { t_doska: H - 30, t_vozduh: H - 62 }
+// Нижняя кромка: край слайда, а у стилей с рамкой (доска, воздух) край рамки, у Заметок верх нижней панели.
+const DIALOG_BOTTOM: Partial<Record<TemplateStyle, number>> = { t_doska: H - 30, t_vozduh: H - 62, t_zametki: H - 110 }
 export const dialogHasFigures = (style: TemplateStyle) => style !== 't_perepiska'
 function dialogGeom(style: TemplateStyle, c: SpecCtx) {
   const I = dialogInset(style)
@@ -630,7 +752,12 @@ export function fitDialogs(style: TemplateStyle, all: SlideLayout[], c: SpecCtx)
 export function shellInset(style: TemplateStyle, mode: 'stop' | 'final' | 'dialog'): Rect {
   // Заметки: поле между шапкой и нижней панелью, на финале под датой
   if (style === 't_zametki') { const y = ZM.textTop + (mode === 'final' ? ZM.dateH : 0); return { x: ZM.side, y, w: W - ZM.side * 2, h: H - ZM.bottom - 20 - y, what: 'поле' } }
-  if (style === 't_stikery' && mode === 'final') return { x: 160, y: 200, w: W - 320, h: H - 420, what: 'поле' }
+  if (mode === 'final') {
+    if (style === 't_stikery') return { x: ST.x + ST.padX, y: ST.y + ST.padTop, w: ST.w - ST.padX * 2, h: ST.h - ST.padTop - ST.padBottom, what: 'поле' }
+    if (style === 't_perepiska') return { x: 60, y: 232, w: 960, h: H - 232 - 190, what: 'поле' }
+    if (style === 't_plakat') return { x: 70, y: 196, w: 940, h: H - 196 - 110, what: 'поле' }
+    if (style === 't_premium') return { x: 90, y: 180, w: 900, h: H - 180 - 110, what: 'поле' }
+  }
   return dialogInset(style)
 }
 
@@ -641,9 +768,12 @@ export type FinalSizes = {
   k: number; photo: number; name: number; about: number; handle: number; gap: number; line: number
   lead: number; rest: number; before: number; after: number; pill: number
   head: Spec; height: number; inset: Rect
+  // пять стилей: ширина текста и ширина подписи (уже, если слева фото)
+  textW?: number; signW?: number
 }
 const HAND_FAMILIES = new Set(['Caveat', 'Neucha', 'Bad Script', 'Marck Script'])
 export function finalSizes(style: TemplateStyle, s: SlideLayout, total: number, c: SpecCtx, a: { about: string; name: string; handle: boolean }, capBig = Infinity): FinalSizes {
+  if (isStil5(style)) return final5(style, s, total, c, a, capBig)
   const inset = shellInset(style, 'final')
   const head = specFor(style, { ...s, role: 'text', n: 2 }, total, c)
   const cta = ctaOf(`${s.big} ${s.small}`)
@@ -690,6 +820,55 @@ export function finalSizes(style: TemplateStyle, s: SlideLayout, total: number, 
   for (let k = 1.6; k >= 0.7; k -= 0.05) { const z = sizes(k); if (z.height <= inset.h * 0.94 && !z.wide) { best = z; break } }
   const { wide: _w, ...z } = best
   return { ...z, head, inset, leadSt, leadText: lead1, restText: rest1 }
+}
+// Финал пяти стилей: сначала призыв крупно (он продолжает карусель), под ним подпись: имя, строка о себе, ник.
+// Круга с буквой нет: есть фото, оно стоит слева от подписи, нет фото, хватает имени. Пределы кегля [мин, макс]:
+const FIN: Record<Stil5, { lead: [number, number]; rest: [number, number]; pill: [number, number]; name: [number, number]; about: [number, number]; handle: number; photo: number; gap: number }> = {
+  t_perepiska: { lead: [52, 88], rest: [44, 60], pill: [72, 124], name: [44, 56], about: [38, 42], handle: 38, photo: 132, gap: PP.padY * 4 + PP.gap },
+  t_zametki: { lead: [52, 108], rest: [44, 64], pill: [80, 140], name: [48, 60], about: [38, 44], handle: 40, photo: 160, gap: 110 },
+  t_stikery: { lead: [72, 146], rest: [58, 88], pill: [96, 170], name: [66, 88], about: [48, 56], handle: 50, photo: 170, gap: 90 },
+  t_plakat: { lead: [44, 88], rest: [44, 64], pill: [64, 110], name: [40, 50], about: [38, 44], handle: 40, photo: 170, gap: 120 },
+  t_premium: { lead: [66, 128], rest: [42, 56], pill: [80, 140], name: [60, 76], about: [38, 42], handle: 38, photo: 170, gap: 120 },
+}
+export const PHOTO_GAP = 36
+function final5(style: Stil5, s: SlideLayout, total: number, c: SpecCtx, a: { about: string; name: string; handle: boolean }, capBig: number): FinalSizes {
+  const f = FIN[style]
+  const inset = shellInset(style, 'final')
+  const head = specFor(style, { ...s, role: 'text', n: 2, accent: null }, total, c)
+  const cta = ctaOf(`${s.big} ${s.small}`)
+  const text = `${s.big} ${s.small}`.trim()
+  const photo = c.hasAvatar || c.hasPhotos ? f.photo : 0
+  const w = style === 't_perepiska' ? PP.w - PP.padX * 2 : inset.w
+  const sw = w - (photo ? photo + PHOTO_GAP : 0)
+  // до 14 слов фраза целиком крупно, длиннее: первое предложение крупно, остальное обычным текстом
+  const lead1 = cta.kind === 'question' || wordCount(text) <= 14 ? text : text.match(/^[\s\S]*?[.!?…](?=\s|$)/)?.[0] || text
+  const rest1 = text.slice(lead1.length).trim()
+  const leadSt: BlockStyle = { ...head.big, upper: false, balance: true, rovno: true, lh: plotno(head.big, Math.max(head.big.lh, 1.16)) }
+  const k5 = shire(style, head.big)
+  const nameMax = a.name ? Math.floor(sw / Math.max(1e-6, measure(a.name, { ...head.big, upper: false }, 1) * 1.02)) : 999
+  const at = (r: [number, number], k: number) => Math.round(r[0] + (r[1] - r[0]) * k)
+  const ne = (x: number) => Math.max(x, head.small.min)   // не мельче основного текста стиля
+  const sizes = (k: number) => {
+    const z = {
+      k, photo, gap: 12, line: k < 0 ? Math.round(f.gap * 0.6) : f.gap, handle: f.handle,
+      lead: Math.min(ne(Math.round(at(f.lead, k) * k5)), capBig), rest: ne(at(f.rest, k)), before: ne(at([f.rest[0], Math.round(f.rest[1] * 1.15)], k)), after: ne(at(f.rest, k * 0.7)),
+      name: Math.min(Math.round(at(f.name, Math.max(k, 0)) * k5), nameMax, capBig), about: Math.max(at(f.about, k), head.small.min), pill: 0,
+    }
+    while (cta.kind !== 'code' && z.lead > head.small.min && layoutBlock(lead1, leadSt, z.lead, w).lines > 5) z.lead -= 2
+    if (cta.code) z.pill = Math.min(at(f.pill, k), Math.floor((w - 120) / Math.max(1e-6, measureFS(cta.code.toUpperCase(), head.big))))
+    let wide = false
+    const blk = (t: string, st: BlockStyle, size: number, width = w) => { if (!t) return 0; const b = layoutBlock(t, st, size, width); if (b.width > width + 0.5) wide = true; return b.height }
+    const callH = cta.kind === 'code'
+      ? blk(cta.before, head.small, z.before) + 34 + z.pill * 1.44 + (cta.after ? 34 + blk(cta.after, head.small, z.after) : 0)
+      : blk(lead1, leadSt, z.lead) + (rest1 ? 34 + blk(rest1, head.small, z.rest) : 0) + (cta.kind === 'question' ? 34 + z.after * 1.35 : cta.kind === 'subscribe' && a.handle ? 34 + z.after * 1.9 : 0)
+    const signH = Math.max(photo, (a.name ? z.name * 1.15 + z.gap : 0) + blk(a.about, head.small, z.about, sw) + (a.handle ? z.gap + z.handle * 1.35 : 0))
+    return { ...z, height: Math.round(callH + z.line + signH), wide }
+  }
+  // очень длинный призыв: ниже нуля кегли уходят под обычный нижний предел, но не мельче основного текста
+  let best = sizes(-1)
+  for (let k = 1; k >= -1; k -= 0.05) { const z = sizes(k); if (z.height <= inset.h * 0.98 && !z.wide) { best = z; break } }
+  const { wide: _w, ...z } = best
+  return { ...z, head, inset, leadSt, leadText: lead1, restText: rest1, textW: w, signW: sw }
 }
 const measureFS = (t: string, f: BlockStyle) => longestUnitAt1(t.replace(/\s+/g, ''), f)
 
