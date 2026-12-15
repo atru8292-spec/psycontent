@@ -155,7 +155,9 @@ export { ctaOf, type CtaKind } from './cta'
 // Текст слайда обратно одной строкой для материала: фраза и перевод через пустую строку, реплики диалога построчно
 export function slideTextOf(s: SlideLayout): string {
   if (s.role === 'dialog' || s.role === 'list') return [s.big, s.small].filter(Boolean).join('\n')
-  return [s.big, s.small].filter(Boolean).join(s.role === 'pair' ? '\n\n' : ' ')
+  // обложка-пара («совет» и ответ) тоже через пустую строку, иначе после правки соседнего слайда пара на обложке пропадала
+  const para = s.role === 'pair' || (s.role === 'cover' && /^«[^\n]+»[.,!?…]?$/u.test(s.big.trim()))
+  return [s.big, s.small].filter(Boolean).join(para ? '\n\n' : ' ')
 }
 
 // Проверка ответа П7: слова те же, accent из текста, соседние акценты разные.
@@ -175,7 +177,7 @@ export function checkLayout(slides: string[], raw: any, style: TemplateStyle): {
     if (accent && words(accent).length > 3) accent = null
     prevAccent = accent
     // пара «совет» и ответ (пустая строка между ними) тоже только кодом: модель делила ответ по своему вкусу
-    if (PARA_RE.test(text)) return { ...fallbackSlide(text, i, slides.length, style), accent: null }
+    if (PARA_RE.test(text)) return { ...fallbackSlide(text, i, slides.length, style), ...(i > 0 ? { accent, photo: meta.photos !== 'none' && r.photo === true } : {}) }
     // диалог определяет код по тексту: модель могла разложить реплики по big и small, собираем обратно
     if (roleFor(i, slides.length, text) === 'dialog') {
       const pose = r.pose && typeof r.pose === 'object' ? { ...(isPose(r.pose.a) ? { a: r.pose.a } : {}), ...(isPose(r.pose.b) ? { b: r.pose.b } : {}) } : {}
@@ -225,4 +227,12 @@ export async function layoutWithModel(args: {
     console.warn('П7 не сработал, раскладка кодом:', errTag(e))
     return { layout: fallbackLayout(args.slides, args.style), fixed: args.slides.length, viaModel: false }
   }
+}
+
+// Сменили стиль при том же тексте: у пар место первого слайда зависит от стиля («Переписка» ставит ответ справа), считаем их заново
+export function paryPodStil(layout: SlideLayout[], style: TemplateStyle): SlideLayout[] {
+  return layout.map((s, i) => {
+    const t = slideTextOf(s)
+    return (s.role === 'pair' || s.role === 'cover') && i < layout.length - 1 && PARA_RE.test(t) ? { ...fallbackSlide(t, i, layout.length, style), accent: s.accent, photo: s.photo } : s
+  })
 }

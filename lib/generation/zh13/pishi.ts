@@ -13,7 +13,7 @@ import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
 import { FORMATY, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
 import { oporyPsihologa, vybratOporu } from './opory'
-import { prompt13, prompt18, prompt19, prompt19f, FORMATY19, ZHIVYE_PEREVODY, tyazhelo19, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
+import { prompt13, prompt18, prompt19, prompt19f, FORMATY19, ZHIVYE_PEREVODY, PRIMERY_SOVET, TYAZHELO, tyazhelo19, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
 import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
 import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
@@ -301,13 +301,30 @@ export const prostayaPodpis = (profile: any): string => { const i = imyaDlyaPodp
 export const PEREVOD_PRAVIM = new Set(['lekciya', 'sovet_konec', 'moral_konec', 'yarlyk', 'knizhno', 'ne_a', 'tam_gde', 'shtamp', 'tehnika', 'detstvo', 'sovet_shablon', 'kopiya_zhizni', 'sposob'])
 // «Совет и как на деле»: ответ модели в слайды-пары. Пустая строка между советом и ответом держит раскладку пары (lib/carousel/layout.ts)
 export function paryNaSlaydy(t: string): string {
-  let n = 0
-  return String(t).replace(/\r/g, '').split(/\n(?=\s*(?:Слайд\s*\d+|Последний\s+слайд)\s*:)/iu).map(b => {
-    const m = b.trim().match(/^(?:Слайд\s*\d+|Последний\s+слайд)\s*:\s*([\s\S]*)$/iu)
-    if (!m) return ''
-    const telo = m[1].trim(), p = telo.match(/^(«[^\n]+?»[.,!?…]?)\s*(?:\/|\n)\s*([\s\S]+)$/u)
-    return `Слайд ${++n}: ${p ? `${p[1].replace(/[.,]?»[.,]?$/u, '»')}\n\n${p[2].replace(/\s*\n\s*/g, ' ').trim()}` : telo}`
-  }).filter(Boolean).join('\n')
+  const bloki: string[][] = []
+  for (const l of String(t).replace(/\r/g, '').replace(/\*\*/g, '').split('\n')) {
+    const m = l.match(/^\s*(?:Слайд\s*\d+|Последний\s+слайд)(?:\s*\([^)\n]*\))?\s*(?:[:.]\s*|\s|$)(.*)$/iu)
+    if (m) bloki.push([m[1]])
+    else if (bloki.length) bloki[bloki.length - 1].push(l)
+  }
+  const gotovo = bloki.map(b => b.join('\n').trim()).filter(Boolean)
+  if (gotovo.length < 3) return String(t) // меток не нашли: пусть разбирает обычный путь, текст не теряем
+  return gotovo.map((b, i) => `Слайд ${i + 1}: ${para(b) || b}`).join('\n')
+}
+// «совет» и ответ: разделитель бывает «/», тире, перенос строки или просто пробел после закрывающей кавычки
+function para(b: string): string | null {
+  const x = b.replace(/^["“„]([^"“”„\n]+)["”“]/u, '«$1»')
+  const rovno = (o: string) => o.replace(/^\s*(?:\/|[—–-](?=\s)|\n)?\s*/u, '').replace(/\s*\n\s*/g, ' ').trim()
+  const sovet = (s: string) => `«${s.trim().replace(/[.,]$/u, '')}»`
+  if (x.startsWith('«')) {
+    let g = 0, k = -1
+    for (let i = 0; i < x.length; i++) { if (x[i] === '«') g++; else if (x[i] === '»' && --g === 0) { k = i; break } }
+    if (k < 0) k = x.search(/»\s*(?:\/|\n)/u)
+    if (k > 0) { const o = rovno(x.slice(k + 1).replace(/^[.,!?…]/u, '')); return o ? `${sovet(x.slice(1, k))}\n\n${o}` : null }
+    return null
+  }
+  const m = x.match(/^([^\/\n]{3,120}?)\s+\/\s+([\s\S]+)$/u)
+  return m ? `${sovet(m[1])}\n\n${rovno(m[2])}` : null
 }
 const PRAVIM_ESHCHE = new Set(['neponyatno', 'obraz', 'telo', 'rod', 'obrashchenie'])
 
@@ -354,7 +371,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const istoriiAvtora = istoriiOSebe(buildAuthorSettings(profile).stories).map(x => x.text).filter(Boolean)
   const fakty = mysl || (istoriiAvtora.length ? istoriiAvtora.slice(0, 3).join('\n') : null)
   const scena = scenaDlya(tema, mysl, rows.slice(0, 5).map(r => r.z.scena).filter(Boolean))
-  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema, z.stroka || ''), tyazhelo: tyazhelo19({ tema, mysl, primery: z.stroka ? [z.stroka] : [] }), mysl: !!mysl,
+  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', smert: estSmertVhod(mysl, tema, z.stroka || ''), tyazhelo: tyazhelo19({ tema, mysl, primery: [[z.stroka || '', ...primeryIz(origin?.z)].join(' ')] }), mysl: !!mysl,
     video: buildAuthorSettings(profile).snimaetVideo !== false, povod: !!mysl && POVOD.test(mysl) }
   const lichno = lichnyeFormaty(rows.map(r => ({ kod: r.z.kod, opublikovan: r.opublikovan, izbrannoe: r.izbrannoe, verdict: r.verdict, reasons: r.reasons })))
   // свои слова автора: совпадение с ними копией живой строки не считается (ревью 27.11)
@@ -403,6 +420,8 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const strokaSlota = z.stroka && !(bezSmerti && estSmertVhod(z.stroka)) ? z.stroka : null
   const primery = strokaSlota ? [strokaSlota] : origin && primeryIz(origin.z).length ? primeryIz(origin.z).filter(x => !(bezSmerti && estSmertVhod(x)))
     : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit, bezSmerti) : g17() ? g17Situacii(tema!, userId, bylyeSit, f.kod, opyt('g19') && (f.kod === 'mysl' || FORMATY19.has(f.kod))).filter(x => !(bezSmerti && estSmertVhod(x))) : primeryZhizni(tema!, userId, bylyeSit, 2, [], bezSmerti)
+  // «Совет и как на деле»: строки про рак и утрату бывают и в легких темах («Тревога о здоровье»), в шутку их не берем
+  if (f.kod === 'karusel_sovet') for (let i = primery.length - 1; i >= 0; i--) if (TYAZHELO.test(primery[i])) primery.splice(i, 1)
   const smert = estSmertVhod(mysl, tema, ...primery)
   const hod = vybratHod(f.kod, n, sdvig, rows.map(r => r.z.hod))
   const ramka = f.kod === 'rol' ? vybratRamku(n + seedIz(tema || mysl || ''), sdvig, rows.map(r => r.z.ramka)) : null
@@ -580,7 +599,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     const meta: Meta13 = {
       ...(z.slot ? { slot: z.slot, slotStroka: z.stroka || null } : {}), kod: f.kod, vid: f.vid, rezhim, tema, mysl, primery: z.stroka ? [z.stroka] : [], opora: '', huk: null, hukVid: 'net', cel: vybor.cel, rang, vyborPochemu: vybor.pochemu, obrazcy: [], kusok: '', dvizhok: 'zh6', zh4: (r as any).zh4 || null, predstavlenie: predK,
       kakSnyat: [], podoydet: rez.podoydet, nadpis: '', podpis: rez.podpis, glavnoe: rez.glavnoe, ms: Date.now() - t0, popytki: 1, pometki: red.mesta, perepis: [...prK.perepis, ...(pp ? [pp] : [])],
-      ...(smertK ? { smert: smertK } : {}), ...(sposobVyrezano.length ? { sposobVyrezano } : {}),
+      ...(zamenaS ? { zamenaS } : {}), ...(smertK ? { smert: smertK } : {}), ...(sposobVyrezano.length ? { sposobVyrezano } : {}),
     }
     return { f, rez, meta, proverka, syroe, groupId: origin?.group_id || null, avtor }
   }
@@ -680,7 +699,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // лишь видно в проверке качества. Род и образы чужой речи перепись портила: «уговаривать будут цены на аренду» стало скучным (F11)
   // «Мысль» и «Сценка» так же (Арина: «так везде надо»): еще непонятное, странные образы, тело и род вразбой; рваные фразы и прочее
   // код склеивал в гладкое («Опухшей. Ненужной. Еще и навязчивой.» → «Опухшей, ненужной и вдобавок навязчивой», S11a)
-  const naPerepis = g19 || g19f ? pometki2.filter(x => PEREVOD_PRAVIM.has(x.kod) || (f.kod !== 'perevod' && f.kod !== 'karusel_sovet' && PRAVIM_ESHCHE.has(x.kod))) : pometki2
+  const naPerepis = g19 || g19f ? pometki2.filter(x => PEREVOD_PRAVIM.has(x.kod) || (f.kod !== 'perevod' && f.kod !== 'karusel_sovet' && PRAVIM_ESHCHE.has(x.kod)))
+    // метку «Слайд 4:» из фразы срезаем (перепись ее теряла, и слайд прилипал к прошлому), сам совет в кавычках не переписываем
+    .map(x => (f.kod === 'karusel_sovet' ? { ...x, fraza: x.fraza.replace(/^Слайд\s*\d+\s*:\s*/u, '') } : x)).filter(x => f.kod !== 'karusel_sovet' || !/^«|»$/u.test(x.fraza)) : pometki2
   const vPodpisi = !!rez.podpis && naPerepis.some(x => rez.podpis.includes(x.fraza))
   const frazyP = perepisatFrazy({ ...(g19 ? { golos: ktoGovorit19(avtor) } : {}), text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: naPerepis, ...(g19f && f.kod === 'perevod' ? { chuzhoy: true } : {}), kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno') && !((g19 || g19f) && tyazhelo19({ tema, mysl, primery, smert })), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '', smert, rodAvtora: avtor.rod, zapasMs: vPodpisi ? 9000 : 0 })
     .then(r => { for (const x of r.perepis) if (x.vzyato) zamenitFrazu(rez, x.do, x.posle); return r })
@@ -704,11 +725,14 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   dobavitSobir(rez)
   // опыт g15: без шаблонного представления (Арина 10.12: «живые темы не перечисляют»)
   const oSebe19 = (g19 || g19f) && !rez.podpis && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis }))) || prostayaPodpis(profile) : ''
-  if (oSebe19) { rez.podpis = oSebe19; rez.tekst = `${rez.tekst.trimEnd()}\n\nПодпись: ${oSebe19}` }
+  // рубрика у пар не на слайде (сломала бы пару), а в подписи
+  const rubrikaPodpis = rubrika19 && f.kod === 'karusel_sovet' && !oSmerti(rez.glavnoe, smert) ? `Рубрика «${rubrika19}».` : ''
+  const podpis19 = [rubrikaPodpis, oSebe19].filter(Boolean).join(' ')
+  if (podpis19) { rez.podpis = podpis19; rez.tekst = `${rez.tekst.trimEnd()}\n\nПодпись: ${podpis19}` }
   const pred = g19 || g19f ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)
 
   const proverka = proverit({
-    f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [...obrazcy.map(x => x.tekst), ...(g19f && f.kod === 'perevod' ? ZHIVYE_PEREVODY : [])], kusok: kusok.tekst,
+    f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [...obrazcy.map(x => x.tekst), ...(g19f && f.kod === 'perevod' ? ZHIVYE_PEREVODY : g19f && f.kod === 'karusel_sovet' ? PRIMERY_SOVET : [])], kusok: kusok.tekst,
     opora, poslednyayaOpora: posledOpory[0] || null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || '') || rodPoTeme, mysl, proshlyy, smert,
   })
   if (scenaF) {

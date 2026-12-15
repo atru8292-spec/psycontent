@@ -5,7 +5,7 @@ import { prompt13, prompt19, prompt19f, TYAZHELO, ZHIVYE_PEREVODY } from '../lib
 import { dostupen } from '../lib/generation/zh13/smes'
 import { spisokOpytov } from '../lib/generation/zh13/opyt'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
-import { fallbackLayout } from '../lib/carousel/layout'
+import { fallbackLayout, paryPodStil, slideTextOf } from '../lib/carousel/layout'
 import { parseCarouselText } from '../lib/carousel/parse'
 import { PEREVOD_PRAVIM, paryNaSlaydy, prostayaPodpis } from '../lib/generation/zh13/pishi'
 import { YA_DELAYU } from '../lib/generation/zh13/perepis'
@@ -65,6 +65,17 @@ for (const [tema, da] of [['Расставание и тоска по бывше
 assert.equal(dostupen(formatPo('karusel_sovet')!, { fakty: false, scena: false, tema: 'Одиночество', tyazhelo: true }), false)
 const kp = prompt19f(a, z('karusel_sovet', { primery: ['не можешь отпустить бывшего'] })).user
 assert.ok(/мама, подруга, коллега/.test(kp) && kp.includes('не можешь отпустить') && !/undefined|—/.test(kp))
+
+const P = (x: string) => paryNaSlaydy(`${x}\nСлайд 2: «Б» / б.\nСлайд 3: «В» / в.\nПоследний слайд (7): Тепло.`)
+for (const x of ['Слайд 1: «Не думай» / Не думала.', '**Слайд 1:** «Не думай» / Не думала.', 'Слайд 1\n«Не думай»\nНе думала.', 'Слайд 1. «Не думай» — Не думала.', 'Слайд 1: «Не думай» Не думала.', 'Слайд 1: "Не думай" / Не думала.', 'Слайд 1: Не думай / Не думала.', 'Слайд 1 (первый): «Не думай.» / Не думала.'])
+  assert.equal(P(x), 'Слайд 1: «Не думай»\n\nНе думала.\nСлайд 2: «Б»\n\nб.\nСлайд 3: «В»\n\nв.\nСлайд 4: Тепло.', x)
+assert.ok(P('Слайд 1: «Скажи ему «нет» и все» / Сказала «да».').startsWith('Слайд 1: «Скажи ему «нет» и все»\n\nСказала «да».'))
+assert.equal(paryNaSlaydy('Просто текст без слайдов'), 'Просто текст без слайдов')
+// смена стиля: первый слайд-пара встает как надо в обе стороны, текст не меняется
+const v1 = fallbackLayout(parseCarouselText(ks).slides, 't_vozduh' as any), per = paryPodStil(v1, 't_perepiska' as any)
+assert.deepEqual([v1[0].role, per[0].role, paryPodStil(per, 't_vozduh' as any)[0].role], ['cover', 'pair', 'cover']); assert.equal(slideTextOf(v1[0]), slideTextOf(per[0]))
+// своя мысль со словом «психолог» не тяжелая, утрата в любой тяжелая
+for (const [m, da] of [['Как психолог часто слышу: не грузи меня', true], ['В самом разгоре ссоры он уходит', true], ['У меня горе, и все советуют держаться', false]] as const) assert.equal(dostupen(formatPo('karusel_sovet')!, { fakty: false, scena: false, tema: m, mysl: true }), da, m)
 
 // на сайте пустой список почт не включает опыт никому
 const env = process.env as Record<string, string | undefined>, bylo = env.NODE_ENV

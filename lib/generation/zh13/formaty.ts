@@ -268,8 +268,8 @@ export const SUT: Record<string, string> = {
 }
 
 export const KRUG_AUTO = ['mysl', 'kabinet', 'scenka', 'rol', 'karusel', 'yarlyk', 'ekran', 'spisok', 'p_razoblachenie', 'do_posle', 'kommentariy',
-  'perevod', 'karusel_sovet', 'vrednye', 'p_portret', 'spor', 'golos', 'malysh', 'poslanie', 'doska', 'p_otvet', 'ugadayka', 'sessiya', 'napaltsah', 'pravila',
-  'p_udar', 'p_fraza', 'p_razlichenie', 'p_perevod', 'p_priznanie', 'p_povod', 'p_istoriya', 'film_bez', 'film_lico']
+  'perevod', 'vrednye', 'p_portret', 'spor', 'golos', 'malysh', 'poslanie', 'doska', 'p_otvet', 'ugadayka', 'sessiya', 'napaltsah', 'pravila',
+  'p_udar', 'p_fraza', 'p_razlichenie', 'p_perevod', 'p_priznanie', 'p_povod', 'p_istoriya', 'film_bez', 'film_lico', 'karusel_sovet'] // новое в конец: вставка в середину сдвигает уже показанный план
 export function vybratAuto(n: number, poslednie: string[]): string {
   for (let i = 0; i < KRUG_AUTO.length; i++) {
     const k = KRUG_AUTO[(n + i) % KRUG_AUTO.length]
