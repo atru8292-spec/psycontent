@@ -5,13 +5,14 @@
 import type { SlideLayout } from './layout'
 import type { TemplateStyle } from './styles'
 import { STYLES, fitScale, resolvePalette, aboutInk, contrast } from './styles'
-import { fitCarousel, fitDialogs, finalSizes, rubricRect, smallOf, specFor, subMinOf, PILL_MIN_W, W, H, type Rect, type SpecCtx } from './spec'
+import { fitCarousel, fitDialogs, finalSizes, gruppa5, isPara, isStil5, rubricRect, smallOf, specFor, subMinOf, PILL_MIN_W, W, H, type Rect, type SpecCtx } from './spec'
 import { ctaOf } from './cta'
 import { greedy, hangingEnds, isWidow, layoutBlock, lineText, lineWidth, paragraphs, HYPHEN_PREFIXES, measure as measureText, type Line } from './fit'
 
 export type SlideAudit = {
   n: number
   role?: string
+  gruppa?: string      // слайды с общим кеглем (у пяти стилей пары, списки и текст ровняются отдельно)
   bigSize: number; smallSize: number; bigLines: number; smallLines: number
   widowBig: number; widowSmall: number; hanging: number
   overlaps: string[]; outOfBounds: string[]; belowMin: string[]
@@ -51,7 +52,9 @@ const inside = (r: Rect) => r.x >= MARGIN && r.y >= MARGIN && r.x + r.w <= W - M
 export function auditCarousel(style: TemplateStyle, layout: SlideLayout[], c: SpecCtx): SlideAudit[] {
   const fits = fitCarousel(style, layout, c)
   const dialogs = fitDialogs(style, layout, c)
-  const coverBig = layout[0]?.n === 1 && layout[0].big ? fits[0].big.size : 0
+  const para1 = !!fits[0]?.spec.para
+  // у обложки-пары главный ответ, его кегль и есть кегль обложки
+  const coverBig = layout[0]?.n === 1 && layout[0].big ? (para1 ? fits[0].small.size : fits[0].big.size) : 0
   // самый крупный текст на других слайдах, кроме стопа (финал считаем по его масштабу)
   let others = 0
   layout.forEach((s, i) => {
@@ -93,14 +96,14 @@ export function auditCarousel(style: TemplateStyle, layout: SlideLayout[], c: Sp
     if (s.big && F.big.size < sp.big.min) belowMin.push(`заголовок ${F.big.size}`)
     if (s.small && F.small.size < sp.small.min) belowMin.push(`текст ${F.small.size}`)
     return {
-      n: s.n, role: s.role,
+      n: s.n, role: s.role, gruppa: isStil5(style) ? gruppa5(style, s, c) : undefined,
       bigSize: F.big.size, smallSize: F.small.size, bigLines: F.big.lines, smallLines: F.small.lines,
       widowBig: F.big.paras.filter(isWidow).length, widowSmall: F.small.paras.filter(isWidow).length,
       hanging: [...F.big.paras, ...F.small.paras].reduce((n, p) => n + hangingEnds(p), 0),
       overlaps, outOfBounds, belowMin, overflow: F.overflow, longWord: F.longWord, tooLong: F.tooLong,
       // кегль, который держит длинное слово во всю строку, не мелкий: шире слово не встанет
-      capsWall: !!s.big && (sp.big.upper ? words(s.big) > 6 || F.big.lines > 4 : F.big.lines > 5),
-      coverSmall: s.n === 1 && !!s.big && F.big.size < others,
+      capsWall: !!s.big && !isPara(style, s, c) && (sp.big.upper ? words(s.big) > 6 || F.big.lines > 4 : F.big.lines > (isStil5(style) ? 6 : 5)),
+      coverSmall: s.n === 1 && !!s.big && coverBig < others,
       subSmall: s.n === 1 && !!s.big && !!s.small && F.small.size < subMinOf(sp, F.big.size),
       badHyphen: badHyphenIn(F.big.paras),
       // и заголовок, у которого самая длинная строка уже заполняет колонку (широкий шрифт, длинное слово)
@@ -204,7 +207,7 @@ export function auditOld(style: TemplateStyle, layout: SlideLayout[], c: SpecCtx
 }
 
 export function summarize(rows: SlideAudit[]) {
-  const sizesSmall = rows.filter(r => r.smallSize && r.n !== 1 && r.role !== 'stop' && r.role !== 'final' && r.role !== 'dialog' && !r.tooLong).map(r => r.smallSize)
+  const obychnye = rows.filter(r => r.smallSize && r.n !== 1 && r.role !== 'stop' && r.role !== 'final' && r.role !== 'dialog' && !r.tooLong)
   return {
     slides: rows.length,
     overlaps: rows.reduce((n, r) => n + r.overlaps.length, 0),
@@ -222,6 +225,6 @@ export function summarize(rows: SlideAudit[]) {
     badHyphen: rows.filter(r => r.badHyphen).length,
     pillNarrow: rows.filter(r => r.pillNarrow).length,
     // разный кегль основного текста на соседних обычных слайдах одной карусели
-    jumpy: new Set(sizesSmall).size > 1 ? 1 : 0,
+    jumpy: [...new Set(obychnye.map(r => r.gruppa))].some(g => new Set(obychnye.filter(r => r.gruppa === g).map(r => r.smallSize)).size > 1) ? 1 : 0,
   }
 }

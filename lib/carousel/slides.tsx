@@ -8,7 +8,7 @@ import type { ReactElement } from 'react'
 import { ctaOf, type SlideLayout } from './layout'
 import { STYLES, fitScale, mix, contrast, isDark, DECOR_STYLES, aboutInk, ZAMETKI_THEMES, type TemplateStyle, type Palette, type Decor } from './styles'
 import { lineText, layoutBlock, measure, type Block } from './fit'
-import { specFor, fitCarousel, fitOne, rubricRect, fitDialogs, dialogHasFigures, finalSizes, shellInset, PILL_MIN_W, ZM, type SlideFit, type TextStyle, type DesignOptions } from './spec'
+import { specFor, fitCarousel, fitOne, rubricRect, fitDialogs, dialogHasFigures, finalSizes, shellInset, PILL_MIN_W, PHOTO_GAP, PP, ST, ZM, isPara, isStil5, type SlideFit, type TextStyle, type DesignOptions } from './spec'
 import { parseDialog, slidePoses, peepUrl } from './dialog'
 
 export const W = 1080
@@ -333,6 +333,17 @@ function Lines({ block, st, accent, o, firstParaWeight }: { block: Block; st: Te
   )
 }
 
+// условия подбора текста для этого слайда (те же, что у автоотчета)
+const specCtx = (c: SlideCtx) => ({ variant: c.variant || 0, long: !!c.long, hasPhotos: c.photos.length > 0, hasAvatar: !!c.avatar, fontPair: c.fontPair || 0, opts: c.opts })
+const paraOf = (c: SlideCtx) => isPara(c.style, c.slide, specCtx(c))
+// текст чуть выше середины: так он не кажется провалившимся вниз
+const vyshe = (F: SlideFit, k = 0.14) => Math.round(Math.max(0, F.spec.box.h - F.heightUsed) * k)
+// крупный и мелкий текст слайда готовыми строками: кегль и шрифт берутся из spec.ts
+function Tekst({ c, F, which, color, accentColor, markerBg, accentWeight }: { c: SlideCtx; F: SlideFit; which: 'big' | 'small'; color: string; accentColor?: string; markerBg?: string; accentWeight?: number }) {
+  const st = F.spec[which], b = F[which]
+  return <Lines block={b} st={st} accent={c.slide.accent} o={{ font: st.family, size: b.size, lh: st.lh, color, accentColor, markerBg, accentWeight }} />
+}
+
 const pad2 = (n: number) => String(n).padStart(2, '0')
 // Подпись автора на обложке «Имя | психолог» вместо ника (в той же нижней зоне, без нового наложения).
 // Длиннее 40 знаков: только имя. На прочих слайдах ник.
@@ -430,18 +441,39 @@ function Redakciya(c: SlideCtx) {
 
 // ---------------- Переписка ----------------
 // Слайд как экран чата: крупная строка приходит сообщением, мелкая уходит ответом.
-function Bubble({ text, accent, side, size, bg, color, accentColor, bold, block, st, wide }: {
-  text: string; accent: string | null; side: 'left' | 'right'; size: number; bg: string; color: string; accentColor?: string; bold?: boolean; block?: Block; st?: TextStyle; wide?: boolean
-}) {
+// Пара: совет приходит слева, ответ уходит справа цветным пузырем и крупнее совета.
+function Bubble({ side, bg, wide, children }: { side: 'left' | 'right'; bg: string; wide?: boolean; children: ReactElement }) {
   return (
     <div style={{
-      // wide: пузырь обложки во всю ширину текста (820, это 76% слайда), не сжимается под короткий заголовок
-      display: 'flex', alignSelf: side === 'left' ? 'flex-start' : 'flex-end', maxWidth: 820, ...(wide ? { width: 820 } : {}),
-      background: bg, padding: '30px 40px', borderRadius: 44,
-      ...(side === 'left' ? { borderBottomLeftRadius: 10 } : { borderBottomRightRadius: 10 }),
-      boxShadow: '0 2px 6px rgba(0,0,0,0.06)',
+      display: 'flex', alignSelf: side === 'left' ? 'flex-start' : 'flex-end', maxWidth: PP.w, ...(wide ? { width: PP.w } : {}),
+      background: bg, padding: `${PP.padY}px ${PP.padX}px`, borderRadius: 48,
+      ...(side === 'left' ? { borderBottomLeftRadius: 12 } : { borderBottomRightRadius: 12 }),
     }}>
-      <Rich block={block} st={st} text={text} accent={accent} o={{ font: 'Onest', size, weight: bold ? 700 : 400, lh: 1.3, color, accentColor, accentWeight: 700 }} />
+      {children}
+    </div>
+  )
+}
+// входящее сообщение: на светлом фоне почти белое, на темном чуть светлее фона, чтобы текст читался
+const inBubble = (p: Palette) => (isDark(p.bg) ? mix(p.bg, '#FFFFFF', 0.12) : mix(p.bg, '#FFFFFF', 0.85))
+// Шапка и строка ввода одни на всех слайдах. Без фото круга с буквой нет, хватает имени
+function ChatChrome({ c }: { c: SlideCtx }) {
+  const { pal } = c
+  const s = c.slide
+  const quiet = readable(pal, pal.bg)
+  return (
+    <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, display: 'flex' }}>
+      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: PP.head, display: 'flex', alignItems: 'center', gap: 24, padding: '56px 60px 20px 60px', borderBottom: `2px solid ${mix(pal.bg, pal.text, 0.1)}` }}>
+        <svg width={22} height={40} viewBox="0 0 22 40"><path d="M19 3 L3 20 L19 37" stroke={pal.accent} strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        {c.avatar && <img src={c.avatar} width={88} height={88} style={{ width: 88, height: 88, borderRadius: 44, objectFit: 'cover' }} />}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div style={{ display: 'flex', fontFamily: 'Onest', fontWeight: 700, fontSize: 38, color: pal.text }}>{c.name || (c.handle ? `@${c.handle}` : 'Психолог')}</div>
+          <div style={{ display: 'flex', fontFamily: 'Onest', fontSize: 30, color: quiet }}>{(c.opts?.rubric || '').trim().slice(0, 32) || (s.n === 1 ? 'печатает…' : 'в сети')}</div>
+        </div>
+        <div style={{ display: 'flex', marginLeft: 'auto', fontFamily: 'Onest', fontSize: 30, color: quiet }}>{c.total > 1 ? `${s.n}/${c.total}` : ''}</div>
+      </div>
+      <div style={{ position: 'absolute', left: 60, right: 60, bottom: 74, height: 80, display: 'flex', alignItems: 'center', padding: '0 38px', borderRadius: 40, background: inBubble(pal), fontFamily: 'Onest', fontSize: 32, color: quiet }}>
+        {c.handle ? `Написать @${c.handle}` : 'Сообщение'}
+      </div>
     </div>
   )
 }
@@ -449,48 +481,26 @@ function Bubble({ text, accent, side, size, bg, color, accentColor, bold, block,
 function Perepiska(c: SlideCtx) {
   const { pal } = c
   const s = c.slide
-  const f = slideFit(c.style, s)
   const F = fitOf(c)
-  const cover = s.n === 1
-  // входящее сообщение: на светлом фоне почти белое, на темном чуть светлее фона, чтобы текст читался
-  const inBg = isDark(pal.bg) ? mix(pal.bg, '#FFFFFF', 0.12) : mix(pal.bg, '#FFFFFF', 0.85)
+  const para = paraOf(c)
+  const cover = s.n === 1 && !para
+  const stop = s.role === 'stop'   // короткая сильная фраза: одно большое свое сообщение
+  const inBg = inBubble(pal)
   const outText = onColor(pal.accent)
-  const who = c.name || (c.handle ? `@${c.handle}` : 'Психолог')
+  const box = F.spec.box
   return (
-    <div style={{ width: W, height: H, display: 'flex', flexDirection: 'column', background: pal.bg, position: 'relative' }}>
+    <div style={{ width: W, height: H, display: 'flex', background: pal.bg, position: 'relative' }}>
       {decorFor(c)}
-      {/* шапка чата */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 22, padding: '70px 60px 26px 60px', borderBottom: `2px solid ${mix(pal.bg, pal.text, 0.1)}` }}>
-        {c.avatar
-          ? <img src={c.avatar} width={84} height={84} style={{ width: 84, height: 84, borderRadius: 42, objectFit: 'cover' }} />
-          : <div style={{ display: 'flex', width: 84, height: 84, borderRadius: 42, background: pal.accent, color: outText, alignItems: 'center', justifyContent: 'center', fontFamily: 'Onest', fontWeight: 700, fontSize: 32 }}>{initials(c.name)}</div>}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ display: 'flex', fontFamily: 'Onest', fontWeight: 700, fontSize: 32, color: pal.text }}>{who}</div>
-          <div style={{ display: 'flex', fontFamily: 'Onest', fontSize: 26, color: muted(pal) }}>{(c.opts?.rubric || '').trim().slice(0, 32) || (cover ? 'печатает…' : 'в сети')}</div>
-        </div>
-        <div style={{ display: 'flex', marginLeft: 'auto', fontFamily: 'Onest', fontSize: 26, color: muted(pal) }}>{c.total > 1 ? `${s.n}/${c.total}` : ''}</div>
-      </div>
-      {/* сообщения */}
-      <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, justifyContent: 'center', gap: 34, padding: '40px 60px 40px 60px' }}>
-        {cover ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 34, width: '100%' }}>
- <Bubble wide block={s.big ? F.big : F.small} st={s.big ? F.spec.big : F.spec.small} text={s.big || s.small} accent={null} side="left" size={Math.round(72 * f.big)} bg={inBg} color={pal.text} bold />
-            {/* подзаголовок обложки (кому и что внутри) вторым сообщением */}
-            {s.big && s.small ? <Bubble wide block={F.small} st={F.spec.small} text={s.small} accent={null} side="left" size={Math.round(50 * f.small)} bg={inBg} color={pal.text} /> : null}
-            <div style={{ display: 'flex', alignSelf: 'flex-end', gap: 14, background: pal.accent, padding: '30px 40px', borderRadius: 44, borderBottomRightRadius: 10 }}>
-              {[0, 1, 2].map(i => <div key={i} style={{ display: 'flex', width: 18, height: 18, borderRadius: 9, background: outText, opacity: 0.4 + i * 0.25 }} />)}
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 34, width: '100%' }}>
-            {s.big ? <Bubble block={F.big} st={F.spec.big} text={s.big} accent={s.accent} side="left" size={Math.round(56 * f.big)} bg={inBg} color={pal.text} accentColor={pal.accent} bold={s.role !== 'pair'} /> : null}
-            {s.small ? <Bubble block={F.small} st={F.spec.small} text={s.small} accent={s.accent} side="right" size={Math.round(50 * f.small)} bg={pal.accent} color={outText} accentColor={outText} /> : null}
+      {ChatChrome({ c })}
+      <div style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: PP.gap }}>
+        {s.big ? <Bubble side={stop ? 'right' : 'left'} wide={cover} bg={stop ? pal.accent : inBg}>{Tekst({ c, F, which: 'big', color: stop ? outText : pal.text, accentColor: cover || stop ? undefined : pal.accent })}</Bubble> : null}
+        {/* подзаголовок обложки (кому и что внутри) вторым сообщением того же человека, остальной текст ответом справа */}
+        {s.small ? <Bubble side={cover ? 'left' : 'right'} wide={cover} bg={cover ? inBg : pal.accent}>{Tekst({ c, F, which: 'small', color: cover ? pal.text : outText, accentColor: cover ? undefined : outText, accentWeight: 700 })}</Bubble> : null}
+        {cover && (
+          <div style={{ display: 'flex', alignSelf: 'flex-end', gap: 16, background: pal.accent, padding: `${PP.padY}px ${PP.padX}px`, borderRadius: 48, borderBottomRightRadius: 12 }}>
+            {[0, 1, 2].map(i => <div key={i} style={{ display: 'flex', width: 24, height: 24, borderRadius: 12, background: outText, opacity: 0.4 + i * 0.25 }} />)}
           </div>
         )}
-      </div>
-      {/* строка ввода */}
-      <div style={{ display: 'flex', margin: '0 60px 80px 60px', padding: '24px 34px', borderRadius: 40, background: inBg, fontFamily: 'Onest', fontSize: 26, color: muted(pal) }}>
-        {c.handle ? `Написать @${c.handle}` : 'Сообщение'}
       </div>
     </div>
   )
@@ -536,53 +546,30 @@ function Tetrad(c: SlideCtx) {
 }
 
 // ---------------- Плакат ----------------
-// Сочный фон и огромный текст; каждый второй слайд с перевернутыми цветами, большой номер фоном.
+// Один спокойный цвет на всю карусель и крупный текст. Расстановка держит слайд целиком: верх и низ заняты.
 function Plakat(c: SlideCtx) {
+  // стоп-слайд в перевернутых цветах
+  const pal = c.slide.role === 'stop' ? { ...c.pal, bg: c.pal.text, text: c.pal.bg } : c.pal
   const s = c.slide
-  const f = slideFit(c.style, s)
   const F = fitOf(c)
-  const cover = s.n === 1
-  const flip = s.n % 2 === 0
-  const bg = flip ? c.pal.text : c.pal.bg
-  // на темном перевернутом слайде текст светлый, а не цветом фона-акцента: так читается мелкий текст
-  const light = mix(c.pal.bg, '#FFFFFF', 0.8)
-  const fg = flip ? (contrast(light, bg) >= 4.5 ? light : c.pal.bg) : c.pal.text
-  const acc = flip ? (contrast(c.pal.accent, bg) >= 3 ? c.pal.accent : mix(fg, bg, 0.3)) : c.pal.accent
+  const para = paraOf(c)
   const last = s.n === c.total
   const v = c.variant || 0
-  const BOX_W = W - 140, BOX_H = H - 180 - 200
-  // Unbounded широкий: самое длинное слово должно влезть в строку, иначе вылезет за край
-  const longest = Math.max(1, ...glueTokens(s.big.split(/\s+/).filter(Boolean)).map(w => w.length))
-  const bigSize = Math.round(Math.min((cover ? 118 : 80) * f.big, BOX_W / (longest * 1.12)))
-  const smallSize = Math.round(52 * f.small)
-  // сколько места займет текст (оценка по числу знаков), остаток отдаем цифре
-  const estH = (t: string, size: number, lh: number, k: number) =>
-    t.split(/\n+/).filter(Boolean).reduce((h, p) => h + Math.max(1, Math.ceil((p.length * k * size) / BOX_W)) * size * lh, 0)
-  const textH = F.heightUsed
-  // цифра уравновешивает текст: чем меньше текста, тем она крупнее; места нет, значит цифры нет
-  const numSize = Math.min(380, Math.round((BOX_H - textH - 60) / 0.78))
-  const showNum = !cover && numSize >= 200
-  const num = showNum
-    ? <div style={{ display: 'flex', alignSelf: v === 2 ? 'flex-start' : 'flex-end', fontFamily: 'Unbounded', fontWeight: 700, fontSize: numSize, lineHeight: 0.78, color: decoInk(bg, fg), marginRight: v === 2 ? 0 : -10 }}>{s.n}</div>
-    : null
-  const text = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 50 }}>
-      {s.big && <Rich block={F.big} st={F.spec.big} text={s.big} accent={s.accent} o={{ font: 'Unbounded', size: bigSize, weight: 700, lh: 1.05, color: fg, upper: true, accentColor: acc, gap: 16 }} />}
-      {s.small && <Rich block={F.small} st={F.spec.small} text={s.small} accent={s.accent} o={{ font: 'Onest', size: smallSize, lh: 1.3, color: fg, accentColor: acc, accentWeight: 700 }} />}
-    </div>
-  )
-  // 0 и 2: текст сверху, цифра снизу (справа или слева); 1: цифра сверху, текст прижат вниз. Обложка: 1 внизу, остальные по центру.
-  const numTop = v === 1
+  const box = F.spec.box
+  // 0: совет или заголовок у верхнего края, ответ у нижнего, слайд занят целиком; 1: одним блоком посередине;
+  // 2: одним блоком в верхней трети. Когда текста совсем мало, края не растягиваем: между ними вышла бы дыра
+  const free = box.h - F.heightUsed
+  const justify = v === 0 && s.big && s.small && free < 520 ? 'space-between' : v === 2 ? 'flex-start' : 'center'
   return (
-    <div style={{ width: W, height: H, display: 'flex', background: bg, position: 'relative' }}>
-      {decorFor(c, bg, fg)}
-      <div style={{ position: 'absolute', top: 180, bottom: 200, left: 70, right: 70, display: 'flex', flexDirection: 'column', justifyContent: cover ? (v === 1 ? 'flex-end' : 'center') : showNum ? 'space-between' : (numTop ? 'flex-end' : 'flex-start') }}>
-        {numTop && num}
-        {text}
-        {!numTop && num}
+    <div style={{ width: W, height: H, display: 'flex', background: pal.bg, position: 'relative' }}>
+      {decorFor(c, pal.bg, pal.text)}
+      <div style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, display: 'flex', flexDirection: 'column', justifyContent: justify, gap: F.spec.gap, paddingTop: v === 2 ? vyshe(F, 0.3) : 0, paddingBottom: justify === 'center' ? vyshe(F) : 0 }}>
+        {s.big ? Tekst({ c, F, which: 'big', color: para ? readable(pal, pal.bg) : pal.text, accentColor: s.role === 'stop' ? undefined : pal.accent }) : null}
+        {s.small ? Tekst({ c, F, which: 'small', color: pal.text, accentColor: pal.accent, accentWeight: para ? undefined : 700 }) : null}
       </div>
-      {footOf(c) && <div style={{ position: 'absolute', left: 70, top: 90, display: 'flex', fontFamily: 'Onest', fontWeight: 700, fontSize: 30, color: fg }}>{footOf(c)}</div>}
-      {!last && <div style={{ position: 'absolute', ...(v === 2 && showNum ? { right: 70 } : { left: 70 }), bottom: 86, display: 'flex' }}><Arrow color={fg} size={110} /></div>}
+      {footOf(c) && <div style={{ position: 'absolute', left: 70, top: 104, display: 'flex', fontFamily: 'Onest', fontSize: 32, color: pal.text }}>{footOf(c)}</div>}
+      {c.total > 1 && <div style={{ position: 'absolute', right: 70, top: 104, display: 'flex', fontFamily: 'Onest', fontSize: 32, color: pal.text }}>{`${s.n}/${c.total}`}</div>}
+      {!last && <div style={{ position: 'absolute', left: 70, bottom: 86, display: 'flex' }}><Arrow color={pal.text} size={110} /></div>}
     </div>
   )
 }
@@ -619,68 +606,49 @@ function Mono(c: SlideCtx) {
 }
 
 // ---------------- Т2. Премиум ----------------
-function splitFirstSentence(t: string): [string, string] {
-  const m = t.match(/^([\s\S]*?[.!?…])(\s+[\s\S]*)?$/)
-  if (!m || !m[2]) return [t, '']
-  return [m[1], m[2].trim()]
-}
-
-function Premium(c: SlideCtx) {
-  const { pal } = c
-  const s = c.slide
-  const f = slideFit(c.style, s)
-  const F = fitOf(c)
-  const cover = s.n === 1
-  const last = s.n === c.total
-  const photo = c.photos.length ? c.photos[(s.n - 1) % c.photos.length] : null
-  const dots = (
-    <div style={{ position: 'absolute', top: 96, right: 80, display: 'flex', gap: 12 }}>
+// Темный спокойный фон, антиква для главного, тихий гротеск для остального. Сверху только точки, где ты в карусели.
+function PremiumDots({ c, off }: { c: SlideCtx; off: string }) {
+  return (
+    <div style={{ position: 'absolute', top: 98, left: 90, display: 'flex', gap: 14 }}>
       {Array.from({ length: c.total > 1 ? c.total : 0 }).map((_, i) => (
-        <div key={i} style={{ display: 'flex', width: 12, height: 12, borderRadius: 6, background: i + 1 === s.n ? pal.accent : muted(pal) }} />
+        <div key={i} style={{ display: 'flex', width: i + 1 === c.slide.n ? 40 : 14, height: 14, borderRadius: 7, background: i + 1 === c.slide.n ? c.pal.accent : off }} />
       ))}
     </div>
   )
-  const topArrow = c.total === 1 ? null : <div style={{ position: 'absolute', top: 88, left: 80, display: 'flex' }}><Arrow color={cover && photo ? '#FFFFFF' : pal.accent} size={70} /></div>
-  const footer = (color: string) => (
-    <div style={{ position: 'absolute', left: 80, right: 80, bottom: 90, display: 'flex', justifyContent: 'space-between', fontFamily: 'Manrope', fontSize: 30, color }}>
-      <div style={{ display: 'flex' }}>{footOf(c)}</div>
-      <div style={{ display: 'flex' }}>{last ? '' : 'Листай дальше'}</div>
-    </div>
-  )
-  const [lead, rest] = splitFirstSentence(s.small)
-
-  if (cover && photo) {
-    return (
-      <div style={{ width: W, height: H, display: 'flex', position: 'relative', background: pal.bg }}>
-        <img src={photo} width={W} height={H} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, objectFit: 'cover' }} />
-        <div style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, display: 'flex', backgroundImage: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.45) 38%, rgba(0,0,0,0) 65%)' }} />
-        <div style={{ position: 'absolute', left: 80, right: 80, bottom: 200, display: 'flex', flexDirection: 'column', gap: 28 }}>
-          {s.big && <Rich block={F.big} st={F.spec.big} text={s.big} accent={null} o={{ font: 'Cormorant Garamond', size: Math.round(88 * f.big), weight: 600, lh: 1.05, color: '#FFFFFF', upper: true, gap: 12 }} />}
-          {s.small && <Rich block={F.small} st={F.spec.small} text={s.small} accent={null} o={{ font: 'Manrope', size: Math.round(42 * f.small), lh: 1.4, color: '#FFFFFF' }} />}
-        </div>
-        {dots}
-        {topArrow}
-        {footer('rgba(255,255,255,0.85)')}
-      </div>
-    )
-  }
-
+}
+function Premium(c: SlideCtx) {
+  const { pal } = c
+  const s = c.slide
+  const F = fitOf(c)
+  const para = paraOf(c)
+  const cover = s.n === 1
+  const last = s.n === c.total
+  const photo = c.photos.length ? c.photos[(s.n - 1) % c.photos.length] : null
+  const onPhoto = cover && !!photo
+  const ink = onPhoto ? '#FFFFFF' : pal.text
+  const quiet = onPhoto ? 'rgba(255,255,255,0.85)' : readable(pal, pal.bg)
+  const box = F.spec.box
+  // затемнение фото поднимается до верхней строки текста: белое на светлом фото не читалось
+  const ten = Math.round(((H - box.y - box.h + F.heightUsed + 40) / H) * 100)
+  // на обложке и стоп-слайде главное золотом (цвет акцента), дальше спокойным цветом текста
+  const main = onPhoto ? '#FFFFFF' : cover || s.role === 'stop' ? pal.accent : pal.text
   return (
     <div style={{ width: W, height: H, display: 'flex', position: 'relative', background: pal.bg }}>
-      {decorFor(c)}
-      {photo && s.photo && <img src={photo} width={W} height={H} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, objectFit: 'cover', opacity: 0.12 }} />}
-      <div style={{ position: 'absolute', top: 180, left: 90, right: 90, bottom: 180, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 44 }}>
-        {s.big && <Rich block={F.big} st={F.spec.big} text={s.big} accent={null} o={{ font: 'Cormorant Garamond', size: Math.round((cover ? 92 : 80) * f.big), weight: 600, lh: 1.05, color: cover ? pal.accent : pal.text, upper: true, gap: 14 }} />}
-        {s.small && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {/* первое предложение жирнее: отдельным абзацем, движок посчитал его вместе с остальным */}
-            <Rich block={F.small} st={{ ...F.spec.small, weight: 400 }} firstParaWeight={600} accent={s.accent} o={{ font: 'Manrope', size: Math.round(46 * f.small), lh: 1.4, color: pal.text, accentColor: pal.accent }} />
-          </div>
-        )}
+      {!onPhoto && decorFor(c)}
+      {photo && (cover || s.photo) && <img src={photo} width={W} height={H} style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, objectFit: 'cover', opacity: cover ? 1 : 0.12 }} />}
+      {onPhoto && <div style={{ position: 'absolute', top: 0, left: 0, width: W, height: H, display: 'flex', backgroundImage: `linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.58) ${ten}%, rgba(0,0,0,0) ${ten + 24}%)` }} />}
+      <div style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, display: 'flex', flexDirection: 'column', justifyContent: onPhoto ? 'flex-end' : 'center', paddingBottom: onPhoto ? 0 : vyshe(F), gap: F.spec.gap }}>
+        {s.big ? Tekst({ c, F, which: 'big', color: para ? quiet : main, accentColor: onPhoto ? undefined : pal.accent }) : null}
+        {!s.small ? null : para
+          ? Tekst({ c, F, which: 'small', color: main, accentColor: cover ? undefined : pal.accent })
+          // первая фраза жирнее, остальное обычным: движок посчитал их вместе
+          : <Lines block={F.small} st={{ ...F.spec.small, weight: 400 }} firstParaWeight={F.small.paras.length > 1 && s.role !== 'list' ? 600 : undefined} accent={s.accent} o={{ font: F.spec.small.family, size: F.small.size, lh: F.spec.small.lh, color: ink, accentColor: onPhoto ? undefined : pal.accent }} />}
       </div>
-      {dots}
-      {topArrow}
-      {footer(muted(pal))}
+      {PremiumDots({ c, off: onPhoto ? 'rgba(255,255,255,0.5)' : mix(pal.bg, pal.text, 0.3) })}
+      <div style={{ position: 'absolute', left: 90, right: 90, bottom: 90, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: 'Manrope', fontSize: 32, color: quiet }}>
+        <div style={{ display: 'flex' }}>{footOf(c)}</div>
+        <div style={{ display: 'flex' }}>{last ? '' : 'Листай дальше'}</div>
+      </div>
     </div>
   )
 }
@@ -800,14 +768,17 @@ function Zametki(c: SlideCtx) {
   const cover = s.n === 1
   const isList = s.role === 'list'
   const last = s.n === c.total
+  const para = paraOf(c)
+  // желтым по желтому не читается: слово выделяет маркер, сам текст своим цветом
+  const zAcc = (c.opts?.accentKind || 'color') === 'color' ? undefined : pal.accent
   const box = F.spec.box
   const o = (st: TextStyle, size: number) => ({ font: st.family, size, weight: st.weight, lh: st.lh, color: pal.text })
   return (
     <div style={{ width: W, height: H, display: 'flex', background: pal.bg, position: 'relative' }}>
       {ZametkiChrome({ c, date: cover })}
-      <div style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, display: 'flex', flexDirection: 'column', gap: F.spec.gap, justifyContent: cover ? 'center' : 'flex-start', paddingBottom: cover ? Math.round(box.h * 0.08) : 0 }}>
-        {s.big && <Lines block={F.big} st={F.spec.big} accent={null} o={{ ...o(F.spec.big, F.big.size), cursor: last && !s.small ? pal.accent : undefined }} />}
-        {s.small && !isList && <Lines block={F.small} st={F.spec.small} accent={s.accent} o={{ ...o(F.spec.small, F.small.size), accentColor: pal.accent, markerBg: mix(pal.bg, pal.accent, 0.3), cursor: last ? pal.accent : undefined }} />}
+      <div style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, display: 'flex', flexDirection: 'column', gap: F.spec.gap, justifyContent: 'flex-start', paddingTop: vyshe(F, isList ? 0 : 0.3) }}>
+        {s.big && <Lines block={F.big} st={F.spec.big} accent={para ? s.accent : null} o={{ ...o(F.spec.big, F.big.size), ...(para ? { color: readable(pal, pal.bg) } : {}), markerBg: mix(pal.bg, pal.accent, 0.3), cursor: last && !s.small ? pal.accent : undefined }} />}
+        {s.small && !isList && <Lines block={F.small} st={F.spec.small} accent={s.accent} o={{ ...o(F.spec.small, F.small.size), accentColor: zAcc, markerBg: mix(pal.bg, pal.accent, 0.3), cursor: last ? pal.accent : undefined }} />}
         {s.small && isList && (
           // чек-лист как в Заметках: серые пустые кружки, первый пункт отмечен (желтый кружок с белой галочкой)
           <div style={{ display: 'flex', flexDirection: 'column', gap: Math.round(F.small.size * 0.55) }}>
@@ -820,7 +791,7 @@ function Zametki(c: SlideCtx) {
                       ? <svg width={d} height={d} viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill={pal.accent} /><path d="M11 20.5 L17.5 27 L29 14" stroke="#FFFFFF" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
                       : <svg width={d} height={d} viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="none" stroke={th.circle} strokeWidth="2.6" /></svg>}
                   </div>
-                  <Lines block={subBlock(F.small, i)} st={F.spec.small} accent={s.accent} o={{ ...o(F.spec.small, F.small.size), accentColor: pal.accent, markerBg: mix(pal.bg, pal.accent, 0.3) }} />
+                  <Lines block={subBlock(F.small, i)} st={F.spec.small} accent={s.accent} o={{ ...o(F.spec.small, F.small.size), accentColor: zAcc, markerBg: mix(pal.bg, pal.accent, 0.3) }} />
                 </div>
               )
             })}
@@ -879,29 +850,36 @@ function ZametkiChrome({ c, date }: { c: SlideCtx; date: boolean }) {
 }
 
 // ---------------- Стикеры ----------------
-// Стикер с текстом от руки, приклеен скотчем, чуть повернут. Цвет стикера это акцент палитры.
+// Один большой стикер почти во весь слайд, приклеен скотчем, чуть повернут. Цвет стикера это акцент палитры.
+// соседние стикеры чуть разного оттенка, как из одной пачки
+const stickerBg = (c: SlideCtx) => {
+  const soft = mix(c.pal.accent, c.pal.bg, 0.45)
+  return c.slide.n === 1 || contrast(c.pal.text, soft) < 4.5 ? c.pal.accent : soft
+}
+function Sticker({ c, children }: { c: SlideCtx; children: ReactElement | (ReactElement | null | '' | false)[] }) {
+  const tilt = [[-1.2, 0.9, -0.8, 1.2, -1], [1, -0.8, 1.2, -1.1, 0.8], [0, 0, 0, 0, 0]][c.variant || 0][(c.slide.n - 1) % 5]
+  return (
+    <div style={{ width: W, height: H, display: 'flex', background: c.pal.bg, position: 'relative' }}>
+      {decorFor(c)}
+      <div style={{ position: 'absolute', left: ST.x, top: ST.y, width: ST.w, height: ST.h, display: 'flex', flexDirection: 'column', background: stickerBg(c), padding: `${ST.padTop}px ${ST.padX}px ${ST.padBottom}px ${ST.padX}px`, transform: `rotate(${tilt}deg)`, boxShadow: '0 14px 26px rgba(0,0,0,0.12)' }}>
+        <div style={{ position: 'absolute', top: -32, left: (ST.w - 260) / 2, width: 260, height: 64, display: 'flex', background: 'rgba(255,255,255,0.6)', transform: 'rotate(-2deg)' }} />
+        {children}
+      </div>
+      {footOf(c) && c.slide.role !== 'final' && <div style={{ position: 'absolute', left: 80, bottom: 80, display: 'flex', fontFamily: 'Caveat', fontSize: 44, color: readable(c.pal, c.pal.bg) }}>{footOf(c)}</div>}
+      <div style={{ position: 'absolute', right: 80, bottom: 80, display: 'flex', fontFamily: 'Caveat', fontSize: 44, color: readable(c.pal, c.pal.bg) }}>{c.total > 1 ? `${c.slide.n}/${c.total}` : ''}</div>
+    </div>
+  )
+}
 function Stikery(c: SlideCtx) {
   const { pal } = c
   const s = c.slide
-  const f = slideFit(c.style, s)
   const F = fitOf(c)
-  const v = c.variant || 0
-  const tilt = [[-2.2, 1.6, -1.2, 2.4, -1.8], [1.8, -1.4, 2.2, -2.0, 1.2], [0, -1.2, 1.2, -0.6, 0.8]][v][(s.n - 1) % 5]
-  // соседние стикеры чуть разного оттенка, как из одной пачки
-  const soft = mix(pal.accent, pal.bg, 0.45)
-  const sticker = s.n === 1 ? pal.accent : contrast(pal.text, soft) >= 4.5 ? soft : pal.accent
-  return (
-    <div style={{ width: W, height: H, display: 'flex', background: pal.bg, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-      {decorFor(c)}
-      <div style={{ display: 'flex', flexDirection: 'column', width: 860, minHeight: 820, background: sticker, padding: '110px 80px 90px 80px', gap: 40, justifyContent: 'center', transform: `rotate(${tilt}deg)`, boxShadow: '0 18px 30px rgba(0,0,0,0.14)', position: 'relative' }}>
-        <div style={{ position: 'absolute', top: -34, left: 300, width: 260, height: 68, display: 'flex', background: 'rgba(255,255,255,0.55)', transform: 'rotate(-3deg)' }} />
-        {s.big && <Rich block={F.big} st={F.spec.big} text={s.big} accent={null} o={{ font: 'Caveat', size: Math.round((s.n === 1 ? 108 : 88) * f.big), weight: 700, lh: 1.05, color: pal.text, gap: 6 }} />}
-        {s.small && <Rich block={F.small} st={F.spec.small} text={s.small} accent={s.accent} o={{ font: 'Caveat', size: Math.round(60 * f.small), lh: 1.2, color: pal.text, accentWeight: 700 }} />}
-      </div>
-      {footOf(c) && <div style={{ position: 'absolute', left: 80, bottom: 90, display: 'flex', fontFamily: 'Caveat', fontSize: 40, color: muted(pal) }}>{footOf(c)}</div>}
-      <div style={{ position: 'absolute', right: 80, bottom: 90, display: 'flex', fontFamily: 'Caveat', fontSize: 40, color: muted(pal) }}>{c.total > 1 ? `${s.n}/${c.total}` : ''}</div>
+  return Sticker({ c, children: (
+    <div style={{ display: 'flex', flexDirection: 'column', height: F.spec.box.h, justifyContent: 'center', gap: F.spec.gap, paddingBottom: vyshe(F) }}>
+      {s.big ? Tekst({ c, F, which: 'big', color: paraOf(c) ? readable(pal, stickerBg(c)) : pal.text }) : null}
+      {s.small ? Tekst({ c, F, which: 'small', color: pal.text, accentWeight: 700 }) : null}
     </div>
-  )
+  ) })
 }
 
 // ---------------- Цитата ----------------
@@ -1047,23 +1025,7 @@ function Shell({ c, mode, bg, children }: { c: SlideCtx; mode: 'stop' | 'final' 
     // стоп-слайд, финал и диалог в том же интерфейсе Заметок, дата только на финале
     layers.push(<div key="zm" style={{ display: 'flex' }}>{ZametkiChrome({ c, date: mode === 'final' })}</div>)
   } else if (st === 't_perepiska') {
-    const inBg = isDark(pal.bg) ? mix(pal.bg, '#FFFFFF', 0.12) : mix(pal.bg, '#FFFFFF', 0.85)
-    layers.push(
-      <div key="h" style={{ position: 'absolute', top: 0, left: 0, right: 0, display: 'flex', alignItems: 'center', gap: 22, padding: '70px 60px 26px 60px', borderBottom: `2px solid ${mix(pal.bg, pal.text, 0.1)}` }}>
-        <div style={{ display: 'flex', width: 84, height: 84, borderRadius: 42, background: mix(pal.bg, pal.accent, 0.25), alignItems: 'center', justifyContent: 'center', fontFamily: 'Onest', fontWeight: 700, fontSize: 32, color: pal.text }}>{initials(c.name)}</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ display: 'flex', fontFamily: 'Onest', fontWeight: 700, fontSize: 32, color: pal.text }}>{c.name || (c.handle ? `@${c.handle}` : 'Психолог')}</div>
-          <div style={{ display: 'flex', fontFamily: 'Onest', fontSize: 26, color: muted(pal) }}>в сети</div>
-        </div>
-      </div>)
-    layers.push(<div key="i" style={{ position: 'absolute', left: 60, right: 60, bottom: 80, display: 'flex', padding: '24px 34px', borderRadius: 40, background: inBg, fontFamily: 'Onest', fontSize: 30, color: muted(pal) }}>{c.handle ? `Написать @${c.handle}` : 'Сообщение'}</div>)
-    inset = { x: 110, y: 260, w: W - 220, h: H - 260 - 230 }
-  } else if (st === 't_stikery' && mode === 'final') {
-    const sticker = mix(pal.accent, pal.bg, 0.45)
-    const surf = contrast(pal.text, sticker) >= 4.5 ? sticker : pal.accent
-    layers.push(<div key="s" style={{ position: 'absolute', left: 90, top: 120, width: W - 180, height: H - 280, display: 'flex', background: surf, transform: 'rotate(-1.2deg)', boxShadow: '0 18px 30px rgba(0,0,0,0.14)' }} />)
-    layers.push(<div key="t" style={{ position: 'absolute', top: 92, left: 410, width: 260, height: 68, display: 'flex', background: 'rgba(255,255,255,0.55)', transform: 'rotate(-3deg)' }} />)
-    inset = { x: 160, y: 200, w: W - 320, h: H - 420 }
+    layers.push(<div key="h" style={{ display: 'flex' }}>{ChatChrome({ c })}</div>)
   } else if (st !== 't_zapiska') {
     const d = decorFor(c, bg)
     if (d) layers.push(<div key="d" style={{ display: 'flex' }}>{d}</div>)
@@ -1083,31 +1045,28 @@ function Shell({ c, mode, bg, children }: { c: SlideCtx; mode: 'stop' | 'final' 
 // Не чаще одного раза на карусель (layout.ts withRhythm). Шрифт заголовка стиля, без номера и мелкого текста.
 // крупный жирный текст читается от контраста 3; не вышло на акценте, значит инверсия палитры
 function stopColors(p: Palette, style: TemplateStyle): { bg: string; fg: string; line: boolean } {
-  // тетрадь, доска, воздух и переписка без заливки: свой фон; у первых трех линия акцента под фразой
+  // тетрадь, доска и воздух без заливки: свой фон и линия акцента под фразой
   if (style === 't_tetrad' || style === 't_doska') return { bg: p.bg, fg: p.text, line: true }
   if (style === 't_vozduh') return { bg: mix(p.bg, p.accent, 0.12), fg: p.text, line: true }
-  if (style === 't_perepiska' || style === 't_zametki') return { bg: p.bg, fg: p.text, line: false }
   for (const fg of [onColor(p.accent), p.bg, p.text]) if (contrast(fg, p.accent) >= 3) return { bg: p.accent, fg, line: false }
   return { bg: p.text, fg: p.bg, line: false }
 }
 function StopSlide(c: SlideCtx) {
+  // пять стилей показывают стоп в своей обычной раскладке
+  if (isStil5(c.style)) return renderStyle(c)
   const F = fitOf(c)
   const { bg, fg, line } = stopColors(c.pal, c.style)
   const box = F.spec.box
-  const chat = c.style === 't_perepiska'
-  const text = <Rich block={F.big} st={F.spec.big} accent={null} o={{ font: F.spec.big.family, size: F.big.size, lh: F.spec.big.lh, color: chat ? onColor(c.pal.accent) : fg }} />
+  const text = <Rich block={F.big} st={F.spec.big} accent={null} o={{ font: F.spec.big.family, size: F.big.size, lh: F.spec.big.lh, color: fg }} />
   return (
     Shell({ c, mode: 'stop', bg, children: () => (
       <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, display: 'flex' }}>
         <div style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingBottom: Math.round(Math.max(0, box.h - F.heightUsed) * 0.16) }}>
-          {/* в переписке стоп это одно большое исходящее сообщение цвета акцента */}
-          {chat
-            ? <div style={{ display: 'flex', alignSelf: 'flex-end', background: c.pal.accent, padding: '40px 48px', borderRadius: 52, borderBottomRightRadius: 12 }}>{text}</div>
-            : text}
+          {text}
           {line && <div style={{ display: 'flex', width: 220, height: 8, borderRadius: 4, background: c.pal.accent, marginTop: 36 }} />}
         </div>
-        {!chat && c.style !== 't_zametki' && c.handle && <div style={{ position: 'absolute', left: box.x, bottom: 150, display: 'flex', fontFamily: F.spec.small.family, fontSize: 30, color: mix(fg, bg, 0.3) }}>@{c.handle}</div>}
-        {!chat && c.style !== 't_zametki' && c.total > 1 && <div style={{ position: 'absolute', right: 110, bottom: 150, display: 'flex', fontFamily: F.spec.small.family, fontSize: 30, color: mix(fg, bg, 0.3) }}>{`${c.slide.n}/${c.total}`}</div>}
+        {c.handle && <div style={{ position: 'absolute', left: box.x, bottom: 150, display: 'flex', fontFamily: F.spec.small.family, fontSize: 30, color: mix(fg, bg, 0.3) }}>@{c.handle}</div>}
+        {c.total > 1 && <div style={{ position: 'absolute', right: 110, bottom: 150, display: 'flex', fontFamily: F.spec.small.family, fontSize: 30, color: mix(fg, bg, 0.3) }}>{`${c.slide.n}/${c.total}`}</div>}
       </div>
     ) })
   )
@@ -1183,7 +1142,86 @@ function readable(p: Palette, bg: string): string {
   for (const t of [0.25, 0.15, 0]) { const c = mix(p.text, bg, t); if (contrast(c, bg) >= 4.5) return c }
   return p.text
 }
+// Последний слайд пяти стилей в их собственном виде: призыв крупно, под ним подпись автора без круга с буквой.
+function Final5(c: SlideCtx) {
+  const { pal } = c
+  const s = c.slide
+  const st = c.style
+  const sc = specCtx(c)
+  const about = (c.about || 'Психолог').slice(0, 90)
+  const cov = c.all && c.all.length === c.total && c.all[0]?.n === 1 ? fitCarousel(st, c.all, sc)[0] : null
+  // предел: самый крупный текст обложки (у обложки-пары это ответ)
+  const capBig = cov ? Math.max(cov.big.size, cov.small.size) || Infinity : Infinity
+  const Z = finalSizes(st, s, c.total, sc, { about, name: c.name, handle: !!c.handle }, capBig)
+  const { head } = Z
+  const w = Z.textW as number, sw = Z.signW as number
+  const cta = ctaOf(`${s.big} ${s.small}`)
+  const photo = c.avatar || c.photos[0] || null
+  const chat = st === 't_perepiska'
+  const surf = chat ? pal.accent : st === 't_stikery' ? stickerBg(c) : pal.bg   // на чем лежит призыв
+  const ink = chat ? onColor(pal.accent) : pal.text
+  const quiet = chat ? ink : readable(pal, surf)
+  // плашка кодового слова и ника: на цветном пузыре и стикере обратными цветами, иначе цветом акцента
+  const plBg = chat ? ink : st === 't_stikery' ? pal.text : pal.accent
+  const plInk = chat ? pal.accent : st === 't_stikery' ? surf : onColor(pal.accent)
+  const caret = st === 't_zametki' ? pal.accent : undefined
+  const small = (t: string, size: number, color: string, cursor?: string) => <Lines block={layoutBlock(t, head.small, size, w)} st={{ ...head.small, weight: 400 }} accent={null} o={{ font: head.small.family, size, lh: head.small.lh, color, cursor }} />
+  const pill = (t: string, size: number, font: TextStyle, minWidth = 0, upper = false) => (
+    <div style={{ display: 'flex', alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center', minWidth, background: plBg, color: plInk, borderRadius: st === 't_perepiska' || st === 't_premium' ? 999 : 24, padding: `${Math.round(size * 0.22)}px ${Math.round(size * 0.5)}px`, fontFamily: font.family, fontWeight: font.weight || 400, fontSize: size, lineHeight: 1, textTransform: upper ? 'uppercase' : 'none', whiteSpace: 'nowrap' }}>{t}</div>
+  )
+  const longCode = !!cta.code && cta.code.length > 12
+  const call = cta.kind === 'code' && cta.code ? (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 34 }}>
+      {cta.before ? small(cta.before, Z.before, ink) : null}
+      {pill(cta.code, Z.pill, head.big, longCode ? 0 : PILL_MIN_W, true)}
+      {cta.after ? small(cta.after, Z.after, ink, caret) : null}
+    </div>
+  ) : (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 34 }}>
+      <Lines block={layoutBlock(Z.leadText, Z.leadSt, Z.lead, w)} st={Z.leadSt as TextStyle} accent={null} o={{ font: head.big.family, size: Z.lead, lh: Z.leadSt.lh, color: ink, cursor: Z.restText ? undefined : caret }} />
+      {Z.restText ? small(Z.restText, Z.rest, ink, caret) : null}
+      {cta.kind === 'question' ? small('Пиши в комментариях', Z.after, quiet) : null}
+      {cta.kind === 'subscribe' && c.handle ? pill(`@${c.handle}`, Z.after, { ...head.small, weight: 400 }) : null}
+    </div>
+  )
+  // подпись: в Переписке это второе сообщение, карточка контакта на светлом пузыре
+  const signSurf = chat ? inBubble(pal) : surf
+  const sign = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: PHOTO_GAP }}>
+      {photo && <img src={photo} width={Z.photo} height={Z.photo} style={{ width: Z.photo, height: Z.photo, borderRadius: chat ? Z.photo / 2 : st === 't_zametki' ? 28 : 6, objectFit: 'cover', ...(st === 't_stikery' ? { border: '10px solid #FFFFFF' } : {}) }} />}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: Z.gap }}>
+        {c.name && <div style={{ display: 'flex', fontFamily: head.big.family, fontWeight: head.big.weight || 700, fontSize: Z.name, lineHeight: 1.15, color: pal.text, whiteSpace: 'nowrap' }}>{c.name}</div>}
+        <Lines block={layoutBlock(about, head.small, Z.about, sw)} st={{ ...head.small, weight: 400 }} accent={null} o={{ font: head.small.family, size: Z.about, lh: head.small.lh, color: aboutInk(pal, signSurf) }} />
+        {/* у призыва подписаться ник уже стоит плашкой выше */}
+        {c.handle && cta.kind !== 'subscribe' && <div style={{ display: 'flex', fontFamily: head.small.family, fontSize: Z.handle, lineHeight: 1.35, color: readable(pal, signSurf) }}>@{c.handle}</div>}
+      </div>
+    </div>
+  )
+  if (chat) return Shell({ c, mode: 'final', bg: pal.bg, children: i => (
+    <div style={{ position: 'absolute', left: i.x, top: i.y, width: i.w, height: i.h, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: PP.gap }}>
+      <Bubble side="right" bg={pal.accent}>{call}</Bubble>
+      <Bubble side="left" bg={inBubble(pal)}>{sign}</Bubble>
+    </div>
+  ) })
+  // остальные: призыв в свободном поле, подпись у нижнего края, как подписывают записку
+  const top = st === 't_zametki' || (st === 't_plakat' && c.variant !== 1)
+  const body = (h: number) => (
+    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: h }}>
+      <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, justifyContent: top ? 'flex-start' : 'center', paddingTop: st === 't_zametki' ? Math.round(Math.max(0, h - Z.height) * 0.25) : 0 }}>{call}</div>
+      <div style={{ display: 'flex', flexShrink: 0 }}>{sign}</div>
+    </div>
+  )
+  if (st === 't_stikery') return Sticker({ c, children: body(Z.inset.h) })
+  return Shell({ c, mode: 'final', bg: pal.bg, children: i => (
+    <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, display: 'flex' }}>
+      {st === 't_premium' && PremiumDots({ c, off: mix(pal.bg, pal.text, 0.3) })}
+      {st === 't_plakat' && c.total > 1 && <div style={{ position: 'absolute', right: 70, top: 104, display: 'flex', fontFamily: 'Onest', fontSize: 32, color: pal.text }}>{`${s.n}/${c.total}`}</div>}
+      <div style={{ position: 'absolute', left: i.x, top: i.y, width: i.w, height: i.h, display: 'flex' }}>{body(i.h)}</div>
+    </div>
+  ) })
+}
 function FinalSlide(c: SlideCtx) {
+  if (isStil5(c.style)) return Final5(c)
   const { pal } = c
   const s = c.slide
   const bg = pal.bg
@@ -1198,8 +1236,6 @@ function FinalSlide(c: SlideCtx) {
   const sub = readable(pal, bg)
   // строка о себе почти цветом текста: серая и бледная на телефоне не читалась (контраст от 4.5 гарантирован)
   const aboutColor = aboutInk(pal, bg)
-  // в Заметках в конце последнего текста желтый курсор, как в набранной заметке
-  const caretC = c.style === 't_zametki' ? pal.accent : undefined
   const photo = c.avatar || c.photos[0] || null
   const text = `${s.big} ${s.small}`.trim()
   return (
@@ -1225,12 +1261,12 @@ function FinalSlide(c: SlideCtx) {
               {cta.before && <Lines block={part(cta.before, Z.before)} st={head.small} accent={null} o={{ font: head.small.family, size: Z.before, lh: head.small.lh, color: pal.text }} />}
               <div style={{ display: 'flex', alignSelf: 'flex-start', ...(longCode ? { background: mix(bg, pal.accent, 0.3), borderRadius: 10, padding: '6px 14px' } : { background: pal.accent, borderRadius: 999, padding: `${Math.round(Z.pill * 0.22)}px ${Math.round(Z.pill * 0.5)}px`, minWidth: PILL_MIN_W, justifyContent: 'center' }),
                 fontFamily: head.big.family, fontWeight: head.big.weight || 700, fontSize: Z.pill, lineHeight: 1, color: longCode ? pal.text : onColor(pal.accent), textTransform: 'uppercase' }}>{cta.code}</div>
-              {cta.after && <Lines block={part(cta.after, Z.after)} st={head.small} accent={null} o={{ font: head.small.family, size: Z.after, lh: head.small.lh, color: sub, cursor: caretC }} />}
+              {cta.after && <Lines block={part(cta.after, Z.after)} st={head.small} accent={null} o={{ font: head.small.family, size: Z.after, lh: head.small.lh, color: sub }} />}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-              <Lines block={part(lead, Z.lead, Z.leadSt as TextStyle)} st={Z.leadSt as TextStyle} accent={null} o={{ font: head.big.family, size: Z.lead, lh: Z.leadSt.lh, color: pal.text, cursor: rest ? undefined : caretC }} />
-              {rest && <Lines block={part(rest, Z.rest)} st={head.small} accent={s.accent} o={{ font: head.small.family, size: Z.rest, lh: head.small.lh, color: pal.text, accentColor: pal.accent, cursor: caretC }} />}
+              <Lines block={part(lead, Z.lead, Z.leadSt as TextStyle)} st={Z.leadSt as TextStyle} accent={null} o={{ font: head.big.family, size: Z.lead, lh: Z.leadSt.lh, color: pal.text }} />
+              {rest && <Lines block={part(rest, Z.rest)} st={head.small} accent={s.accent} o={{ font: head.small.family, size: Z.rest, lh: head.small.lh, color: pal.text, accentColor: pal.accent }} />}
               {cta.kind === 'question' && <div style={{ display: 'flex', fontFamily: head.small.family, fontSize: Z.rest, color: sub }}>Пиши в комментариях</div>}
               {cta.kind === 'subscribe' && c.handle && <div style={{ display: 'flex', alignSelf: 'flex-start', background: pal.accent, borderRadius: 999, padding: `${Math.round(Z.rest * 0.35)}px ${Math.round(Z.rest * 0.85)}px`, fontFamily: head.small.family, fontWeight: 700, fontSize: Z.rest, color: onColor(pal.accent) }}>@{c.handle}</div>}
             </div>

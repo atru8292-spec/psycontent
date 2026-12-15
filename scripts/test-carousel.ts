@@ -165,6 +165,25 @@ console.log('ok: узоры')
   console.log('ok: капс и обложка')
 }
 
+// пара «совет» и ответ в пяти стилях: ответ не мельче совета, длинный ответ не мельче 52, все влезает; на последнем слайде текст в своем поле
+{
+  const { finalSizes, isStil5 } = require('../lib/carousel/spec') as typeof import('../lib/carousel/spec')
+  const sovet = '«Сходи на свидание, поймешь, что на нем свет клином не сошелся»'
+  const otvet = 'Попросила посидеть с ребенком. Теперь каждый раз, когда я с ней не согласна, вспоминаю, что она ради меня отменила свои планы, и чувствую себя неблагодарной.'
+  const pyat = TEMPLATE_STYLES.filter(isStil5)
+  assert.equal(pyat.length, 5)
+  for (const st of pyat) for (const fontPair of [0, 1, 2]) for (const variant of [0, 1, 2]) {
+    const lay = fallbackLayout([`${sovet}\n\n${otvet}`, `${sovet}\n\n${otvet}`, '«Займи себя»\n\nУбрала всю квартиру.', 'Ты не дура.'], st)
+    const F = fitCarousel(st, lay, { variant, long: true, hasPhotos: false, fontPair })
+    for (const f of F.slice(0, 3)) assert.ok(f.small.size >= f.big.size && f.small.size >= 52 && !f.overflow, `${st} ${fontPair}: ${f.big.size}/${f.small.size} ${f.overflow}`)
+    for (const t of ['Ты не дура.', 'Напиши слово «САМООБЕСЦЕНИВАНИЕ» мне в директ, и я пришлю тебе упражнение на один вечер.', 'А когда ты в последний раз отдыхала без чувства вины и без списка дел, который надо закрыть до конца выходных, чтобы заслужить этот отдых?', 'Если тебе тяжело, подписывайся. Каждую неделю разбираю письма, отвечаю на вопросы и рассказываю, как перестать жить на износ и не винить себя.']) for (const hasAvatar of [false, true]) {
+      const Z = finalSizes(st, { n: 4, role: 'final', big: t, small: '', accent: null, photo: false }, 4, { variant, long: false, hasPhotos: false, hasAvatar, fontPair }, { about: 'Психолог, работаю с женщинами, которые устали быть удобными и хотят жить своей жизнью сейчас', name: 'Александра Константинопольская', handle: true }, 90)
+      assert.ok(Z.height <= Z.inset.h, `${st} ${fontPair}: финал ${Z.height} > ${Z.inset.h}, ${t.slice(0, 30)}`)
+    }
+  }
+  console.log('ok: пары и последний слайд пяти стилей')
+}
+
 const zip = makeZip([{ name: 'slide-01.png', data: new Uint8Array([1, 2, 3]) }, { name: 'podpis.txt', data: new TextEncoder().encode('Привет') }])
 fs.writeFileSync('/tmp/test-carousel.zip', zip)
 console.log('ok: zip записан, проверь: python3 -m zipfile -t /tmp/test-carousel.zip')

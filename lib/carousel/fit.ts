@@ -97,7 +97,7 @@ const bare = (w: string) => w.toLowerCase().replace(/\u2060/g, '').replace(/^[«
 
 // Неразрывные группы: исходный текст абзаца -> единицы, между которыми можно перенести строку.
 // Внутри единицы слова соединены неразрывным пробелом.
-export function units(text: string): string[] {
+export function units(text: string, maxUnit = MAX_UNIT): string[] {
   const toks = text.split(/[ \t]+/).filter(Boolean)
   const out: string[] = []
   for (let i = 0; i < toks.length; i++) {
@@ -117,7 +117,7 @@ export function units(text: string): string[] {
       const post = POST.has(bare(t)) && /^[\p{L}]/u.test(last.slice(-1))
       // перед очень длинным словом («гиперответственность») союз не клеим: иначе кегль обложки считается
       // по куску «и гиперответственность», и вся обложка мельчит; висящий союз перед таким словом допустим
-      const fitsLen = (prev + NBSP + t).length <= MAX_UNIT && bare(t).length < LONG_WORD
+      const fitsLen = (prev + NBSP + t).length <= maxUnit && bare(t).length < LONG_WORD
       if ((post || lone) || ((hang || num || initial) && fitsLen)) { out[out.length - 1] = prev + NBSP + t; continue }
     }
     out.push(t)
@@ -227,10 +227,37 @@ export const hangingEnds = (lines: Line[]) => lines.slice(0, -1).filter((l, i) =
   return (HANG.has(b) || (b.length > 0 && b.length <= 2 && /^[\p{L}]+$/u.test(b))) && !/[.!?…:;,]$/.test(w)
 }).length
 
-export type BlockStyle = FontSpec & { lh: number; paraGap: number; balance?: boolean }
+export type BlockStyle = FontSpec & { lh: number; paraGap: number; balance?: boolean; rovno?: boolean }
 export type Block = { paras: Line[][]; size: number; height: number; width: number; lines: number; longWord: boolean }
 
 export const paragraphs = (text: string) => String(text || '').split(/\n+/).map(p => p.trim()).filter(Boolean)
+
+// rovno (пять стилей с крупным текстом): крупно в строке 15-20 знаков, и длинная склейка («где он еще меня») оставляет
+// посередине строку из одного слова. Перебираем более короткие склейки и ширины, берем самые ровные строки;
+// строк не больше, чем было, висячий предлог и обрубок в последней строке тоже стоят очков
+function rovnee(p: string, base: Line[], f: FontSpec, size: number, width: number): Line[] {
+  if (base.length < 3) return base
+  const cena = (ls: Line[]) => {
+    const ws = ls.map(l => lineWidth(l, f, size)), m = Math.max(...ws)
+    const last = ws[ws.length - 1] / m
+    // «еще», «уж», «вот» в конце строки терпимо, предлог и союз нет
+    const visit = ls.slice(0, -1).filter(l => /(?:^|[\s\u00A0])(?:еще|ещё|уж|вот|даже|так)$/i.test(lineText(l))).length
+    return ws.slice(0, -1).reduce((n, w) => n + (1 - w / m) ** 2, 0) + (hangingEnds(ls) - visit) * 0.6 + visit * 0.2 + (last < 0.3 ? 0.15 : 0) + (isWidow(ls) ? 0.08 : 0)
+  }
+  let best = base, bc = cena(base)
+  for (const mu of [MAX_UNIT, 14, 10]) {
+    const us = units(p, mu)
+    for (let k = 1; k >= 0.76; k -= 0.04) {
+      const g = greedy(us, f, size, width * k)
+      for (const ls of [g, fixWidow(g, f, size, width * k)]) {
+        if (ls.length > base.length || ls.some(l => lineWidth(l, f, size) > width)) continue
+        const c = cena(ls)
+        if (c < bc - 0.02) { best = ls; bc = c }
+      }
+    }
+  }
+  return best
+}
 
 // Разбивка текста при данном кегле
 export function layoutBlock(text: string, st: BlockStyle, size: number, width: number): Block {
@@ -256,7 +283,7 @@ export function layoutBlock(text: string, st: BlockStyle, size: number, width: n
         if (!isWidow(alt) && alt.length <= lines.length + 1) { lines = alt; break }
       }
     }
-    return lines
+    return st.rovno && !st.hyphen ? rovnee(p, lines, st, size, width) : lines
   })
   const lines = paras.reduce((n, p) => n + p.length, 0)
   const height = lines * size * st.lh + Math.max(0, paras.length - 1) * paraGapPx(st, size)

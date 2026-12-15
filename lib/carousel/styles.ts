@@ -54,8 +54,8 @@ export const STYLES: Record<TemplateStyle, StyleMeta> = {
     forIntents: ['podderzhka', 'razreshenie', 'malenkiy_shag'],
   },
   t_plakat: {
-    id: 't_plakat', label: 'Плакат', hint: 'Сочный цвет и огромный текст. Сразу цепляет в ленте',
-    palette: { bg: '#E8603C', text: '#1E1420', accent: '#FFF1E0' }, bigMaxWords: 8,
+    id: 't_plakat', label: 'Плакат', hint: 'Спокойный цвет и крупный текст на весь слайд',
+    palette: { bg: '#D6DCCB', text: '#1F2A1D', accent: '#8A3F2B' }, bigMaxWords: 8,
     photoRule: 'нет, стиль без фото', photos: 'none',
     limits: { big: 55, coverBig: 55, small: 280 },
     forIntents: ['poziciya', 'mif', 'yumor'],
