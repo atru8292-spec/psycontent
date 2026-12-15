@@ -12,6 +12,7 @@ import { situaciiTemy } from '@/lib/anketa'
 import type { Format13 } from './formaty'
 import type { Obrazec13 } from './prompt'
 import { opyt } from './pravki'
+import { NEPONYATNYE } from './stroki-krome'
 
 export const g15 = () => opyt('g15')
 // опыт g16 (12.12) поверх g15: по градуснику (у Г мнение психолога в 33-43% текстов против 10% у живых, «ты» и двоеточий
@@ -159,14 +160,14 @@ export const G16_PODPIS_BEZ_VOPROSA = 'В подписи нет вопроса �
 // кончится запас; запас на тему пока 5-35 строк, его надо растить. Включается только вместе с g15 и g16
 export const g17 = () => opyt('g15') && opyt('g16') && opyt('g17')
 const MNOGO_SCEN = new Set(['spisok', 'p_portret', 'perevod', 'p_perevod', 'voprosy', 'p_voprosy', 'pov_assoc', 'yarlyk'])
-export function g17Situacii(tema: string, userId: string, bylo: string[], kod: string): string[] {
+export function g17Situacii(tema: string, userId: string, bylo: string[], kod: string, bezNeponyatnyh = false): string[] {
   const razdely = BANKA_TEMY.find(([re]) => re.test(tema))?.[1] || []
   const f = join(process.cwd(), '_знания', 'мозг-генератора', 'zh13-prod', 'opyt15', 'banka.json')
   const bank = existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as { tema: string; tekst: string; massa: string }[])
     .filter(x => razdely.includes(x.tema) && x.massa !== '1' && !/работ|начальн|коллег|созвон|офис/i.test(x.tekst)).map(x => x.tekst) : []
   // сначала строки анкеты (точно по теме), банк привычек только когда они у психолога кончились: разделы банка шире тем
   // анкеты («Мамы и взрослые дочери» получали бы «сравниваю своего ребенка на площадке»)
-  const anketa = situaciiTemy(tema)
+  const anketa = situaciiTemy(tema).filter(x => !bezNeponyatnyh || !NEPONYATNYE.has(x))
   if (!anketa.length && !bank.length) return []
   const s = seedIz(`sit|${userId}|${tema}`)
   const peremeshat = (xs: string[], sol: string) => xs.map((x, i) => ({ x, k: seedIz(`${s}|${sol}|${i}`) })).sort((a, b) => a.k - b.k).map(o => o.x)

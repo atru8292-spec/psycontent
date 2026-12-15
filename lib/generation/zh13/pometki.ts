@@ -93,6 +93,14 @@ export function pometitRod(text: string, auditoriya: string, kod = '', rodAvtora
   return [...new Set(frazy(bezRoley(text)).filter(ploho))].map(fraza => ({ kod: 'rod', fraza }))
 }
 
+// g19 (15.12): слушатель один, женщина или мужчина по теме. Метим, только когда в одном тексте к нему то так, то так: меньшинство
+const SAM_M = /(?<![а-яё])(?:теб[ея]\s+самого|тебе\s+самому|вас\s+самого|вам\s+самому)(?![а-яё])/iu, SAM_Z = /(?<![а-яё])(?:тебя\s+саму|тебе\s+самой)(?![а-яё])/iu
+export function pometitRodVrazboy(text: string): Pometka[] {
+  const F = [...new Set(frazy(bezRoley(text)))]
+  const z = F.filter(f => ROD_Z.test(f) || SAM_Z.test(f)), m = F.filter(f => ROD_M.test(f) || SAM_M.test(f))
+  return (z.length && m.length ? (z.length < m.length ? z : m) : []).map(fraza => ({ kod: 'rod', fraza }))
+}
+
 // Фраза почти дословно из живых строк темы (27.11): строки даются писателю образцом уровня, брать их нельзя,
 // иначе у разных психологов выходят одинаковые фразы. 5 слов подряд с примером: перепись этой фразы своими словами.
 // svoe: мысль автора и факты из его историй; цепочки, которые есть в них, копией не считаются (это слова автора)

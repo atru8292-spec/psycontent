@@ -31,6 +31,7 @@ export async function perepisatFrazy(o: {
   smert?: boolean      // писателю дано правило о мыслях о смерти: новая фраза без способа даже без слов о смерти
   rodAvtora?: 'm' | 'f' | ''  // для повторной проверки рода, как в pishi.ts (ревью 07.12)
   strogoDlina?: boolean       // карусель: новая фраза не длиннее старой больше чем на 2 слова, слайд должен влезть
+  golos?: string              // кто говорит (тон, «ты» или «вы», род): раньше перепись этого не знала и сглаживала (15.12)
   zapasMs?: number            // сколько оставить после переписи (на подпись), по умолчанию 0
 }): Promise<{ text: string; perepis: Perepis[] }> {
   const zadachi = o.pometki.filter((p, i, a) => p.kod !== 'adresat' && o.text.includes(p.fraza) && a.findIndex(q => q.fraza === p.fraza) === i).slice(0, 5)
@@ -53,6 +54,7 @@ export async function perepisatFrazy(o: {
         `<фраза>\n${p.fraza}\n</фраза>`,
         podskazki.map(pd => `${pd.chto}${pd.para ? ` Например, было: «${pd.para.bylo}», живо: «${pd.para.zhivo}». Слова примера не бери.` : ''}`).join(' '),
         `Рядом в тексте (для смысла, это не трогай):\n${sosedi(o.text, p.fraza)}`,
+        o.golos ? `Это говорит психолог: ${o.golos}.` : '',
         `Так звучит живая речь (ее слова не бери):\n${o.kusok}`,
         `Как сказал бы живой человек другу, понятно с первого раза. ${o.matPravilo ? `${o.matPravilo} ` : o.mat ? '' : 'Без мата. '}Буква «е» вместо «ё», без длинных тире.`,
       ].filter(Boolean).join('\n\n')

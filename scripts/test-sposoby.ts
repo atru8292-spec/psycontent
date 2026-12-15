@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict'
 import { SPOSOBY, lichnyeSposoby, nelzyaTeme, sposobyTemy, svoiSposoby, vybratSposob, type Sposob } from '../lib/generation/zh13/sposoby'
 import { GRUPPY, OBSHAYA } from '../lib/anketa'
-import { g15Obrazcy, g19Podpis } from '../lib/generation/zh13/g15'
+import { NEPONYATNYE } from '../lib/generation/zh13/stroki-krome'
+import { g15Obrazcy, g17Situacii, g19Podpis } from '../lib/generation/zh13/g15'
 import { prompt18, prompt19 } from '../lib/generation/zh13/prompt'
 import { formatPo } from '../lib/generation/zh13/formaty'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
-import { pometitLekciyu } from '../lib/generation/zh13/pometki'
+import { pometitLekciyu, pometitRodVrazboy } from '../lib/generation/zh13/pometki'
 import dannye from '../lib/generation/zh13/dannye.json'
 
 const temy = [...GRUPPY, OBSHAYA].flatMap(g => g.temy.map(t => t.tema))
@@ -56,8 +57,20 @@ const ob = [{ tekst: 'Речь: Первый.' }, { tekst: 'Второй.' }, { 
 const d = prompt19(a, { ...z, sposob: 'drugoy', primery: ['свекровь опять звонит'], obrazcy: ob }).user
 assert.ok(d.includes(SPOSOBY.drugoy.stroka) && d.includes('«свекровь опять звонит»') && d.includes('1) Первый.') && !d.includes('Третий') && /рассказала/.test(d) && !/Подпись|мысль в камеру|ИИ-маркер|undefined/.test(d), d)
 const m = prompt19({ ...a, rod: 'm', vy: true }, { ...z, mysl: 'Тревога это сторож', mnenie: true }).user
-assert.ok(/рассказал бы/.test(m) && /на «вы»/.test(m) && m.includes('«Тревога это сторож»') && /сам об этом думаешь/.test(m) && !/Что ты делаешь/.test(m), m)
+assert.ok(/реши по теме/.test(m) && /рассказал бы/.test(m) && /на «вы»/.test(m) && m.includes('«Тревога это сторож»') && /сам об этом думаешь/.test(m) && !/Что ты делаешь/.test(m), m)
+const u = prompt19({ ...a, gender: 'В основном женщины', mat: 'mozhno' }, { ...z, sposob: 'uznat' }).user
+assert.ok(/одну историю/.test(u) && /Начни сразу с истории/.test(u) && /Это женщина\./.test(u) && /не выдавай ее за свою/.test(u) && !/о смерти/.test(u) && /Матерись/.test(u), u)
+const g = prompt19({ ...a, mat: 'mozhno' }, { ...z, tema: 'Утрата и горе', sposob: 'vina' }).user
+assert.ok(/Здесь без мата/.test(g) && !/Матерись/.test(g) && /договорила мысль/.test(g), g)
 assert.ok(/со временем/.test(prompt18(a, z).user))
+// род слушателя вразбой: метим меньшинство; ровный род и «я» автора не трогаем
+assert.deepEqual(pometitRodVrazboy('Ты потратила столько сил. Ты сидела голодная. И тебе самому хреново.').map(x => x.fraza), ['И тебе самому хреново.'])
+assert.ok(!pometitRodVrazboy('Ты потратила столько сил. Ты сидела голодная.').length && !pometitRodVrazboy('Ты устал. Тебе самому хреново.').length)
+// строки анкеты, которые не даем писателю: все настоящие, у каждой темы кроме «Знакомство с психологом» что-то остается
+const vseStroki = new Set([...GRUPPY, OBSHAYA].flatMap(x => x.temy.flatMap(t => t.situacii)))
+for (const x of NEPONYATNYE) assert.ok(vseStroki.has(x), `нет в анкете: ${x}`)
+for (const x of [...GRUPPY, OBSHAYA]) for (const t of x.temy) assert.ok(t.tema === 'Знакомство с психологом' || t.situacii.some(y => !NEPONYATNYE.has(y)), t.tema)
+for (let i = 0; i < 30; i++) assert.ok(!NEPONYATNYE.has(g17Situacii('Вина мамы и срывы', `k${i}`, [], 'mysl', true)[0]))
 for (const k of VSE) assert.ok(!/зрител|текст|крюч/i.test(SPOSOBY[k].stroka), k)
 // психологу без мата образцы без мата; лекций в образцах «мысли» нет
 for (let i = 0; i < 40; i++) { const o = g15Obrazcy(formatPo('mysl')!, `x${i}`, false)!; assert.ok(o.length === 3 && o.every(x => !x.mat && !pometitLekciyu(x.tekst).length)) }
