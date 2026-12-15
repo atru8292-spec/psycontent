@@ -11,7 +11,7 @@ type Cover = { text: string; why: string }
 export default function PostCover({ postId, text }: { postId: string; text: string }) {
   const [covers, setCovers] = useState<Cover[] | null>(null)
   const [coverText, setCoverText] = useState('')
-  const [style, setStyle] = useState<TemplateStyle>('t_redakciya')
+  const [style, setStyle] = useState<TemplateStyle>('t_galochka')
   const [variant, setVariant] = useState(0)
   const [loading, setLoading] = useState(false)
   const [imgLoading, setImgLoading] = useState(false)

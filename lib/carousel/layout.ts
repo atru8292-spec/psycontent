@@ -16,7 +16,7 @@ export type SlideLayout = {
   small: string
   accent: string | null
   photo: boolean
-  pic?: { l?: string | null; r?: string | null } // своя картинка на слайде (стиль «С картинкой»), путь в user-photos
+  pic?: { l?: string | null; r?: string | null } // своя картинка на слайде (шаблоны «Фраза и ответ»), путь в user-photos
   pose?: { a?: Pose; b?: Pose } // слайд-диалог: позы клиента (А) и психолога (Б), если П7 их выбрал
 }
 
@@ -158,7 +158,7 @@ export function slideTextOf(s: SlideLayout): string {
   if (s.role === 'dialog' || s.role === 'list') return [s.big, s.small].filter(Boolean).join('\n')
   // обложка-пара («совет» и ответ) тоже через пустую строку, иначе после правки соседнего слайда пара на обложке пропадала
   const para = s.role === 'pair' || (s.role === 'cover' && estPara(s))
-  return [s.big, s.small].filter(Boolean).join(para ? '\n\n' : ' ')
+  return [s.big, s.small].filter(Boolean).join(para ? '\n\n' : s.role === 'cover' ? '\n' : ' ') // обложка: заголовок и подзаголовок с новой строки, пробел их склеивал
 }
 
 // Проверка ответа П7: слова те же, accent из текста, соседние акценты разные.

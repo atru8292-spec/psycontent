@@ -17,6 +17,8 @@ import { parseDialog } from '@/lib/carousel/dialog'
 import { normPair } from '@/lib/carousel/pairs'
 import { suggestStyles } from '@/lib/carousel/suggest'
 import { PHOTO_BUCKET, brandVersion, loadBranding, loadDesign, designView, isCarouselPost, normDecor, normVariant, normOptions, variantFor, type Design } from '@/lib/carousel/server'
+import { svoyaKartinka } from '@/lib/carousel/svoya'
+import { kolonkiOf } from '@/lib/carousel/para-razbor'
 import { errTag } from '@/lib/safe-error'
 
 export const runtime = 'nodejs'
@@ -93,7 +95,8 @@ export async function POST(req: NextRequest) {
     layout = layout.map(s => ({ ...s, photo: meta.photos !== 'none' && (s.photo || s.n === 1) }))
   } else {
     const r = await layoutWithModel({ slides, style, heavy: isHeavy(post.plan?.risks), userId: user.id, knownNames: [branding.name].filter(Boolean) })
-    layout = r.layout
+    // свои картинки остаются на слайдах с тем же текстом
+    layout = r.layout.map(s => { const bylo = existing?.layout.find(x => x.pic && norm(slideTextOf(x)) === norm(slideTextOf(s))); return bylo ? { ...s, pic: bylo.pic } : s })
   }
 
   // вид: из «моего оформления»; иначе цвета этой карусели, ее цвета из профиля, цвета стиля
@@ -130,7 +133,7 @@ function splitLayout(d: Design, n: number): SlideLayout[] | null {
   for (const x of d.layout) {
     if (x.n === n) {
       // новые половинки раскладывает код, как запасная раскладка; роль у середины карусели не обложка и не финал
-      for (const t of parts) { const f = fallbackSlide(t, Math.max(1, Math.min(total - 2, k)), total, d.style); out.push({ ...f, n: k + 1, photo: x.photo && k === n - 1 }); k++ }
+      for (const t of parts) { const f = fallbackSlide(t, Math.max(1, Math.min(total - 2, k)), total, d.style); out.push({ ...f, n: k + 1, photo: x.photo && k === n - 1, ...(x.pic && k === n - 1 ? { pic: x.pic } : {}) }); k++ }
     } else {
       out.push({ ...x, n: k + 1, role: k === total - 1 && x.role === 'final' ? 'final' : x.role }); k++
     }
@@ -224,6 +227,7 @@ export async function PATCH(req: NextRequest) {
   }
   const patch: Record<string, any> = { updated_at: new Date().toISOString() }
   let layout: SlideLayout[] | null = null
+  let staraya: string | null = null // прежний файл стираем только после записи: иначе при сбое слайд остался бы без фото
 
   if (body?.edit && typeof body.edit === 'object') {
     const big = String(body.edit.big ?? '').slice(0, 600).trim()
@@ -234,6 +238,8 @@ export async function PATCH(req: NextRequest) {
   }
   if (body?.split != null) {
     if (d.layout.length >= 20) return NextResponse.json({ error: 'Слайдов уже двадцать, Instagram больше не возьмет' }, { status: 400 })
+    const delim = d.layout.find(x => x.n === Number(body.split))
+    if (delim && kolonkiOf(delim)) return NextResponse.json({ error: 'Тут две колонки, слайд не делится. Сократи текст' }, { status: 400 })
     layout = splitLayout(d, Number(body.split))
     if (!layout) return NextResponse.json({ error: 'Тут одна фраза, делить не по чему. Сократи ее' }, { status: 400 })
   }
@@ -242,10 +248,10 @@ export async function PATCH(req: NextRequest) {
     const n = Number(body.pic.n), side = body.pic.side === 'r' ? 'r' : 'l', put = body.pic.path
     const s = d.layout.find(x => x.n === n)
     if (!s) return NextResponse.json({ error: 'Нет такого слайда' }, { status: 400 })
-    if (put !== null && !(typeof put === 'string' && put.startsWith(`${user.id}/slide-`) && !put.includes('..'))) return NextResponse.json({ error: 'Нет такой картинки' }, { status: 400 })
-    const staraya = s.pic?.[side]
+    if (put !== null && !svoyaKartinka(user.id, put)) return NextResponse.json({ error: 'Нет такой картинки' }, { status: 400 })
+    const bylo = s.pic?.[side]
+    if (bylo !== put && svoyaKartinka(user.id, bylo)) staraya = bylo
     patch.layout = d.layout.map(x => (x.n === n ? { ...x, pic: { ...(x.pic || {}), [side]: put } } : x))
-    if (staraya && staraya !== put && staraya.startsWith(`${user.id}/slide-`)) await db.storage.from(PHOTO_BUCKET).remove([staraya])
     serverTrack(user.id, 'feature_open', { feature: 'carousel_slide_pic' })
   }
   if (layout) {
@@ -275,6 +281,7 @@ export async function PATCH(req: NextRequest) {
 
   const { data: saved, error } = await saveDesign(r => db.from('carousel_designs').update(r).eq('id', d.id).eq('user_id', user.id).select('*').single(), patch)
   if (error || !saved) return NextResponse.json({ error: 'Не получилось сохранить' }, { status: 500 })
+  if (staraya) await db.storage.from(PHOTO_BUCKET).remove([staraya])
 
   // «Оставить этот вид»: вид этой карусели становится моим оформлением, новые карусели откроются в нем
   if (body?.makeMine === true) {

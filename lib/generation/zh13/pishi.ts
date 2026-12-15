@@ -313,16 +313,28 @@ export function paryNaSlaydy(t: string, metki?: [string, string]): string {
   }
   const gotovo = bloki.map(b => b.join('\n').trim()).filter(Boolean)
   if (gotovo.length < 3) return String(t) // меток не нашли: пусть разбирает обычный путь, текст не теряем
-  const oblozhka = (b: string) => `${b.split(/\n|\s+\/\s+/)[0].trim().replace(/[.]$/u, '')}\n${O_CHEM[metki![0]]}`
-  return gotovo.map((b, i) => `Слайд ${i + 1}: ${(metki && !i && !kolonki(b, metki) ? oblozhka(b) : metki ? kolonki(b, metki) : para(b)) || b}`).join('\n')
+  const odnoy = (b: string) => b.replace(/\s+\/(?=\s|$)|\s*\n\s*/gu, ' ').replace(/\s+/g, ' ').trim()
+  // обложка одной строкой; если модель сама дописала вторую, берем только первую
+  const oblozhka = (b: string) => { const v = odnoy(b), p = b.split(/\s+\/(?=\s|$)|\n/u)[0].trim(); return `${(v.split(' ').length > 9 && p ? p : v).replace(/[.]$/u, '')}\n${O_CHEM[metki![0]]}` }
+  const slayd = (b: string, i: number) => {
+    if (!metki) return para(b) || b
+    const kray = i === 0 || i === gotovo.length - 1
+    return kolonki(b, metki, kray) || (i === 0 ? oblozhka(b) : kray ? odnoy(b) : b)
+  }
+  return gotovo.map((b, i) => `Слайд ${i + 1}: ${slayd(b, i)}`).join('\n')
 }
-function kolonki(b: string, [l, r]: [string, string]): string | null {
+function kolonki(b: string, [l, r]: [string, string], kray = false): string | null {
   const chisto = (x: string, m: string) => x.replace(new RegExp(`^\\s*${m}\\s*[:.—–-]\\s*`, 'iu'), '').replace(/\s*\n\s*/g, ' ').trim()
-  const kuski = b.includes(' / ') ? b.split(/\s+\/\s+/) : b.split(/\n+/)
-  // три куска: ситуация, слева, справа. Без ситуации (два куска) слайд тоже собирается
-  if (kuski.length !== 2 && kuski.length !== 3) return null
-  const sit = kuski.length === 3 ? chisto(kuski[0], 'Ситуация').replace(/[.]$/u, '') : '', [x, y] = kuski.slice(-2)
-  const a = chisto(x, l), c = chisto(y, r)
+  // метки на месте: делим по ним, слэши и переносы вокруг не важны
+  const chistSit = (x: string) => chisto(x, 'Ситуация').replace(/\s*\/\s*$/u, '').replace(/[.]$/u, '')
+  const m = b.match(new RegExp(`^([\\s\\S]*?)(?<![а-яё])${l}\\s*:([\\s\\S]+?)(?<![а-яё])${r}\\s*:([\\s\\S]+)$`, 'iu'))
+  // меток нет: «/» с пробелом или новая строка. Крайние слайды (обложка и последний) без меток колонками не бывают
+  const kuski = m ? [m[1], m[2], m[3]] : kray ? [] : b.split(/\s+\/(?=\s|$)|\n+/u).map(x => x.trim()).filter(Boolean)
+  if (kuski.length < 2) return null
+  const bezSlesha = (x: string) => x.replace(/^\s*\/\s+|\s+\/\s*$/gu, '')
+  // два куска: без ситуации; больше трех: первый ситуация, последний справа, середина слева
+  const sit = kuski.length > 2 ? chistSit(kuski[0]) : '', y = kuski[kuski.length - 1], x = kuski.slice(kuski.length > 2 ? 1 : 0, -1).join(' ')
+  const a = chisto(bezSlesha(x), l), c = chisto(bezSlesha(y), r)
   return a && c ? `${sit ? `${sit}\n` : ''}${l}: ${a}\n\n${r}: ${c}` : null
 }
 // «совет» и ответ: разделитель бывает «/», тире, перенос строки или просто пробел после закрывающей кавычки

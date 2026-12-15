@@ -4,10 +4,27 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { getSupabaseAdmin } from '@/lib/generation/db'
 import { loadBranding, PHOTO_BUCKET, MAX_PHOTOS } from '@/lib/carousel/server'
+import { svoyaKartinka, tipKartinki } from '@/lib/carousel/svoya'
 import { errTag } from '@/lib/safe-error'
 
 export const runtime = 'nodejs'
 const MAX_BYTES = 4 * 1024 * 1024
+// картинок на слайдах у одного человека; перед отказом стираем те, что ни на одном слайде не стоят
+const MAX_SLIDE = 80
+
+async function mestoDlyaSlayda(db: ReturnType<typeof getSupabaseAdmin>, userId: string): Promise<boolean> {
+  const { data, error } = await db.storage.from(PHOTO_BUCKET).list(userId, { limit: 1000, search: 'slide-' })
+  if (error) return false
+  const fayly = (data || []).map(f => `${userId}/${f.name}`).filter(p => svoyaKartinka(userId, p))
+  if (fayly.length < MAX_SLIDE) return true
+  const r = await db.from('carousel_designs').select('layout').eq('user_id', userId)
+  if (r.error) return false // не знаем, что занято: ничего не стираем
+  const nuzhny = new Set((r.data || []).flatMap((d: any) => (Array.isArray(d.layout) ? d.layout : []).flatMap((s: any) => [s?.pic?.l, s?.pic?.r])))
+  // свежие (моложе часа) не трогаем: файл загружен, а на слайд мог еще не встать
+  const lishnie = fayly.filter(p => !nuzhny.has(p) && Number(p.match(/slide-(\d+)/)?.[1]) < Date.now() - 3600_000)
+  if (lishnie.length) await db.storage.from(PHOTO_BUCKET).remove(lishnie)
+  return fayly.length - lishnie.length < MAX_SLIDE
+}
 
 async function signed(db: ReturnType<typeof getSupabaseAdmin>, paths: string[]) {
   if (!paths.length) return [] as { path: string; url: string }[]
@@ -39,9 +56,11 @@ export async function POST(req: NextRequest) {
   const b = await loadBranding(db, user.id)
   if (kind === 'photo' && b.photoPaths.length >= MAX_PHOTOS) return NextResponse.json({ error: `Не больше ${MAX_PHOTOS} фото. Убери одно, чтобы добавить новое` }, { status: 400 })
 
-  const ext = file.type === 'image/png' ? 'png' : 'jpg'
+  const bayty = Buffer.from(await file.arrayBuffer()), ext = tipKartinki(bayty)
+  if (!ext) return NextResponse.json({ error: 'Не получилось открыть картинку. Попробуй другую, JPG или PNG' }, { status: 400 })
+  if (kind === 'slide' && !(await mestoDlyaSlayda(db, user.id))) return NextResponse.json({ error: 'Картинок на слайдах уже много. Убери лишние в старых каруселях' }, { status: 400 })
   const path = `${user.id}/${kind}-${Date.now()}.${ext}`
-  const up = await db.storage.from(PHOTO_BUCKET).upload(path, Buffer.from(await file.arrayBuffer()), { contentType: file.type, upsert: false })
+  const up = await db.storage.from(PHOTO_BUCKET).upload(path, bayty, { contentType: ext === 'png' ? 'image/png' : 'image/jpeg', upsert: false })
   if (up.error) {
     console.error('photo upload:', errTag(up.error))
     return NextResponse.json({ error: 'Не получилось загрузить фото' }, { status: 500 })

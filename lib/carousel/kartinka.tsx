@@ -139,7 +139,7 @@ function List({ c, k, children, shapka, yv }: { c: KartinkaCtx; k: Cveta; childr
       {children}
       <div style={{ position: 'absolute', left: X, right: X, top: 62, display: 'flex', justifyContent: 'space-between', fontSize: 34, color: t }}>
         <span>{c.handle ? `@${c.handle}` : c.name || ''}</span>
-        <span>{`${c.slide.n}/${c.total}`}</span>
+        <span>{c.total > 1 ? `${c.slide.n}/${c.total}` : ''}</span>
       </div>
     </div>
   )
@@ -221,7 +221,11 @@ function KolonkiSlide(c: KartinkaCtx, q: NonNullable<ReturnType<typeof kolonkiOf
   const pad = karty ? 36 : 0, zaz = karty ? 24 : 64, cw = (P.w - zaz) / 2, tw = cw - pad * 2, xr = P.x + cw + zaz, yt = yc + (karty ? 40 : pol ? 48 : 0)
   // рисунок внизу колонок на одной высоте; свое фото встает на его место
   const hr = fl || fr ? 320 : 250, yr = niz - hr - (karty ? 40 : 0), hT = yr - yt - 96 - 36
-  const a = nabor(q.tl, T, tw, hT, 38, 66), b = nabor(q.tr, G, tw, hT, 38, 80)
+  let a = nabor(q.tl, T, tw, hT, 38, 66), b = nabor(q.tr, G, tw, hT, 38, 80)
+  // длинный текст: рисунок уступает ему место; очень длинное слово не упирается в черту
+  const bezRisunka = !fl && !fr && (a.height > hT || b.height > hT), hP = bezRisunka ? hT + hr : hT
+  if (bezRisunka || a.width >= tw) a = nabor(q.tl, T, tw, hP, 26, 66)
+  if (bezRisunka || b.width >= tw) b = nabor(q.tr, G, tw, hP, 26, 80)
   const inkL = contrast(k.ink, fl0) >= 4.5 ? k.ink : naCvete(fl0, c.pal.text)
   const yar = c.style === 't_yarlyk', plashka = (t: string, x: number, zal: boolean, key: string) => (
     <div key={key} style={{ position: 'absolute', left: x, top: yt, height: 62, padding: '0 22px', display: 'flex', alignItems: 'center', borderRadius: yar || c.style === 't_ramka' ? 4 : 31, fontSize: 34, fontWeight: 700, background: zal ? k.akc : 'transparent', color: zal ? k.naAkc : inkL, border: `3px solid ${zal ? k.akc : mix(fl0, inkL, 0.4)}` }}>{t}</div>)
@@ -238,8 +242,8 @@ function KolonkiSlide(c: KartinkaCtx, q: NonNullable<ReturnType<typeof kolonkiOf
     plashka(q.l, P.x + pad, false, 'ml'), plashka(q.r, xr + pad, true, 'mr'),
     <Tekst key="a" b={a} x={P.x + pad} y={yt + 96} color={inkL} />,
     <Tekst key="b" b={b} x={xr + pad} y={yt + 96} color={k.ink} />,
-    fl ? <Foto key="fl" src={fl} x={P.x + pad} y={yr} w={tw} h={hr} r={24} /> : risunok(smeh ? 'klubok' : 'kolyuchaya', P.x + pad, liL, 'rl'),
-    fr ? <Foto key="fr" src={fr} x={xr + pad} y={yr} w={tw} h={hr} r={24} /> : risunok(smeh ? 'rovno' : 'serdce', xr + pad, liR, 'rr'),
+    bezRisunka ? null : fl ? <Foto key="fl" src={fl} x={P.x + pad} y={yr} w={tw} h={hr} r={24} /> : risunok(smeh ? 'klubok' : 'kolyuchaya', P.x + pad, liL, 'rl'),
+    bezRisunka ? null : fr ? <Foto key="fr" src={fr} x={xr + pad} y={yr} w={tw} h={hr} r={24} /> : risunok(smeh ? 'rovno' : 'serdce', xr + pad, liR, 'rr'),
   ]}</List>
 }
 

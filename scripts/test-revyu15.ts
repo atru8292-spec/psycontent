@@ -1,5 +1,7 @@
 // Находки ревью 15.12 перед выкаткой нового генератора: npx tsx scripts/test-revyu15.ts. Без базы и без модели.
+import { svoyaKartinka, tipKartinki } from '../lib/carousel/svoya'
 import { suggestStyles } from '../lib/carousel/suggest'
+import { tyazhelo19 } from '../lib/generation/zh13/tyazhelo'
 import assert from 'node:assert/strict'
 import { formatPo, formatG16, HUK_TEKST } from '../lib/generation/zh13/formaty'
 import { prompt13, prompt19, prompt19f, TYAZHELO, ZHIVYE_PEREVODY } from '../lib/generation/zh13/prompt'
@@ -80,7 +82,7 @@ assert.deepEqual([v1[0].role, per[0].role, paryPodStil(per, 't_vozduh' as any)[0
 for (const [m, da] of [['Как психолог часто слышу: не грузи меня', true], ['В самом разгоре ссоры он уходит', true], ['У меня горе, и все советуют держаться', false]] as const) assert.equal(dostupen(formatPo('karusel_sovet')!, { fakty: false, scena: false, tema: m, mysl: true }), da, m)
 
 // две колонки: разбор, раскладка, текст обратно
-const kk = paryNaSlaydy('Слайд 1: Семь минут молчит. Я обидела? / Потом ответит.\nСлайд 2: Простой: Ой / Проработанный: Ну и ладно.\nСлайд 3: Прости\nБывает.\nПоследний слайд: Обнимаю.', ['Простой', 'Проработанный'])
+const kk = paryNaSlaydy('Слайд 1: Простой: Семь минут молчит. Я обидела? / Проработанный: Потом ответит.\nСлайд 2: Простой: Ой / Проработанный: Ну и ладно.\nСлайд 3: Прости\nБывает.\nПоследний слайд: Обнимаю.', ['Простой', 'Проработанный'])
 assert.equal(kk, 'Слайд 1: Простой: Семь минут молчит. Я обидела?\n\nПроработанный: Потом ответит.\nСлайд 2: Простой: Ой\n\nПроработанный: Ну и ладно.\nСлайд 3: Простой: Прости\n\nПроработанный: Бывает.\nСлайд 4: Обнимаю.')
 const kkL = fallbackLayout(parseCarouselText(kk).slides, 't_poloviny' as any)
 assert.deepEqual(kkL.map(s => !!kolonkiOf(s)), [true, true, true, false]); assert.equal(kolonkiOf(kkL[0])!.tr, 'Потом ответит.'); assert.equal(slideTextOf(kkL[0]), parseCarouselText(kk).slides[0])
@@ -92,6 +94,21 @@ for (const st of ['t_volna', 't_perepiska'] as const) {
   assert.equal(slideTextOf(L[1]), parseCarouselText(ko).slides[1]); assert.deepEqual(paryPodStil(L, 't_ramka').map(s => kolonkiOf(s)?.tr ?? null), [null, 'Ответит.', 'Понятно ему.', null])
 }
 assert.equal(suggestStyles(ko)[0], 't_poloviny')
+// разбор ответа модели (ревью 15.12): края, слэши в конце строки, лишние куски
+const KM: [string, string] = ['Простой', 'Проработанный'], kr = (x: string) => parseCarouselText(paryNaSlaydy(`Слайд 1: Когда он молчит\nи ты уже все придумала\nСлайд 2: ${x}\nПоследний слайд: Ты нормальная.\nПросто тебе не все равно.`, KM)).slides
+for (const x of ['Молчит три часа\nЯ ему надоела / Ответит.', 'Молчит три часа /\nЯ ему надоела /\nОтветит.', 'Молчит три часа / Простой: Я ему надоела / Проработанный: Ответит.', 'Молчит три часа\nПростой: Я ему надоела\nПроработанный: Ответит.', 'Молчит три часа / Я ему / надоела / Ответит.']) assert.deepEqual(kr(x), ['Когда он молчит и ты уже все придумала\nЧто думает простой человек, а что проработанный', 'Молчит три часа\nПростой: Я ему надоела\n\nПроработанный: Ответит.', 'Ты нормальная. Просто тебе не все равно.'], x)
+assert.ok(kr('Он занят и/или обиделся / Все пропало / Ну и ладно')[1].startsWith('Он занят и/или обиделся\nПростой: Все пропало'))
+// обложка после правки не склеивается в одну строку
+assert.equal(slideTextOf(fallbackLayout(parseCarouselText(ko).slides, 't_volna')[0]), parseCarouselText(ko).slides[0])
+// чужая картинка: обход через %2e%2e, табуляцию, ? и #
+const ID = 'aaaa-1', OK = `${ID}/slide-1797353310123.jpg`
+assert.ok(svoyaKartinka(ID, OK))
+for (const x of [`${ID}/slide-/%2e%2e/%2e%2e/bbbb/avatar-1.jpg`, `${ID}/slide-1797353310123.jpg/../x`, `${ID}/slide-.%2E/x.jpg`, `${ID}/slide-.\t./x.jpg`, `${OK}?x=1`, `${OK}#x`, `${OK}\n`, 'bbbb/slide-1797353310123.jpg', `${ID}/avatar-1797353310123.jpg`, null, 5]) assert.equal(svoyaKartinka(ID, x), false, String(x))
+assert.equal(svoyaKartinka('', '/slide-1797353310123.jpg'), false)
+assert.deepEqual([tipKartinki(Buffer.from([0xff, 0xd8, 0xff, 0xe0])), tipKartinki(Buffer.from([0x89, 0x50, 0x4e, 0x47])), tipKartinki(Buffer.from('<svg>')), tipKartinki(Buffer.alloc(0))], ['jpg', 'png', null, null])
+// тяжелые мысли не для шуток
+for (const m of ['Муж избивает, а я терплю', 'Клиентка режет себя', 'Дочка режет руки', 'РПП и вызывает рвоту', 'Сын в коме']) for (const k of ['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo']) assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: m, mysl: true, tyazhelo: tyazhelo19({ mysl: m }) }), false, `${k}: ${m}`)
+assert.equal(dostupen(formatPo('karusel_prorab')!, { fakty: false, scena: false, tema: 'Панические атаки' }), false); assert.equal(dostupen(formatPo('karusel_sovet')!, { fakty: false, scena: false, tema: 'Он режет правду в глаза', mysl: true }), true)
 for (const k of ['karusel_prorab', 'karusel_chuvstvo']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && p.includes('без «я тоже»') && !/undefined|—/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
 
 // на сайте пустой список почт не включает опыт никому

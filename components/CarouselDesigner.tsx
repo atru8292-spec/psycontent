@@ -71,7 +71,7 @@ export type CarouselFocusOpts = {
   onFormat?: (id: string) => void
 }
 
-const norm = (t: string) => t.replace(/\s+/g, ' ').trim()
+const norm = (t: string) => t.replace(/[^\S\n]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim() // перенос строки важен: он держит колонки и пары
 const pad2 = (n: number) => String(n).padStart(2, '0')
 // POST /api/carousel/design в пути по postId (на весь модуль, переживает перемонтирование): автосборка зовет модель П7,
 // и вторая копия компонента (перемонтировали, пока первый запрос шел) не должна запускать ее еще раз, а ждет первый
@@ -487,7 +487,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
       </button>
     )
   }
-  // выбираем из шести; стиль, в котором карусель уже оформлена, показываем, даже если его больше не предлагаем
+  // выбираем из VYBOR_STILEY; стиль, в котором карусель уже оформлена, показываем, даже если его больше не предлагаем
   const vybor = design && !VYBOR_STILEY.includes(design.style) ? [...VYBOR_STILEY, design.style] : VYBOR_STILEY
   const others = vybor.filter(s => !shownSuggested.includes(s))
   const allStylesGrid = allStyles && (
@@ -625,7 +625,10 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
   )
 
   // «Выделение»: как отмечено главное слово на всех слайдах
-  const accentChoice = design?.tunable && (
+  // у шаблонов «Фраза и ответ» выделение, рубрика и фото на обложку не рисуются: мертвых кнопок не показываем (ревью 15.12)
+  const fraza = !!design && estFraza(design.style)
+  const sledVariant = !design ? 0 : !fraza ? (design.variant + 1) % VARIANTS : design.style === 't_ramka' ? (design.variant === 2 ? 0 : 2) : design.variant === 1 ? 0 : 1
+  const accentChoice = design?.tunable && !fraza && (
     <div className="space-y-2">
       <p className="text-sm font-semibold text-brand-text">Выделение</p>
       <div className="flex flex-wrap gap-2">
@@ -675,9 +678,9 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
           )}
 
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={!!busy} onClick={() => { setSaved(false); call('variant', 'PATCH', { designId: design.id, variant: (design.variant + 1) % VARIANTS }) }} className={chip(false)}>
+            {design.style !== 't_galochka' && design.style !== 't_soobshchenie' && <button type="button" disabled={!!busy} onClick={() => { setSaved(false); call('variant', 'PATCH', { designId: design.id, variant: sledVariant }) }} className={chip(false)}>
               {busy === 'variant' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shuffle className="w-4 h-4" />} Другая компоновка
-            </button>
+            </button>}
             {design.tunable && (
               <button type="button" disabled={!!busy} onClick={() => { setSaved(false); call('font', 'PATCH', { designId: design.id, fontPair: (design.fontPair + 1) % design.fontPairs.length }) }} className={chip(false)}>
                 {busy === 'font' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Type className="w-4 h-4" />} Другой шрифт: {design.fontPairs[(design.fontPair + 1) % design.fontPairs.length]}
@@ -714,7 +717,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
           {/* на компьютере «Выделение» стоит в правке слайда справа */}
           {!focusOn && accentChoice}
 
-          {design.tunable && (
+          {design.tunable && !fraza && (
             <div className="space-y-3">
               <div className="space-y-1">
                 <label htmlFor="rubric" className="block text-sm font-semibold text-brand-text">Рубрика</label>
@@ -729,7 +732,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
             </div>
           )}
 
-          {(photoStyle || design.tunable) && photoStrip}
+          {(photoStyle || design.tunable) && !fraza && photoStrip}
           {avatarRow('Добавить фото для последнего слайда')}
 
           <div className="space-y-1">
@@ -775,7 +778,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
     </>
   )
 
-  // Своя картинка на слайде: стиль «С картинкой». В двух колонках картинок две
+  // Своя картинка на слайде: шаблоны «Фраза и ответ». В двух колонках картинок две
   const picUpload = async (n: number, side: 'l' | 'r', f: File | null) => {
     if (!design) return
     setBusy('pic'); setError(null)
@@ -812,6 +815,15 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
       </div>
     )
   }
+  // две колонки: три понятных поля вместо «Простой: ...» внутри заголовка. Части собираем обратно в те же big и small
+  const kol = editing ? kolonkiOf(editing) : null
+  const kolL = kol ? editBig.indexOf(`${kol.l}:`) : -1
+  const kolChasti = kol && kolL >= 0 ? { sit: editBig.slice(0, kolL).replace(/\n$/, ''), l: editBig.slice(kolL + kol.l.length + 1).replace(/^ /, ''), r: editSmall.replace(new RegExp(`^${kol.r}: ?`), '') } : null
+  const kolZapis = (p: Partial<{ sit: string; l: string; r: string }>) => {
+    if (!kol || !kolChasti) return
+    const n = { ...kolChasti, ...p }, rovno = (t: string) => t.replace(/\n/g, ' ')
+    setEditBig(`${n.sit ? `${rovno(n.sit)}\n` : ''}${kol.l}: ${rovno(n.l)}`); setEditSmall(`${kol.r}: ${rovno(n.r)}`)
+  }
   // Правка слайда: справа на компьютере, карточкой под листалкой на телефоне
   const editFields = editing && (
     <div className="space-y-3">
@@ -821,6 +833,15 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
           <VoiceTextarea value={editBig} onChange={setEditBig} minHeight={editing.role === 'dialog' ? 170 : 110} />
           <p className="text-xs text-brand-muted">{editing.role === 'dialog' ? 'Каждая реплика с новой строки. А: говорит клиентка, Б: ты' : 'Последняя фраза карусели. Твое имя, фото и ник встанут над ней сами'}</p>
         </div>
+      ) : kol && kolChasti ? (
+        <>
+          {([['sit', 'Ситуация', 'Что случилось, в двух словах', 2], ['l', kol.l, '', 3], ['r', kol.r, '', 3]] as const).map(([k, imya, ph, rows]) => (
+            <div key={k} className="space-y-1">
+              <label htmlFor={`ed-${k}-${focusOn ? 'd' : 'm'}`} className="block text-sm font-medium text-brand-text">{imya}</label>
+              <textarea id={`ed-${k}-${focusOn ? 'd' : 'm'}`} value={kolChasti[k]} onChange={e => kolZapis({ [k]: e.target.value })} rows={rows} placeholder={ph} className={field + ' resize-y'} />
+            </div>
+          ))}
+        </>
       ) : (
         <>
           <div className="space-y-1">
@@ -837,13 +858,13 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
       {picRow(editing)}
     </div>
   )
-  const splitBtn = (s: Slide, cls: string) => s.n !== 1 && s.n !== total && (
+  const splitBtn = (s: Slide, cls: string) => s.n !== 1 && s.n !== total && !kolonkiOf(s) && (
     <button type="button" disabled={!!busy} onClick={() => split(s.n)} className={cls}>
       {busy === 'split' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Scissors className="w-4 h-4" aria-hidden="true" />} Разделить на два
     </button>
   )
   const readStatus = (s: Slide) => s.overflow ? (
-    <p className="text-[14px] text-brand-text">Слайд длинноват: буквы мельче, чем на соседних. Сократи текст или раздели слайд на два</p>
+    <p className="text-[14px] text-brand-text">Слайд длинноват: буквы мельче, чем на соседних. {kolonkiOf(s) ? 'Сократи текст' : 'Сократи текст или раздели слайд на два'}</p>
   ) : (
     <p className="text-[14px] text-brand-muted inline-flex items-center gap-1.5"><Check className="w-4 h-4" aria-hidden="true" />Читается на телефоне</p>
   )

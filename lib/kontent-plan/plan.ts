@@ -8,7 +8,7 @@
 import { skanIz, type SkanHran } from '../skan/hran-tip'
 import { FORMATY, KARUSELI_PAR, formatPo, KRUG_AUTO } from '../generation/zh13/formaty'
 import { NE_DLYA_SMERTI, estSmertVhod } from '../mysli-o-smerti'
-import { tyazhelayaTema, neSovet } from '../generation/zh13/smes'
+import { tyazhelayaTema, neProrab, neSovet } from '../generation/zh13/smes'
 import { tyazhelo19 } from '../generation/zh13/tyazhelo'
 import { estNeA } from '../generation/zh13/pometki'
 import { situaciiTemy, gruppaTemy, GRUPPY, parseKlienty, temyGruppy } from '../anketa'
@@ -135,6 +135,7 @@ function podobratKod(o: { krug: string[]; mozhno: string[]; vid: Vid; k: number;
     if (!f || kod === o.prev) return false
     if (smert && (NE_DLYA_SMERTI.has(kod) || f.cel === 'spor')) return false
     if (f.cel === 'spor' && tyazhelayaTema(`${o.tema} ${o.stroka}`)) return false
+    if (neProrab(kod, `${o.tema} ${o.stroka}`)) return false
     if (KARUSELI_PAR.has(kod) && (smert || neSovet(o.tema, false, tyazhelo19({ tema: o.tema, primery: [o.stroka] })))) return false
     return true
   }

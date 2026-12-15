@@ -1,4 +1,5 @@
 // Серверная часть каруселей: загрузка материала и оформления, фото из хранилища, рендер PNG.
+import { svoyaKartinka } from './svoya'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ImageResponse } from 'next/og'
 import { fontsFor, paperDataUrl, chalkDataUrl } from './fonts'
@@ -121,7 +122,7 @@ export async function loadImages(db: SupabaseClient, b: Branding, style: Templat
 // Своя картинка слайда: только из папки этого человека
 export async function loadKartinki(db: SupabaseClient, userId: string, style: TemplateStyle, slide: SlideLayout): Promise<{ l: string | null; r: string | null } | null> {
   if (!estFraza(style) || !slide.pic) return null
-  const svoya = (p?: string | null) => (typeof p === 'string' && p.startsWith(`${userId}/`) ? photoDataUrl(db, p) : Promise.resolve(null))
+  const svoya = (p?: string | null) => (svoyaKartinka(userId, p) ? photoDataUrl(db, p) : Promise.resolve(null))
   const [l, r] = await Promise.all([svoya(slide.pic.l), svoya(slide.pic.r)])
   return { l, r }
 }
@@ -177,9 +178,11 @@ export async function loadDesign(db: SupabaseClient, userId: string, where: { id
 
 // Версия данных автора на слайдах: ник, имя, строка о себе, фото. Входит в адрес картинок,
 // иначе браузер покажет из кеша слайды со старым ником (render кешируется на сутки)
+// RISUNOK поднимать при каждой правке рисования: иначе сутки после выкатки из кеша браузера идут старые слайды вперемешку с новыми
+const RISUNOK = '2'
 export function brandVersion(b: Branding): string {
   let h = 0
-  for (const ch of [b.handle, b.name, b.about, b.avatarPath || '', ...b.photoPaths].join('|')) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  for (const ch of [RISUNOK, b.handle, b.name, b.about, b.avatarPath || '', ...b.photoPaths].join('|')) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return h.toString(36)
 }
 

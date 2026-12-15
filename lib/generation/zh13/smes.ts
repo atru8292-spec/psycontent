@@ -25,11 +25,15 @@ export const POVOD = /(?<![а-яё])(?:(?:у)?видел[аи]?(?![а-яё])|п�
 // «Совет и как на деле» (15.12): утрата, насилие, депрессия и диагнозы не для шуток
 // у своей мысли проверяем только прямые слова: «как психолог часто слышу» и «в разгоре ссоры» не тяжелые (ревью 15.12)
 const NE_SOVET_TEMA = /утрат|горе(?![а-яё])|насили|абьюз|нарцисс|притянула|уйти и не вернуться|депресси|апати|детство|трудной семье|переедани|терапи|психолог/iu
-const NE_SOVET_MYSL = /(?<![а-яё])горе(?![а-яё])|абьюз|депресси|булими|анорекси/iu
+const NE_SOVET_MYSL = /(?<![а-яё])горе(?![а-яё])|абьюз|депресси|булими|анорекси|(?<![а-яё])рпп(?![а-яё])|рвот/iu
+// «Простой и проработанный»: человек с паникой или диагнозом не может быть «простым», над которым улыбаются (ревью 15.12)
+const NE_PRORAB = /панич|расстройств|(?<![а-яё])окр(?![а-яё])|биполяр|шизофр|зависимост[ьи]\s+от\s+(?:алкогол|наркот)/iu
+export const neProrab = (kod: string, tekst: string): boolean => kod === 'karusel_prorab' && NE_PRORAB.test(tekst)
 export const neSovet = (tema: string, mysl = false, tyazhelo = false): boolean => tyazhelo || (mysl ? NE_SOVET_MYSL : NE_SOVET_TEMA).test(tema)
 export const dostupen = (f: Format13, u: Uslovie) => (f.trebuet !== 'fakty' || u.fakty) && (f.trebuet !== 'scena' || u.scena)
   && (f.trebuet !== 'mysl' || !!u.mysl)
   && !(u.smert && (NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor' || (f.kod === 'perevod' && opyt('g19'))))
+  && !neProrab(f.kod, u.tema)
   && !(KARUSELI_PAR.has(f.kod) && (u.smert || neSovet(u.tema, u.mysl, u.tyazhelo))) // шутка на тяжелой теме ранит; «Перевожу»: новый «Перевожу» смешной и злой (ревью 15.12)
 
 // рилсы без лица (надписи, слова на экране, сцена из фильма): их можно снять, не показываясь в кадре

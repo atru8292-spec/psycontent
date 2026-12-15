@@ -31,7 +31,7 @@ export type SlideCtx = {
   long?: boolean        // в карусели есть длинный слайд: центрованные компоновки уходят влево, длинный текст по центру не читается
   all?: SlideLayout[]   // вся карусель: кегли подбираются на все слайды сразу (один кегль текста на всю карусель)
   about?: string        // строка о себе для финала («Ольга, психолог, работаю с ...»)
-  kartinki?: Kartinki | null // своя картинка на этом слайде (стиль «С картинкой»), data URL
+  kartinki?: Kartinki | null // своя картинка на этом слайде (шаблоны «Фраза и ответ»), data URL
   signature?: boolean   // подпись «Имя | психолог» внизу обложки
   fontPair?: number     // шрифтовая пара стиля 0..2 (pairs.ts)
   opts?: DesignOptions  // вид акцента, крупные номера, рубрика, фото на обложке
@@ -1308,7 +1308,7 @@ function PhotoStrips(c: SlideCtx) {
 // Метка рубрики («Разбор фразы», «Вопрос из директа»): маленькая надпись сверху, психолог задает ее один раз
 function withRubric(c: SlideCtx, el: ReactElement): ReactElement {
   const r = (c.opts?.rubric || '').trim().slice(0, 32)
-  if (!r || c.slide.role === 'final' || c.style === 't_perepiska') return el
+  if (!r || c.slide.role === 'final' || c.style === 't_perepiska' || estFraza(c.style)) return el
   const rect = rubricRect(c.style)
   const center = c.style === 't_premium' || c.style === 't_zametki'
   const right = c.style === 't_plakat'
@@ -1333,7 +1333,7 @@ export function renderSlide(c: SlideCtx): ReactElement {
   return withRubric(c, renderBase(c))
 }
 function renderBase(c: SlideCtx): ReactElement {
-  if (c.opts?.coverPhoto && c.photos.length && (c.slide.n === 1 || c.slide.role === 'stop')) return PhotoStrips(c)
+  if (c.opts?.coverPhoto && !estFraza(c.style) && c.photos.length && (c.slide.n === 1 || c.slide.role === 'stop')) return PhotoStrips(c)
   if (estFraza(c.style) && c.slide.role !== 'dialog') return Kartinka(c)
   if (c.slide.role === 'stop') return StopSlide(c)
   if (c.slide.role === 'final' && c.slide.n === c.total && c.total > 1) return FinalSlide(c)
