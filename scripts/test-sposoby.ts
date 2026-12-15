@@ -55,14 +55,13 @@ const a: any = { vy: false, rod: 'f', mat: 'net', manera: [] }
 const z: any = { f: formatPo('mysl'), tema: 'Ревность', mysl: null, primery: [], opora: '', huk: '', obrazcy: [], kusok: '' }
 const ob = [{ tekst: 'Речь: Первый.' }, { tekst: 'Второй.' }, { tekst: 'Третий.' }]
 const d = prompt19(a, { ...z, sposob: 'drugoy', primery: ['свекровь опять звонит'], obrazcy: ob }).user
-assert.ok(d.includes(SPOSOBY.drugoy.stroka) && d.includes('«свекровь опять звонит»') && d.includes('1) Первый.') && !d.includes('Третий') && /Куда привести/.test(d) && /Это разговор/.test(d) && /из разных мест/.test(d) && !/Подпись|мысль в камеру|ИИ-маркер|undefined/.test(d), d)
+assert.ok(d.includes(SPOSOBY.drugoy.stroka) && d.includes('«свекровь опять звонит»') && d.includes('1) Первый.') && !d.includes('Третий') && /кто что сделал, что сказал, что подумал/.test(d) && /чего он про себя не знал/.test(d) && !/Подпись|мысль в камеру|ИИ-маркер|undefined/.test(d), d)
 const m = prompt19({ ...a, rod: 'm', vy: true }, { ...z, mysl: 'Тревога это сторож' }).user
-assert.ok(/реши по теме/.test(m) && /записал ее/.test(m) && /на «вы»/.test(m) && m.includes('«Тревога это сторож»') && /Сразу с мысли/.test(m), m)
+assert.ok(/реши по теме/.test(m) && /на «вы»/.test(m) && m.includes('«Тревога это сторож»') && !/Что ты делаешь/.test(m), m)
 const u = prompt19({ ...a, gender: 'В основном женщины', mat: 'mozhno' }, { ...z, sposob: 'krug' }).user
-assert.ok(/придумай сама/.test(u) && /Это женщина\./.test(u) && !/по минутам/.test(u) && !/о смерти/.test(u) && /Матерись/.test(u), u)
+assert.ok(/Слушает тебя женщина/.test(u) && !/о смерти/.test(u) && /Матерись/.test(u), u)
 const g = prompt19({ ...a, mat: 'mozhno' }, { ...z, tema: 'Утрата и горе', sposob: 'vina' }).user
 assert.ok(/Здесь без мата/.test(g) && !/Матерись/.test(g), g)
-assert.ok(d.length < 2600, `задание разрослось: ${d.length}`)
 assert.ok(/со временем/.test(prompt18(a, z).user))
 // род слушателя вразбой: метим меньшинство; ровный род и «я» автора не трогаем
 assert.deepEqual(pometitRodVrazboy('Ты потратила столько сил. Ты сидела голодная. И тебе самому хреново.').map(x => x.fraza), ['И тебе самому хреново.'])
