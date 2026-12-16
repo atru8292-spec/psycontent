@@ -6,6 +6,7 @@ import type { ReactElement } from 'react'
 import { contrast, mix } from './styles'
 import { measure } from './fit'
 import { daNetOf, kolonkiOf, krugOf, paraOf, tozheOf, chastiKartochki } from './para-razbor'
+import { CvetFoto, Kadr } from './kartinka-foto'
 import { W, H, X, CW, VERH, NIZ, List, Foto, Tekst, nabor, shrift, cveta, slovoOf, podlozhka, centrOf, tiho, ton, naCvete, bezKav, type Cveta, type KartinkaCtx, type Nabor, type Sh } from './kartinka'
 
 const ITAL: Sh = { family: 'Playfair Italic', weight: 400 }
@@ -224,12 +225,14 @@ const measureSlovo = (t: string) => t.length * 32
 export function Novaya(c0: KartinkaCtx): ReactElement | null {
   if (!posledniy(c0)) {
     // на «Плашке», «Переводчике» и «Подборке» схема рисуется на чистом листе в их цветах
-    const c = c0.style === 't_plashka' || c0.style === 't_perevod' || c0.style === 't_podborka' ? { ...c0, style: 't_galochka' as const } : c0
+    const c = c0.style === 't_plashka' || c0.style === 't_kadr' || c0.style === 't_cvet' || c0.style === 't_perevod' || c0.style === 't_podborka' ? { ...c0, style: 't_galochka' as const } : c0
     const kr = krugOf(c.slide), dn = daNetOf(c.slide)
     if (kr) return Krug(c, kr)
     if (dn) return DaNet(c, dn)
   }
   if (c0.style === 't_plashka') return Plashka(c0)
+  if (c0.style === 't_kadr') return Kadr(c0)
+  if (c0.style === 't_cvet') return CvetFoto(c0)
   if (c0.style === 't_perevod') return Perevod(c0)
   if (c0.style === 't_podborka') return Podborka(c0)
   return null

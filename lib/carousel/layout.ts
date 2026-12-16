@@ -123,8 +123,10 @@ export function splitCover(s: SlideLayout): SlideLayout {
   if (s.n !== 1 || s.small || !s.big) return s
   const t = s.big.trim()
   const colon = t.match(/^([^:]{3,80}):\s+(\S[\s\S]*)$/)
-  if (colon && words(colon[1]).length <= 8) return { ...s, big: `${colon[1]}:`, small: colon[2].trim() }
-  if (words(t).length <= COVER_BIG_WORDS) return s
+  // «Снова думаешь: «У меня ничего не получится»»: цепляет сама цитата, мелкой строкой ее не ставим
+  const citata = !!colon && /^«/.test(colon[2]) && words(colon[1]).length <= 3 && words(t).length <= 10
+  if (colon && !citata && words(colon[1]).length <= 8) return { ...s, big: `${colon[1]}:`, small: colon[2].trim() }
+  if (citata || words(t).length <= COVER_BIG_WORDS) return s
   const ws = t.split(/\s+/)
   for (const k of [3, 4, 5, 2]) {
     // «7 пунктов, / которых больше нет в отчете маме»: придаточное от своего слова не отрываем

@@ -62,8 +62,14 @@ function Obvodka({ w, size, cvet }: { w: number; size: number; cvet: string }) {
   for (let i = 0; i <= 48; i++) { const a = -2.5 + (i / 48) * (Math.PI * 2 + 0.35), r = 0.94 + 0.05 * (i / 48); p.push(`${(ww / 2 + (ww / 2 - 4) * r * Math.cos(a)).toFixed(1)} ${(hh / 2 + (hh / 2 - 4) * r * Math.sin(a)).toFixed(1)}`) }
   return <svg width={ww} height={hh} viewBox={`0 0 ${ww} ${hh}`} style={{ position: 'absolute', left: -px, top: Math.round(size * -0.1) }}><path d={`M${p.join(' L')}`} fill="none" stroke={cvet} strokeWidth={Math.max(4, Math.round(size * 0.05))} strokeLinecap="round" /></svg>
 }
+// волна под словом от руки (16.12): ровный гребень, чуть выходит за слово
+function Volna1({ w, size, cvet }: { w: number; size: number; cvet: string }) {
+  const n = Math.max(2, Math.round(w / (size * 0.42))), s = w / n, a = Math.max(5, size * 0.07), hh = Math.round(a * 4)
+  const d = Array.from({ length: n }, (_, i) => `Q${(i * s + s / 2 + 6).toFixed(1)} ${(i % 2 ? a * 3.4 : a * 0.6).toFixed(1)} ${((i + 1) * s + 6).toFixed(1)} ${(a * 2).toFixed(1)}`).join(' ')
+  return <svg width={Math.round(w + 12)} height={hh} viewBox={`0 0 ${Math.round(w + 12)} ${hh}`} style={{ position: 'absolute', left: -6, top: Math.round(size * 0.98) }}><path d={`M6 ${(a * 2).toFixed(1)} ${d}`} fill="none" stroke={cvet} strokeWidth={Math.max(4, Math.round(size * 0.055))} strokeLinecap="round" strokeLinejoin="round" /></svg>
+}
 // slovo: главные слова слайда цветом, маркером или чертой (кнопка «Выделение»)
-export type Slovo = { t: string; cvet?: string; fon?: string; cherta?: boolean; zhir?: Sh; krug?: string }
+export type Slovo = { t: string; cvet?: string; fon?: string; cherta?: boolean; zhir?: Sh; krug?: string; volna?: string }
 // marker: последняя строка подсвечена полосой, там обычно и стоит удар. polosa: каждая строка на своей полоске (ярлык)
 export function Tekst({ b, x, y, w, color, marker, polosa, centr, slovo }: { b: Nabor; x: number; y: number; w?: number; color: string; marker?: string; polosa?: string; centr?: boolean; slovo?: Slovo | null }) {
   // главные слова: какие по счету слова подряд совпали с выделением слайда (раскладка его уже прислала)
@@ -86,6 +92,7 @@ export function Tekst({ b, x, y, w, color, marker, polosa, centr, slovo }: { b: 
                 {kuski.length === 1 && !kuski[0].da ? <span style={{ position: 'relative' }}>{l.join(' ')}</span> : kuski.map((q, j) => (
                   <div key={`q${j}`} style={{ display: 'flex', position: 'relative' }}>
                     {q.da && slovo?.fon ? <div style={{ position: 'absolute', left: -6, right: q.t.endsWith(' ') ? Math.round(b.size * 0.2) : -6, ...(slovo.cherta ? { top: Math.round(b.size * 1.02), height: Math.max(6, Math.round(b.size * 0.08)) } : { top: Math.round(b.size * 0.56), height: Math.round(b.size * 0.46) }), background: slovo.fon, display: 'flex' }} /> : null}
+                    {q.da && slovo?.volna ? <Volna1 w={measure(q.t.trim(), b.sh, b.size)} size={b.size} cvet={slovo.volna} /> : null}
                     {q.da && slovo?.krug ? <Obvodka w={measure(q.t.trim(), b.sh, b.size)} size={b.size} cvet={slovo.krug} /> : null}
                     <span style={{ position: 'relative', whiteSpace: 'pre', ...(q.da && slovo?.cvet ? { color: slovo.cvet, ...(slovo.zhir ? { fontFamily: slovo.zhir.family, fontWeight: slovo.zhir.weight as 400 | 700 } : {}) } : {}) }}>{q.t}</span>
                   </div>
@@ -130,6 +137,7 @@ export function slovoOf(c: KartinkaCtx, k: Cveta, gde: string): Slovo | null {
   if (!t || !gde.includes(t)) return null
   const vid = c.opts?.accentKind, naFone = k.bg === k.akc && k.list === k.bg
   if (vid === 'underline') return { t, fon: naFone ? k.ink : k.akc, cherta: true }
+  if (vid === 'wave') return { t, volna: naFone || contrast(k.akc, k.list) < 3 ? k.ink : k.akc }
   if (vid === 'circle') return contrast(k.akc, k.list) >= 3 && !naFone ? { t, krug: k.akc, cvet: k.akc } : { t, krug: k.ink }
   if (vid === 'marker' || naFone || contrast(k.akc, k.list) < 3) return { t, fon: k.mark }
   return { t, cvet: k.akc }

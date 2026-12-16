@@ -1355,6 +1355,8 @@ function renderStyle(c: SlideCtx): ReactElement {
     case 't_foto':
     case 't_festony':
     case 't_plashka':
+    case 't_kadr':
+    case 't_cvet':
     case 't_perevod':
     case 't_podborka': return Novaya(c) || Kartinka(c)
     case 't_redakciya': return Redakciya(c)

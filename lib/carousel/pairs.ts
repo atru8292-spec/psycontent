@@ -56,6 +56,8 @@ export const PAIRS: Record<TemplateStyle, FontPair[]> = {
   t_foto: [FR.o, FR.u, FR.z],
   t_festony: [FR.sh, FR.z, FR.o],
   t_plashka: [FR.o, FR.m, FR.u],
+  t_kadr: [FR.o, FR.m, FR.u],
+  t_cvet: [FR.o, FR.m, FR.sh],
   t_perevod: [FR.o, FR.m, FR.sh],
   t_podborka: [FR.sh, FR.z, FR.u],
   t_redakciya: [

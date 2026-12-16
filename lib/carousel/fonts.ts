@@ -21,6 +21,8 @@ const FILES: Record<TemplateStyle, [string, string, 400 | 600 | 700][]> = {
   t_foto: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_festony: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_plashka: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
+  t_kadr: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
+  t_cvet: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_perevod: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_podborka: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700], ['Playfair Italic', 'PlayfairDisplay_400Regular_Italic.ttf', 400]],
   t_redakciya: [['Oswald', 'Oswald_700Bold.ttf', 700], ['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
