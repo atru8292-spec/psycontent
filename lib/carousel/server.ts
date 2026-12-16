@@ -185,7 +185,7 @@ export async function loadDesign(db: SupabaseClient, userId: string, where: { id
 // Версия данных автора на слайдах: ник, имя, строка о себе, фото. Входит в адрес картинок,
 // иначе браузер покажет из кеша слайды со старым ником (render кешируется на сутки)
 // RISUNOK поднимать при каждой правке рисования: иначе сутки после выкатки из кеша браузера идут старые слайды вперемешку с новыми
-const RISUNOK = '2'
+const RISUNOK = '3'
 export function brandVersion(b: Branding): string {
   let h = 0
   for (const ch of [RISUNOK, b.handle, b.name, b.about, b.avatarPath || '', ...b.photoPaths].join('|')) h = (h * 31 + ch.charCodeAt(0)) >>> 0

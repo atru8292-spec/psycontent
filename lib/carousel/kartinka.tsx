@@ -131,9 +131,12 @@ const centrOf = (c: KartinkaCtx) => (c.style === 't_ramka' ? c.variant !== 2 : c
 // тон подложки под текстом: ослабляем, пока текст на нем не читается от 4.5
 const ton = (bg: string, k2: string, sila: number, ink: string) => { for (let k = sila; k > 0.02; k -= 0.03) { const q = mix(bg, k2, k); if (contrast(ink, q) >= 4.5) return q } return bg }
 // Волна и пятна считаются на всю ленту карусели: слайд показывает свое окно, поэтому на стыке рисунок не рвется
-function volna(n: number, y: number): string {
+// gde: середина просвета между текстами, razmah: во сколько раз волна ниже обычной, чтобы в просвет поместиться
+type Volna = { gde: number; razmah: number }
+const prosvet = (verh: number, niz: number): Volna => ({ gde: (verh + niz) / 2, razmah: Math.max(0.12, Math.min(1, ((niz - verh) / 2 - 22) / 70)) })
+function volna(n: number, { gde: y, razmah: m }: Volna): string {
   const p: string[] = []
-  for (let x = 0; x <= W; x += 30) { const g = (n - 1) * W + x; p.push(`${x} ${Math.round(y + 46 * Math.sin(g / 265) + 24 * Math.sin(g / 148 + 1.3))}`) }
+  for (let x = 0; x <= W; x += 30) { const g = (n - 1) * W + x; p.push(`${x} ${Math.round(y + m * (46 * Math.sin(g / 265) + 24 * Math.sin(g / 148 + 1.3)))}`) }
   return `M${p.join(' L')} L${W} ${H} L0 ${H} Z`
 }
 function pyatno(cx: number, cy: number, r: number, f: number): string {
@@ -147,7 +150,7 @@ function pyatna(n: number): { d: string; k: number }[] {
   for (let i = n - 1; i <= n; i++) { const x = (i - (n - 1)) * W, v = i % 2 === 0; out.push({ d: pyatno(x, v ? 1130 : 300, 400, i * 1.7), k: 0 }, { d: pyatno(x + (v ? 150 : -170), v ? 330 : 1250, 190, i * 2.3 + 1), k: 1 }) }
   return out
 }
-function List({ c, k, children, shapka, yv, plotno }: { c: KartinkaCtx; k: Cveta; children: (ReactElement | null)[]; shapka?: string; yv?: number; plotno?: boolean }) {
+function List({ c, k, children, shapka, yv, plotno }: { c: KartinkaCtx; k: Cveta; children: (ReactElement | null)[]; shapka?: string; yv?: Volna; plotno?: boolean }) {
   const t = shapka || k.tih, foto = fonFoto(c)
   return (
     <div style={{ width: W, height: H, display: 'flex', position: 'relative', background: k.bg, fontFamily: 'Onest' }}>
@@ -168,7 +171,7 @@ function List({ c, k, children, shapka, yv, plotno }: { c: KartinkaCtx; k: Cveta
       {c.style === 't_ramka' ? <div style={{ position: 'absolute', left: 36, top: 36, width: W - 72, height: H - 72, border: `3px solid ${mix(k.bg, k.ink, 0.55)}`, borderRadius: 6, display: 'flex' }} /> : null}
       {c.style === 't_pyatna' || (c.style === 't_volna' && yv) ? (
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: 'absolute', left: 0, top: 0 }}>
-          {c.style === 't_volna' ? <path d={volna(c.slide.n, yv as number)} fill={k.uzor[0]} /> : pyatna(c.slide.n).map((q, i) => <path key={i} d={q.d} fill={k.uzor[q.k]} />)}
+          {c.style === 't_volna' ? <path d={volna(c.slide.n, yv as Volna)} fill={k.uzor[0]} /> : pyatna(c.slide.n).map((q, i) => <path key={i} d={q.d} fill={k.uzor[q.k]} />)}
         </svg>
       ) : null}
       {children}
@@ -227,7 +230,7 @@ function ParaSlide(c: KartinkaCtx, sovet: string, otvet: string, krupnee = 0): R
     ]
   }
   const o = nabor(otvet, G, P.w, P.h - hs - (c.style === 't_volna' ? 200 : 80) - (foto ? 400 : 0), 48, foto ? 78 : 116 + krupnee), yo = P.y + P.h - o.height, yf = P.y + hs + 40
-  return <List c={c} k={k} shapka={naBg} yv={Math.max(P.y + hs + 90, yo - 130)}>{[
+  return <List c={c} k={k} shapka={naBg} yv={prosvet(Math.max(P.y + hs, yo - 240), yo)}>{[
     ...verh,
     foto ? <Foto key="f" src={foto} x={P.x} y={yf} w={P.w} h={Math.max(200, yo - 40 - yf)} r={24} /> : null,
     <Tekst key="o" b={o} x={P.x} w={P.w} centr={centr} y={yo} color={k.ink} marker={foto ? undefined : mark} slovo={slovoOf(c, k, otvet)} />,
@@ -268,7 +271,7 @@ function KolonkiSlide(c: KartinkaCtx, q: NonNullable<ReturnType<typeof kolonkiOf
   const risunok = (vid: Parameters<typeof liniya>[0], x: number, col: string, key: string) => (
     <svg key={key} width={tw} height={hr} viewBox={`0 0 ${tw} ${hr}`} style={{ position: 'absolute', left: x, top: yr }}><path d={liniya(vid, tw - 12, hr, c.slide.n)} transform="translate(6 0)" fill="none" stroke={col} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" /></svg>)
   const liL = mix(fl0, inkL, 0.55), liR = contrast(c.pal.accent, fr0) >= 2 ? c.pal.accent : inkR
-  return <List c={c} k={k} plotno={naFoto} shapka={naFoto ? k.tih : tiho(naCvete(k.bg, c.pal.text), k.bg)} yv={vol ? yr - 40 : undefined}>{[
+  return <List c={c} k={k} plotno={naFoto} shapka={naFoto ? k.tih : tiho(naCvete(k.bg, c.pal.text), k.bg)} yv={vol ? prosvet(Math.max(yt + 96 + Math.max(a.height, b.height), yr - 200), Math.max(yr + 40, yt + 96 + Math.max(a.height, b.height) + 90)) : undefined}>{[
     pol ? <div key="f" style={{ position: 'absolute', left: W / 2, top: yc, width: W / 2, height: H - yc, background: fr0, display: 'flex' }} /> : null,
     pol ? <div key="g" style={{ position: 'absolute', left: 0, top: yc, width: W, height: 4, background: mix(k.list, k.ink, 0.2), display: 'flex' }} /> : null,
     karty ? <div key="kl" style={{ position: 'absolute', left: P.x, top: yc, width: cw, height: niz - yc, background: fl0, borderRadius: 48, ...(c.style === 't_soobshchenie' ? { borderBottomLeftRadius: 8 } : {}), display: 'flex' }} /> : null,
@@ -296,7 +299,7 @@ function TekstSlide(c: KartinkaCtx): ReactElement {
   // заголовок сверху, текст снизу: слайд занят целиком, а не прижат к верхнему краю
   const ym = m ? (big || foto ? P.y + P.h - m.height : P.y + Math.max(0, (P.h - m.height) / 2)) : 0
   const yb = !small && !foto ? P.y + Math.max(0, (P.h - hb) / 2 - 40) : P.y
-  return <List c={c} k={k} shapka={naBg} yv={m && big ? Math.max(P.y + hb + 90, ym - 130) : 1130}>{[
+  return <List c={c} k={k} shapka={naBg} yv={m && big ? prosvet(Math.max(P.y + hb, ym - 240), ym) : m ? prosvet(ym + m.height, H - 20) : prosvet(Math.max(yb + hb, 1040), 1300)}>{[
     big ? <Tekst key="b" b={b} x={P.x} w={P.w} centr={centr} y={yb} color={yarlyk ? k.naAkc : k.ink} polosa={yarlyk ? k.akc : undefined} slovo={yarlyk ? null : slovoOf(c, k, big)} /> : null,
     foto ? <Foto key="f" src={foto} x={P.x} y={P.y + hb + 40} w={P.w} h={Math.max(220, P.h - hb - 80 - (m ? m.height : -40))} r={24} /> : null,
     m ? <Tekst key="m" b={m} x={P.x} w={P.w} centr={centr && !/^\s*\d/m.test(small)} y={ym} color={k.ink} slovo={big.includes((c.slide.accent || '').trim()) ? null : slovoOf(c, k, small)} /> : null,
@@ -308,7 +311,7 @@ function Final(c: KartinkaCtx): ReactElement {
   const fraza = [c.slide.big, c.slide.small].filter(Boolean).join(' ').trim(), about = (c.about || '').trim()
   const hz = 58 + (about ? 50 : 0) + (c.handle && c.name ? 50 : 0), niz = P.y + P.h, av = c.avatar && !foto && !centr ? 150 : 0, yv = niz - Math.max(hz, av)
   const f = nabor(fraza, G, P.w, yv - P.y - 80 - (foto ? 480 : 0), 48, 124), naBg = tiho(naCvete(k.bg, c.pal.text), k.bg)
-  return <List c={c} k={k} shapka={naBg} yv={Math.max(P.y + f.height + 90, yv - 130)}>{[
+  return <List c={c} k={k} shapka={naBg} yv={prosvet(Math.max(P.y + f.height, yv - 240), yv)}>{[
     <Tekst key="f" b={f} x={P.x} w={P.w} centr={centr} y={P.y} color={k.ink} marker={yarlyk ? k.mark : undefined} />,
     foto ? <Foto key="p" src={foto} x={P.x} y={P.y + f.height + 44} w={P.w} h={Math.max(220, yv - P.y - f.height - 100)} r={24} /> : null,
     av ? <Foto key="a" src={c.avatar as string} x={P.x} y={yv} w={av} h={av} r={av / 2} /> : null,
@@ -328,12 +331,12 @@ function TozheSlide(c: KartinkaCtx, q: NonNullable<ReturnType<typeof tozheOf>>):
   const fa = karty ? k.svet : k.list, fb = c.style === 't_foto' ? ton('#FFFFFF', k.akc, 0.4, temn) : ton(k.list, c.pal.accent, 0.26, k.ink)
   const ia = c.style === 't_foto' ? temn : contrast(k.ink, fa) >= 4.5 ? k.ink : naCvete(fa, c.pal.text), ib = c.style === 't_foto' ? temn : k.ink
   // верх короче: там то, что все знают; низу больше места
-  const sy = Math.round(P.y + P.h * 0.42), pad = karty ? 48 : 0, x = P.x + pad, w = P.w - pad * 2, ya = P.y + (karty ? 44 : 0), yb = sy + (karty ? 24 + 44 : 64), niz = P.y + P.h - (karty ? 40 : 0)
+  const sy = Math.round(P.y + P.h * 0.42), pad = karty ? 48 : 0, x = P.x + pad, w = P.w - pad * 2, ya = P.y + (karty ? 44 : 0), yb = sy + (karty ? 24 + 44 : c.style === 't_volna' ? 84 : 64), niz = P.y + P.h - (karty ? 40 : 0)
   const la = nabor(q.l, G, w, 160, 48, 84), lb = nabor(q.r, G, w, 190, 48, 84)
-  const a = nabor(strok(q.tl), T, w, sy - ya - la.height - 28 - 36, 30, 60), b = nabor(strok(q.tr), T, w, niz - yb - lb.height - 28, 30, 64)
+  const a = nabor(strok(q.tl), T, w, sy - ya - la.height - 28 - (c.style === 't_volna' ? 66 : 36), 30, 60), b = nabor(strok(q.tr), T, w, niz - yb - lb.height - 28, 30, 64)
   const akcB = contrast(k.akc, fb) >= 3 ? { t: 'тоже', cvet: k.akc } : { t: 'тоже', fon: mix(fb, k.akc, 0.5) }
   const cel = !list && !karty && c.style !== 't_volna'
-  return <List c={c} k={k} plotno={naFoto} shapka={naFoto ? k.tih : tiho(naCvete(k.bg, c.pal.text), k.bg)} yv={c.style === 't_volna' ? sy + 8 : undefined}>{[
+  return <List c={c} k={k} plotno={naFoto} shapka={naFoto ? k.tih : tiho(naCvete(k.bg, c.pal.text), k.bg)} yv={c.style === 't_volna' ? prosvet(sy - 66, yb) : undefined}>{[
     cel ? <div key="n" style={{ position: 'absolute', left: 0, top: sy, width: W, height: H - sy, background: fb, display: 'flex' }} /> : null,
     list ? <div key="c" style={{ position: 'absolute', left: P.x, top: sy + 14, width: P.w, height: 4, background: mix(k.list, k.ink, 0.2), display: 'flex' }} /> : null,
     karty ? <div key="ka" style={{ position: 'absolute', left: P.x, top: P.y, width: P.w, height: sy - P.y, background: fa, borderRadius: 48, display: 'flex' }} /> : null,
