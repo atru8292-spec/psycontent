@@ -69,7 +69,7 @@ export default function SettingsPage() {
       if (!user) { router.replace('/'); return }
       setEmail(user.email || '')
       const prof = await supabase.from('onboarding_profiles')
-        .select('archetype_scores, archetype_primary, profanity, intensity, author_gender, approaches, one_niche, niches, experience')
+        .select('archetype_scores, archetype_primary, profanity, author_gender, approaches, one_niche, niches, experience')
         .eq('user_id', user.id).maybeSingle()
       if (!on) return
       if (!summary) { setStatus('error'); return }
