@@ -127,7 +127,8 @@ export function splitCover(s: SlideLayout): SlideLayout {
   if (words(t).length <= COVER_BIG_WORDS) return s
   const ws = t.split(/\s+/)
   for (const k of [3, 4, 5, 2]) {
-    if (k < ws.length - 1 && /[,?!.…]$/.test(ws[k - 1])) return { ...s, big: ws.slice(0, k).join(' '), small: ws.slice(k).join(' ') }
+    // «7 пунктов, / которых больше нет в отчете маме»: придаточное от своего слова не отрываем
+    if (k < ws.length - 1 && /[,?!.…]$/.test(ws[k - 1]) && !(/,$/.test(ws[k - 1]) && /^(?:котор|после|где|когда|что(?:бы)?$|за$|о$|в$|на$|из$|от$|с$)/iu.test(ws[k]))) return { ...s, big: ws.slice(0, k).join(' '), small: ws.slice(k).join(' ') }
   }
   return s
 }
