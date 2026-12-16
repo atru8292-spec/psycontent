@@ -243,7 +243,7 @@ export default function ProfilUpakovka() {
             {ekran === 'terapiya' && <>
               <Chips id="u-dlit" label={UPAK_T.dlit} var={[{ v: '50', imya: '50 минут' }, { v: '55', imya: '55 минут' }, { v: '60', imya: '60 минут' }, { v: '90', imya: '90 минут' }]} value={f.dlit ? String(f.dlit) as '50' : undefined} onChange={v => set({ dlit: Number(v) })} />
               <div>
-                <label className="block"><span className="text-[15px] font-semibold text-brand-text">{UPAK_T.cena}</span>
+                <label className="block"><span className="block text-[15px] font-semibold text-brand-text">{UPAK_T.cena}</span>
                   <input id="u-cena" inputMode="numeric" disabled={f.cena === null} value={typeof f.cena === 'number' ? String(f.cena) : ''} onChange={e => { const n = parseInt(e.target.value.replace(/\D/g, '').slice(0, 6), 10); set({ cena: Number.isFinite(n) ? n : undefined }) }} className={`mt-2 h-12 max-w-[200px] disabled:opacity-50 ${POLE}`} /></label>
                 <label className="mt-2 flex items-center gap-2 min-h-11 cursor-pointer text-[15px] text-brand-text">
                   <input id="u-bezceny" type="checkbox" checked={f.cena === null} onChange={e => set({ cena: e.target.checked ? null : undefined })} className="w-5 h-5 accent-[var(--color-brand-accent)]" />{UPAK_T.bezCeny}</label>
