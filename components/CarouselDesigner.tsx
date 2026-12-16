@@ -29,7 +29,7 @@ import { parseCarouselText } from '@/lib/carousel/parse'
 import { shrink } from '@/lib/image-shrink'
 import VoiceTextarea from '@/components/VoiceTextarea'
 import BottomSheet from '@/components/make/BottomSheet'
-import { kolonkiOf } from '@/lib/carousel/para-razbor'
+import { kolonkiOf, tozheOf } from '@/lib/carousel/para-razbor'
 import { STYLES, TEMPLATE_STYLES, VYBOR_STILEY, estFraza, PALETTES, VARIANTS, DECORS, isSuggestable, type Decor, type TemplateStyle, type Palette } from '@/lib/carousel/styles'
 
 type Slide = { n: number; role: string; big: string; small: string; accent: string | null; photo: boolean; overflow: boolean; pic?: { l?: string | null; r?: string | null } }
@@ -460,7 +460,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
   if (!loaded) return null
   if (parsed.slides.length < 2) return null
 
-  const photoStyle = design && (design.style === 't_premium' || design.style === 't_skrapbuk')
+  const photoStyle = design && (design.style === 't_premium' || design.style === 't_skrapbuk' || design.style === 't_foto')
   const opening = !design && (busy === 'mine' || (!!mine && !error))
   const hasList = !!design?.slides.some(s => s.role === 'list')
   const choosing = !!busy && TEMPLATE_STYLES.includes(busy as TemplateStyle)
@@ -626,10 +626,10 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
   )
 
   // «Выделение»: как отмечено главное слово на всех слайдах
-  // у шаблонов «Фраза и ответ» выделение, рубрика и фото на обложку не рисуются: мертвых кнопок не показываем (ревью 15.12)
+  // у шаблонов «Фраза и ответ» рубрика и фото на обложку не рисуются: мертвых кнопок не показываем (ревью 15.12)
   const fraza = !!design && estFraza(design.style)
   const sledVariant = !design ? 0 : !fraza ? (design.variant + 1) % VARIANTS : design.style === 't_ramka' ? (design.variant === 2 ? 0 : 2) : design.variant === 1 ? 0 : 1
-  const accentChoice = design?.tunable && !fraza && (
+  const accentChoice = design?.tunable && (
     <div className="space-y-2">
       <p className="text-sm font-semibold text-brand-text">Выделение</p>
       <div className="flex flex-wrap gap-2">
@@ -733,7 +733,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
             </div>
           )}
 
-          {(photoStyle || design.tunable) && !fraza && photoStrip}
+          {(photoStyle || design.tunable) && (!fraza || design.style === 't_foto') && photoStrip}
           {avatarRow('Добавить фото для последнего слайда')}
 
           <div className="space-y-1">
@@ -796,8 +796,8 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
     } catch (e: any) { setError(e?.message || 'Не получилось загрузить картинку') } finally { setBusy(null) }
   }
   const picRow = (s: Slide) => {
-    if (!design || !estFraza(design.style) || s.role === 'dialog') return null
-    const k = kolonkiOf(s), mesta: ['l' | 'r', string][] = k ? [['l', k.l], ['r', k.r]] : [['l', '']]
+    if (!design || !estFraza(design.style) || s.role === 'dialog' || (tozheOf(s) && design.style !== 't_foto')) return null
+    const k = design.style === 't_foto' ? null : kolonkiOf(s), mesta: ['l' | 'r', string][] = k ? [['l', k.l], ['r', k.r]] : [['l', '']]
     return (
       <div className="space-y-2">
         <p className="text-sm font-medium text-brand-text">Фото на слайде</p>
@@ -846,12 +846,12 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
       ) : (
         <>
           <div className="space-y-1">
-            <label htmlFor={`ed-big-${focusOn ? 'd' : 'm'}`} className="block text-sm font-medium text-brand-text">Заголовок слайда</label>
+            <label htmlFor={`ed-big-${focusOn ? 'd' : 'm'}`} className="block text-sm font-medium text-brand-text">{tozheOf(editing) ? 'Сверху' : 'Заголовок слайда'}</label>
             <textarea id={`ed-big-${focusOn ? 'd' : 'm'}`} value={editBig} onChange={e => setEditBig(e.target.value)} rows={2} placeholder="Без заголовка" className={field + ' resize-y'} />
-            <p className="text-xs text-brand-muted">Эту строку прочитают первой, пусть будет короткой</p>
+            <p className="text-xs text-brand-muted">{tozheOf(editing) ? 'Слова до двоеточия станут заголовком' : 'Эту строку прочитают первой, пусть будет короткой'}</p>
           </div>
           <div className="space-y-1">
-            <p className="block text-sm font-medium text-brand-text">Текст слайда</p>
+            <p className="block text-sm font-medium text-brand-text">{tozheOf(editing) ? 'Снизу' : 'Текст слайда'}</p>
             <VoiceTextarea value={editSmall} onChange={setEditSmall} minHeight={130} />
           </div>
         </>
@@ -859,13 +859,13 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
       {picRow(editing)}
     </div>
   )
-  const splitBtn = (s: Slide, cls: string) => s.n !== 1 && s.n !== total && !kolonkiOf(s) && (
+  const splitBtn = (s: Slide, cls: string) => s.n !== 1 && s.n !== total && !kolonkiOf(s) && !tozheOf(s) && (
     <button type="button" disabled={!!busy} onClick={() => split(s.n)} className={cls}>
       {busy === 'split' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Scissors className="w-4 h-4" aria-hidden="true" />} Разделить на два
     </button>
   )
   const readStatus = (s: Slide) => s.overflow ? (
-    <p className="text-[14px] text-brand-text">Слайд длинноват: буквы мельче, чем на соседних. {kolonkiOf(s) ? 'Сократи текст' : 'Сократи текст или раздели слайд на два'}</p>
+    <p className="text-[14px] text-brand-text">Слайд длинноват: буквы мельче, чем на соседних. {kolonkiOf(s) || tozheOf(s) ? 'Сократи текст' : 'Сократи текст или раздели слайд на два'}</p>
   ) : (
     <p className="text-[14px] text-brand-muted inline-flex items-center gap-1.5"><Check className="w-4 h-4" aria-hidden="true" />Читается на телефоне</p>
   )

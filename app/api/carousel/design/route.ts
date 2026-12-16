@@ -18,7 +18,7 @@ import { normPair } from '@/lib/carousel/pairs'
 import { suggestStyles } from '@/lib/carousel/suggest'
 import { PHOTO_BUCKET, brandVersion, loadBranding, loadDesign, designView, isCarouselPost, normDecor, normVariant, normOptions, variantFor, type Design } from '@/lib/carousel/server'
 import { svoyaKartinka } from '@/lib/carousel/svoya'
-import { kolonkiOf } from '@/lib/carousel/para-razbor'
+import { kolonkiOf, tozheOf } from '@/lib/carousel/para-razbor'
 import { errTag } from '@/lib/safe-error'
 
 export const runtime = 'nodejs'
@@ -239,7 +239,7 @@ export async function PATCH(req: NextRequest) {
   if (body?.split != null) {
     if (d.layout.length >= 20) return NextResponse.json({ error: 'Слайдов уже двадцать, Instagram больше не возьмет' }, { status: 400 })
     const delim = d.layout.find(x => x.n === Number(body.split))
-    if (delim && kolonkiOf(delim)) return NextResponse.json({ error: 'Тут две колонки, слайд не делится. Сократи текст' }, { status: 400 })
+    if (delim && (kolonkiOf(delim) || tozheOf(delim))) return NextResponse.json({ error: 'Тут две части, слайд не делится. Сократи текст' }, { status: 400 })
     layout = splitLayout(d, Number(body.split))
     if (!layout) return NextResponse.json({ error: 'Тут одна фраза, делить не по чему. Сократи ее' }, { status: 400 })
   }

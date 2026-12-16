@@ -304,7 +304,7 @@ const METKI: Record<string, [string, string]> = { karusel_prorab: ['Просто
 // Что за карусель, человек должен понять с обложки (Арина 15.12: «сути не понятно»): тему называет модель, вторую строку ставит код
 const O_CHEM: Record<string, string> = { Простой: 'Что думает простой человек, а что проработанный', 'Как говорю': 'Что говорю вслух и что на самом деле чувствую' }
 // metki: две колонки, на слайде «Простой: ...» и через пустую строку «Проработанный: ...» (lib/carousel/para-razbor.ts)
-export function paryNaSlaydy(t: string, metki?: [string, string]): string {
+export function paryNaSlaydy(t: string, metki?: [string, string], kod = ''): string {
   const bloki: string[][] = []
   for (const l of String(t).replace(/\r/g, '').replace(/\*\*/g, '').split('\n')) {
     const m = l.match(/^\s*#*\s*(?:Слайд\s*\d+(?:\s*\/\s*\d+)?|Последний\s+слайд)(?:\s*\([^)\n]*\)|\s*[,—–-]\s*последний)?\s*(?:[:.]\s*|\s|$)(.*)$/iu)
@@ -315,6 +315,15 @@ export function paryNaSlaydy(t: string, metki?: [string, string]): string {
   // модель забыла последнюю фразу: три куска через «/» в конце это еще одна ситуация, финалом она непонятна. Остаются целые слайды
   if (metki && gotovo.length > 4 && gotovo[gotovo.length - 1].split(/\s+\/\s+/).length > 2) gotovo[gotovo.length - 1] = 'Узнаешь себя?'
   if (gotovo.length < 3) return String(t) // меток не нашли: пусть разбирает обычный путь, текст не теряем
+  // «одно начало»: на слайде одна фраза, как есть; «это и это тоже»: две строки с живыми метками через пустую
+  if (kod === 'karusel_nachalo' || kod === 'karusel_tozhe') {
+    const rovno = (x: string) => x.replace(/\s*\n\s*/g, ' ').trim()
+    return gotovo.map((b, i) => {
+      const m = kod === 'karusel_tozhe' ? b.match(/^\s*(это [^:\n]{2,40}?)\s*:\s*([\s\S]+?)\s*(?:\/\s*)?(и это тоже [^:\n]{2,40}?)\s*:\s*([\s\S]+)$/iu) : null
+      const b1 = (x: string) => x[0].toUpperCase() + x.slice(1)
+      return `Слайд ${i + 1}: ${m ? `${b1(m[1])}: ${rovno(m[2])}\n\n${b1(m[3])}: ${rovno(m[4])}` : i === 0 ? rovno(b).replace(/[.]$/u, '') : rovno(b)}`
+    }).join('\n')
+  }
   const odnoy = (b: string) => b.replace(/\s+\/(?=\s|$)|\s*\n\s*/gu, ' ').replace(/\s+/g, ' ').trim()
   // обложка одной строкой; если модель сама дописала вторую, берем только первую
   const oblozhka = (b: string) => { const v = odnoy(b), p = b.split(/\s+\/(?=\s|$)|\n/u)[0].trim(); return `${(v.split(' ').length > 9 && p ? p : v).replace(/[.]$/u, '')}\n${O_CHEM[metki![0]]}` }
@@ -671,7 +680,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     } catch (e) { console.warn('zh13 g18:', op, errTag(e)) }
   }
   syroe = kirillica(syroe)
-  if (g19f && KARUSELI_PAR.has(f.kod)) syroe = paryNaSlaydy(syroe, METKI[f.kod])
+  if (g19f && KARUSELI_PAR.has(f.kod)) syroe = paryNaSlaydy(syroe, METKI[f.kod], f.kod)
   let rez = razobrat(syroe, f)
   // g19: описание не сочиняем (у живых пусто или строка о себе); если модель все же написала, убираем
   if ((g19 || g19f) && rez.podpis) { rez.tekst = rez.tekst.replace(/\n+\s*Подпись\s*:[\s\S]*$/u, '').trimEnd(); rez.podpis = '' }
@@ -729,7 +738,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // код склеивал в гладкое («Опухшей. Ненужной. Еще и навязчивой.» → «Опухшей, ненужной и вдобавок навязчивой», S11a)
   const naPerepis = g19 || g19f ? pometki2.filter(x => PEREVOD_PRAVIM.has(x.kod) || (f.kod !== 'perevod' && !KARUSELI_PAR.has(f.kod) && PRAVIM_ESHCHE.has(x.kod)))
     // метку «Слайд 4:» из фразы срезаем (перепись ее теряла, и слайд прилипал к прошлому), сам совет в кавычках не переписываем
-    .map(x => (KARUSELI_PAR.has(f.kod) ? { ...x, fraza: x.fraza.replace(/^Слайд\s*\d+\s*:\s*/u, '').replace(/^(?:Простой|Проработанный|Как говорю|Что чувствую)\s*:\s*/u, '') } : x)).filter(x => !KARUSELI_PAR.has(f.kod) || !/^«|»$/u.test(x.fraza)) : pometki2
+    .map(x => (KARUSELI_PAR.has(f.kod) ? { ...x, fraza: x.fraza.replace(/^Слайд\s*\d+\s*:\s*/u, '').replace(/^(?:Простой|Проработанный|Как говорю|Что чувствую|Это [^:]{2,40}|И это тоже [^:]{2,40})\s*:\s*/u, '') } : x)).filter(x => !KARUSELI_PAR.has(f.kod) || !/^«|»$/u.test(x.fraza)) : pometki2
   const vPodpisi = !!rez.podpis && naPerepis.some(x => rez.podpis.includes(x.fraza))
   const frazyP = perepisatFrazy({ ...(g19 ? { golos: ktoGovorit19(avtor) } : {}), text: `${rez.glavnoe}\n\n${rez.podpis}`, kod: f.kod, nadpis: rez.nadpis, pometki: naPerepis, ...(g19f && f.kod === 'perevod' ? { chuzhoy: true } : {}), kusok: kusok.tekst, mat: (avtor.mat === 'tochechno' || avtor.mat === 'mozhno') && !((g19 || g19f) && tyazhelo19({ tema, mysl, primery, smert })), matPravilo: avtor.mat === 'strogo' ? matStroka(avtor) : undefined, deadline, userId: uchet, knownNames, primery, auditoriya: avtor.gender || '', smert, rodAvtora: avtor.rod, zapasMs: vPodpisi ? 9000 : 0 })
     .then(r => { for (const x of r.perepis) if (x.vzyato) zamenitFrazu(rez, x.do, x.posle); return r })

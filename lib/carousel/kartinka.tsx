@@ -41,7 +41,7 @@ function nabor(t: string, sh: Sh, w: number, h: number, min: number, max: number
     const vlez = (height <= h && shir <= w) || size <= min
     if (luchshiy && (!vlez || size < pervyy * 0.85)) return luchshiy.b
     if (!vlez) continue
-    const n = paras.reduce((q, ls) => q + ls.slice(0, -1).filter(l => measure(l.join(' '), f, size) < w * 0.4).length, 0)
+    const n = paras.reduce((q, ls) => q + ls.slice(0, -1).filter(l => measure(l.join(' '), f, size) < w * 0.4).length + (ls.length > 1 && korotkoe(ls[ls.length - 1].join(' ')) ? 1 : 0), 0)
     const b: Nabor = { paras, size, height, width: Math.min(w, shir), lines, longWord: false, sh }
     if (!n) return b
     pervyy = pervyy || size
@@ -186,13 +186,13 @@ const Foto = ({ src, x, y, w, h, r = 32 }: { src: string; x: number; y: number; 
 )
 const bezKav = (t: string) => t.replace(/^«/, '').replace(/»[.,]?$/, '')
 
-function ParaSlide(c: KartinkaCtx, sovet: string, otvet: string): ReactElement {
+function ParaSlide(c: KartinkaCtx, sovet: string, otvet: string, krupnee = 0): ReactElement {
   const foto = c.kartinki?.l, G = shrift(c, true), T = shrift(c, false), P = podlozhka(c.style)
   const k = cveta(c, c.slide.n % 2 ? 'svetlyy' : 'ton'), naBg = tiho(naCvete(k.bg, c.pal.text), k.bg)
   const centr = centrOf(c), mark = centr || c.style === 't_volna' ? undefined : k.mark
   if (c.style === 't_poloviny') {
     const s = nabor(sovet, G, CW, 330, 52, 84), hb = Math.max(430, VERH + s.height + 84), svet = cveta(c, 'svetlyy')
-    const o = nabor(otvet, G, CW, NIZ - hb - 90 - (foto ? 420 : 0), 50, foto ? 78 : 112)
+    const o = nabor(otvet, G, CW, NIZ - hb - 90 - (foto ? 420 : 0), 50, foto ? 78 : 112 + krupnee)
     return <List c={c} k={svet} shapka={tiho(k.naAkc, k.akc)}>{[
       <div key="b" style={{ position: 'absolute', left: 0, top: 0, width: W, height: hb, background: k.akc, display: 'flex' }} />,
       <Tekst key="s" b={s} x={X} y={hb - 72 - s.height} color={k.naAkc} />,
@@ -226,7 +226,7 @@ function ParaSlide(c: KartinkaCtx, sovet: string, otvet: string): ReactElement {
       <div key="l" style={{ position: 'absolute', left: centr ? P.x + P.w / 2 - 60 : P.x, top: P.y + s.height + 34, width: 120, height: 6, borderRadius: 3, background: k.akc, display: 'flex' }} />,
     ]
   }
-  const o = nabor(otvet, G, P.w, P.h - hs - (c.style === 't_volna' ? 200 : 80) - (foto ? 400 : 0), 48, foto ? 78 : 116), yo = P.y + P.h - o.height, yf = P.y + hs + 40
+  const o = nabor(otvet, G, P.w, P.h - hs - (c.style === 't_volna' ? 200 : 80) - (foto ? 400 : 0), 48, foto ? 78 : 116 + krupnee), yo = P.y + P.h - o.height, yf = P.y + hs + 40
   return <List c={c} k={k} shapka={naBg} yv={Math.max(P.y + hs + 90, yo - 130)}>{[
     ...verh,
     foto ? <Foto key="f" src={foto} x={P.x} y={yf} w={P.w} h={Math.max(200, yo - 40 - yf)} r={24} /> : null,
@@ -289,7 +289,8 @@ function TekstSlide(c: KartinkaCtx): ReactElement {
   // обложка и короткая фраза на цвете (у ярлыка строки на полосках), остальные через один подкрашены
   const yarkiy = cover || c.slide.role === 'stop' || (!small && c.slide.n % 3 === 0), yarlyk = c.style === 't_yarlyk' && yarkiy
   const k = cveta(c, yarkiy && c.style !== 't_yarlyk' ? 'akcent' : c.slide.n % 2 ? 'svetlyy' : 'ton'), naBg = tiho(naCvete(k.bg, c.pal.text), k.bg)
-  const centr = centrOf(c), b = nabor(big, G, yarlyk ? P.w - 110 : P.w, (small ? (cover ? 620 : 400) : P.h) * (foto ? 0.55 : 1) * (yarlyk ? 0.78 : 1), 50, cover || !small ? 148 : 112)
+  // длинный рассказ: заголовок скромнее, тексту больше места, и читать его удобно только от левого края
+  const dolgo = !cover && small.length > 300, centr = centrOf(c) && !dolgo, b = nabor(big, G, yarlyk ? P.w - 110 : P.w, (small ? (cover ? 620 : dolgo ? 180 : 400) : P.h) * (foto ? 0.55 : 1) * (yarlyk ? 0.78 : 1), 50, cover || !small ? 148 : dolgo ? 72 : 112)
   const hb = b.height + (yarlyk ? b.lines * Math.round(b.size * 0.26) : 0)
   const m = small ? nabor(small, T, P.w, P.h - hb - 60 - (foto ? 420 : 0), 36, cover ? 66 : 74) : null
   // заголовок сверху, текст снизу: слайд занят целиком, а не прижат к верхнему краю
@@ -381,7 +382,7 @@ function Foto1(c: KartinkaCtx): ReactElement {
   }
   const p = paraOf(c.slide), n = zachin(c)
   if (p) return FotoSlide(c, [{ t: p.sovet, krupno: false, max: 62, min: 44, tiho: true }, { t: p.otvet, krupno: true, max: 104, min: 46 }])
-  if (n) return FotoSlide(c, [{ t: n, krupno: false, max: 62, min: 44, tiho: true }, { t: slovaOf(c.slide).slice(n.split(' ').length).join(' '), krupno: true, max: 112, min: 46 }])
+  if (n) return FotoSlide(c, [{ t: n, krupno: false, max: 62, min: 44, tiho: true }, { t: slovaOf(c.slide).slice(n.split(' ').length).join(' '), krupno: true, max: 140, min: 46 }])
   const odin = !c.slide.big || !c.slide.small
   return FotoSlide(c, odin ? [{ t: cel, krupno: cel.length < 170, max: cel.length < 170 ? (c.slide.n === 1 ? 132 : 108) : 60 }] : [{ t: c.slide.big, krupno: true, max: c.slide.n === 1 ? 132 : 96, min: 46 }, { t: c.slide.small, krupno: false, max: 60 }])
 }
@@ -394,6 +395,6 @@ export function Kartinka(c: KartinkaCtx): ReactElement {
   if (posledniy) return Final(c)
   const p = paraOf(c.slide), n = p || c.slide.n === 1 ? null : zachin(c)
   // то же устройство, что у пары: начало вместо совета, новое вместо ответа
-  if (n) return ParaSlide(c, n, slovaOf(c.slide).slice(n.split(' ').length).join(' '))
+  if (n) return ParaSlide(c, n, slovaOf(c.slide).slice(n.split(' ').length).join(' '), 34)
   return p ? ParaSlide(c, p.sovet, p.otvet) : TekstSlide(c)
 }

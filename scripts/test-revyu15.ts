@@ -9,7 +9,7 @@ import { dostupen } from '../lib/generation/zh13/smes'
 import { spisokOpytov } from '../lib/generation/zh13/opyt'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
 import { fallbackLayout, paryPodStil, slideTextOf } from '../lib/carousel/layout'
-import { kolonkiOf } from '../lib/carousel/para-razbor'
+import { kolonkiOf, tozheOf } from '../lib/carousel/para-razbor'
 import { parseCarouselText } from '../lib/carousel/parse'
 import { PEREVOD_PRAVIM, paryNaSlaydy, prostayaPodpis } from '../lib/generation/zh13/pishi'
 import { YA_DELAYU } from '../lib/generation/zh13/perepis'
@@ -94,6 +94,13 @@ for (const st of ['t_volna', 't_perepiska'] as const) {
   assert.equal(slideTextOf(L[1]), parseCarouselText(ko).slides[1]); assert.deepEqual(paryPodStil(L, 't_ramka').map(s => kolonkiOf(s)?.tr ?? null), [null, 'Ответит.', 'Понятно ему.', null])
 }
 assert.equal(suggestStyles(ko)[0], 't_poloviny')
+// 16.12: «это и это тоже» и одно начало
+const tz = paryNaSlaydy('Слайд 1:\nЭто усталость: Нет сил. Все болит.\nИ это тоже усталость: Сидишь в машине у дома. Наорала из-за кружки.\nСлайд 2:\nэто обида: Молчишь. / и это тоже обида: Моешь посуду громче, чем надо.\nСлайд 3:\nЭто вина: Извиняешься.\n\nИ это тоже вина: Покупаешь всем подарки.\nПоследний слайд: Отдохни\nсегодня первой.', undefined, 'karusel_tozhe')
+const tzS = parseCarouselText(tz).slides; assert.equal(tzS[1], 'Это обида: Молчишь.\n\nИ это тоже обида: Моешь посуду громче, чем надо.'); assert.equal(tzS[3], 'Отдохни сегодня первой.')
+for (const st of ['t_volna', 't_perepiska', 't_foto'] as const) { const L = fallbackLayout(tzS, st); assert.deepEqual(L.map(s => tozheOf(s)?.l ?? null), ['Это усталость', 'Это обида', 'Это вина', null]); L.forEach((s, i) => assert.equal(slideTextOf(s), tzS[i])) }
+assert.equal(tozheOf({ big: 'Это важно', small: 'И это тоже важно' }), null)
+const od = paryNaSlaydy('Слайд 1: За что я больше не извиняюсь.\nСлайд 2: Больше не извиняюсь, что ушла\nв девять.\nСлайд 3: Больше не извиняюсь / за слезы.\nПоследний слайд: А ты?', undefined, 'karusel_nachalo')
+assert.deepEqual(parseCarouselText(od).slides.slice(0, 2), ['За что я больше не извиняюсь', 'Больше не извиняюсь, что ушла в девять.'])
 // разбор ответа модели (ревью 15.12): края, слэши в конце строки, лишние куски
 const KM: [string, string] = ['Простой', 'Проработанный'], kr = (x: string) => parseCarouselText(paryNaSlaydy(`Слайд 1: Когда он молчит\nи ты уже все придумала\nСлайд 2: ${x}\nПоследний слайд: Ты нормальная.\nПросто тебе не все равно.`, KM)).slides
 for (const x of ['Молчит три часа\nЯ ему надоела / Ответит.', 'Молчит три часа /\nЯ ему надоела /\nОтветит.', 'Молчит три часа / Простой: Я ему надоела / Проработанный: Ответит.', 'Молчит три часа\nПростой: Я ему надоела\nПроработанный: Ответит.', 'Молчит три часа / Я ему / надоела / Ответит.']) assert.deepEqual(kr(x), ['Когда он молчит и ты уже все придумала\nЧто думает простой человек, а что проработанный', 'Молчит три часа\nПростой: Я ему надоела\n\nПроработанный: Ответит.', 'Ты нормальная. Просто тебе не все равно.'], x)
@@ -111,6 +118,7 @@ assert.ok(!TYAZHELO.test('Режу себе салат')); assert.ok(!TYAZHELO.t
 assert.ok(paryNaSlaydy('Слайд 1: Когда он молчит\nСлайд 2: А / б / в\nСлайд 3: Г / д / е\nСлайд 4: Ж / з / и\nСлайд 5: К / л / м', KM).endsWith('Слайд 5: Узнаешь себя?'))
 for (const m of ['Муж избивает, а я терплю', 'Клиентка режет себя', 'Дочка режет руки', 'Резала себя в юности', 'Порезала вены', 'РПП и вызывает рвоту', 'Сын в коме']) for (const k of ['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo']) assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: m, mysl: true, tyazhelo: tyazhelo19({ mysl: m }) }), false, `${k}: ${m}`)
 assert.equal(dostupen(formatPo('karusel_prorab')!, { fakty: false, scena: false, tema: 'Панические атаки' }), false); assert.equal(dostupen(formatPo('karusel_sovet')!, { fakty: false, scena: false, tema: 'Он режет правду в глаза', mysl: true }), true)
+for (const k of ['karusel_nachalo', 'karusel_tozhe']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && !/undefined|—|ё/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
 for (const k of ['karusel_prorab', 'karusel_chuvstvo']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && p.includes('без «я тоже»') && !/undefined|—/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
 
 // на сайте пустой список почт не включает опыт никому

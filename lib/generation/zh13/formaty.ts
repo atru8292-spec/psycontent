@@ -172,6 +172,14 @@ export const FORMATY: Format13[] = ([
     kak: 'Обложка называет знакомое положение («Когда ...»). Дальше 6 слайдов: первая строка ситуация в 2-6 слов, под ней «Как говорю:» короткая фраза, которую бросают близкому, с новой строки «Что чувствую:» то же самое честно, так, что это можно сказать вслух. Последний слайд одна теплая фраза',
     podachi: ['перевод «говорит / на самом деле»', 'признание', 'сравнение'], vyvod: 'carousel', bazaFormat: 'carousel' },
 
+  // 16.12, разбор 25 залетевших каруселей (_знания/karuseli): одно начало на всех слайдах и явное против неочевидного
+  { kod: 'karusel_nachalo', vid: 'carousel', imya: 'Карусель: одно начало', korotko: 'Каждый слайд начинается одинаково, меняется только конец', cel: 'uznavanie', huki: ['net'],
+    kak: 'Обложка говорит, что это за список. Дальше 7 слайдов, каждый одна фраза с одним и тем же началом в 2-4 слова («Больше не извиняюсь, что ...»), меняется только конец: мелкая вещь из жизни. Последний слайд вопрос читателю',
+    podachi: ['список признаков', 'признание', 'парадокс'], vyvod: 'carousel', bazaFormat: 'carousel' },
+  { kod: 'karusel_tozhe', vid: 'carousel', imya: 'Карусель: это и это тоже', korotko: 'Сверху то, что все знают, снизу то же самое, но так, что себя не узнаешь', cel: 'uznavanie', huki: ['net'],
+    kak: '5 слайдов, на каждом одно чувство: «Это ...:» три признака, которые все знают, с новой строки «И это тоже ...:» три мелкие сцены, в которых человек это чувство не узнает. Без болезней и диагнозов. Последний слайд одна теплая фраза',
+    podachi: ['список признаков', 'сравнение', 'парадокс'], vyvod: 'carousel', bazaFormat: 'carousel' },
+
   { kod: 'p_priznanie', vid: 'post', imya: 'Пост: признание', korotko: 'Честно о том, что психологу неловко сказать вслух',
     kak: 'признание: честно говоришь то, что психологу неловко сказать вслух (о профессии или о своем взгляде, без фактов своей жизни)', podachi: ['признание', 'парадокс'], vyvod: 'post', bazaFormat: 'post' },
   { kod: 'p_razoblachenie', vid: 'post', imya: 'Пост: разоблачение', korotko: 'Разбираешь расхожую фразу или совет',
@@ -229,13 +237,15 @@ const CHASTOTA: Record<string, Chastota> = {
   p_razoblachenie: 'chasto', p_povod: 'chasto', p_portret: 'chasto', p_otvet: 'chasto',
   voprosy: 'redko', ozhidanie: 'redko', pov_assoc: 'redko', pov_scenka: 'redko', dve_zhizni: 'redko', slyshit: 'redko',
   film_bez: 'redko', film_lico: 'redko', istoriya: 'redko', sebe20: 'redko', p_paradoks: 'redko', p_antisovet: 'redko', p_voprosy: 'redko',
+  // 16.12: в прежних 42 живых каруселях одно начало только у двух, в новых у четырех авторов: пока лишь по выбору
+  karusel_nachalo: 'redko', karusel_tozhe: 'redko',
 }
 for (const f of FORMATY) f.chastota = CHASTOTA[f.kod] || 'inogda'
 // «Подбери сам» сам дает формат «редко», только если тот держится на сцене или фактах и они есть (иначе только по выбору)
 export const vAvto = (f: Format13) => f.chastota !== 'redko' || !!f.trebuet
 
-// карусели, где на слайде пара: свой разбор ответа, перепись только плохого, не на тяжелых темах
-export const KARUSELI_PAR = new Set(['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo'])
+// короткие карусели (пары и одно начало): свой разбор ответа, перепись только плохого, не на тяжелых темах
+export const KARUSELI_PAR = new Set(['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe'])
 export const formatPo = (kod: string): Format13 | undefined => FORMATY.find(f => f.kod === kod)
 export const KODY = FORMATY.map(f => f.kod)
 
@@ -310,6 +320,8 @@ const EKRAN: Record<string, { imya?: string; korotko?: string }> = {
   karusel_sovet: { imya: 'Совет и как на деле' },
   karusel_prorab: { imya: 'Простой и проработанный' },
   karusel_chuvstvo: { imya: 'Как говорю и что чувствую' },
+  karusel_nachalo: { imya: 'Одно начало' },
+  karusel_tozhe: { imya: 'Это и это тоже' },
   p_priznanie: { imya: 'Признание' },
   p_razoblachenie: { imya: 'Разбор расхожей фразы' },
   p_paradoks: { imya: 'Парадокс' },
