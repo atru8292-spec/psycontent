@@ -54,6 +54,7 @@ export const PAIRS: Record<TemplateStyle, FontPair[]> = {
   t_volna: [FR.sh, FR.m, FR.z],
   t_ramka: [FR.s, FR.z, FR.o],
   t_foto: [FR.o, FR.u, FR.z],
+  t_festony: [FR.sh, FR.z, FR.o],
   t_redakciya: [
     { label: 'Журнал', big: up(F.oswald), small: F.onest },
     { label: 'Узкий', big: up(F.robotoC), small: F.onest },

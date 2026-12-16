@@ -628,7 +628,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
   // «Выделение»: как отмечено главное слово на всех слайдах
   // у шаблонов «Фраза и ответ» рубрика и фото на обложку не рисуются: мертвых кнопок не показываем (ревью 15.12)
   const fraza = !!design && estFraza(design.style)
-  const sledVariant = !design ? 0 : !fraza ? (design.variant + 1) % VARIANTS : design.style === 't_ramka' ? (design.variant === 2 ? 0 : 2) : design.variant === 1 ? 0 : 1
+  const sledVariant = !design ? 0 : !fraza || design.style === 't_foto' ? (design.variant + 1) % VARIANTS : design.style === 't_ramka' ? (design.variant === 2 ? 0 : 2) : design.variant === 1 ? 0 : 1
   const accentChoice = design?.tunable && (
     <div className="space-y-2">
       <p className="text-sm font-semibold text-brand-text">Выделение</p>

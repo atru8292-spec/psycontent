@@ -164,6 +164,7 @@ const OLD_BASE: Record<TemplateStyle, { big: [number, number]; small: number }> 
   t_volna: { big: [112, 76], small: 60 },
   t_ramka: { big: [112, 76], small: 60 },
   t_foto: { big: [112, 76], small: 60 },
+  t_festony: { big: [112, 76], small: 60 },
   t_redakciya: { big: [116, 96], small: 52 }, t_perepiska: { big: [72, 56], small: 50 }, t_tetrad: { big: [112, 92], small: 60 },
   t_plakat: { big: [118, 80], small: 52 }, t_mono: { big: [84, 62], small: 44 }, t_premium: { big: [92, 80], small: 46 },
   t_skrapbuk: { big: [62, 52], small: 42 }, t_zapiska: { big: [88, 62], small: 46 }, t_zametki: { big: [84, 64], small: 52 },

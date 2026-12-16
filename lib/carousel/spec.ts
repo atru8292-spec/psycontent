@@ -257,7 +257,8 @@ function baseSpec(style: TemplateStyle, s: SlideLayout, total: number, c: SpecCt
     case 't_pyatna':
     case 't_volna':
     case 't_ramka':
-    case 't_foto': return {
+    case 't_foto':
+    case 't_festony': return {
       box: { x: 70, y: 136, w: 940, h: 1228, what: 'текст' },
       big: t({ family: 'Onest', weight: 700, lh: 1.14, paraGap: 0.35 }, cover ? 112 : 76, 48), small: t({ ...ONEST(), lh: 1.3 }, 60, 38),
       gap: 40, extra: 0, align: 'left', fixed: [{ x: 70, y: 58, w: 940, h: 42, what: 'ник' }],

@@ -649,7 +649,7 @@ function Premium(c: SlideCtx) {
       {PremiumDots({ c, off: onPhoto ? 'rgba(255,255,255,0.5)' : mix(pal.bg, pal.text, 0.3) })}
       <div style={{ position: 'absolute', left: 90, right: 90, bottom: 90, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: 'Manrope', fontSize: 32, color: quiet }}>
         <div style={{ display: 'flex' }}>{footOf(c)}</div>
-        <div style={{ display: 'flex' }}>{last ? '' : 'Листай дальше'}</div>
+        <div style={{ display: 'flex' }}>{''}</div>
       </div>
     </div>
   )
@@ -1351,7 +1351,8 @@ function renderStyle(c: SlideCtx): ReactElement {
     case 't_pyatna':
     case 't_volna':
     case 't_ramka':
-    case 't_foto': return Kartinka(c)
+    case 't_foto':
+    case 't_festony': return Kartinka(c)
     case 't_redakciya': return Redakciya(c)
     case 't_perepiska': return Perepiska(c)
     case 't_tetrad': return Tetrad(c)

@@ -33,7 +33,7 @@ export function suggestStyles(text: string, tone: ToneHints = {}): TemplateStyle
   if (quoteCover) add('t_perepiska')
   if (lists >= 1) add('t_zametki')
   // тон: громко и прямо, или тихо и бережно, или по-свойски тепло
-  if (hot) add('t_yarlyk', 't_plakat')
+  if (hot) add('t_yarlyk', 't_festony', 't_plakat')
   else if (calm) add('t_pyatna', 't_ramka', 't_volna')
   // длинный разбор лучше держит строгий журнал, чем рукописный шрифт
   if (longText) add('t_kartochka', 't_zametki')
