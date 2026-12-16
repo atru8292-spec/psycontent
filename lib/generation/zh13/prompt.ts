@@ -257,13 +257,15 @@ export function prompt13(a: Avtor13, z: Zadanie13): { system: string; user: stri
 const TON18: Record<string, string> = { pryamo: 'прямо, без сюсюканья', berezhno: 'бережно, по-доброму, но уверенно', ironiya: 'с иронией', obyasnyayu: 'объясняя простыми словами, как это устроено', posvoyski: 'по-свойски, на равных' }
 // у каждого формата g18 одна строка устройства, взятая у живых (13.12): «перевод» по живым rils26 DeE4fmUNIRO и r104
 // (чужая фраза, которой ранят, и резкий честный перевод подряд, без пояснений между парами)
+// манера и ползунки «Голоса» (16.12) одной строкой: раньше короткие задания ползунков не видели
+export const tonSlovami = (a: Avtor13): string => [(a.manera || []).map(k => TON18[k]).filter(Boolean).join(', '), a.ton || ''].filter(Boolean).join('; ') || 'живо, как в разговоре'
 const NAZV18: Record<string, string> = { mysl: 'монолог психолога для рилса «мысль в камеру»', perevod: 'рилс психолога «Перевожу на человеческий»' }
 const USTR18: Record<string, string> = {
   mysl: 'Добавь мнение психолога, экспертное: что с человеком от этого происходит со временем, уверенно, внутри истории, а не лекцией. Сделай так, чтобы зритель досмотрел до конца и ему очень понравилось: начало, после которого невозможно пролистать, нарастание, и ближе к концу одна фраза, которую хочется отправить другу. Около 60-75 секунд речи, это 150-180 слов.',
   perevod: 'Устройство: первая строка «Перевожу с ... на человеческий», язык придумай по теме. Дальше 4-5 чужих фраз подряд, которые человеку говорят близкие (или которые он сам себе говорит), каждая в кавычках, и сразу «Переводится как» и перевод: резкий, честный, иногда смешной до боли, тем языком, каким человек на самом деле думает, а не как объясняет психолог. Между парами никаких пояснений. В конце одна мысль специалиста, коротко. Около 60 секунд речи.',
 }
 export function prompt18(a: Avtor13, z: Zadanie13): { system: string; user: string } {
-  const ton = (a.manera || []).map(k => TON18[k]).filter(Boolean).join(', ') || 'живо, как в разговоре'
+  const ton = tonSlovami(a)
   const tema = (z.tema || '').replace(/[«»]/g, '')
   const o = (z.obrazcy || []).slice(0, 2)
   const nazv = NAZV18[z.f.kod] || NAZV18.mysl
@@ -293,7 +295,7 @@ const mat19 = (a: Avtor13, z: Zadanie13): string => {
   if (tyazhelo19(z) && (a.mat === 'mozhno' || a.mat === 'tochechno')) return 'Здесь без мата.'
   return z.mysl ? matStroka(a) : matStroka(a).replace(/ В текстах о смерти[^.]*\./u, '')
 }
-export const ktoGovorit19 = (a: Avtor13): string => `${(a.manera || []).map(k => TON18[k]).filter(Boolean).join(', ') || 'живо, как в разговоре'}, на «${a.vy ? 'вы' : 'ты'}», о себе в ${a.rod === 'm' ? 'мужском' : 'женском'} роде`
+export const ktoGovorit19 = (a: Avtor13): string => `${tonSlovami(a)}, на «${a.vy ? 'вы' : 'ты'}», о себе в ${a.rod === 'm' ? 'мужском' : 'женском'} роде`
 // Голос психолога в коротких заданиях (16.12): раньше сюда шли только манера, мат и «ты/вы», и показанные посты ничего не меняли.
 // Нужен там, где говорит сам психолог; в «Сценке», «Перевожу» и парах говорят другие люди, там только в описании под каруселью
 const SVOIM = new Set(['karusel_mysl', 'karusel_krug', 'karusel_tipy', 'karusel_tozhe'])
@@ -305,7 +307,7 @@ export const svoeBlok = (a: Avtor13): string => !a.svoe ? '' : [
 ].filter(Boolean).join('\n')
 export function prompt19(a: Avtor13, z: Zadanie13 & { mnenie?: boolean }): { system: string; user: string } {
   const zh = a.rod !== 'm'
-  const ton = (a.manera || []).map(k => TON18[k]).filter(Boolean).join(', ') || 'живо, как в разговоре'
+  const ton = tonSlovami(a)
   const tema = (z.tema || '').replace(/[«»]/g, '')
   const mat = mat19(a, z)
   const user = [

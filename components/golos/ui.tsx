@@ -77,7 +77,7 @@ export function HeadMark({ children, mark, id, htmlFor }: { children: React.Reac
 }
 
 // Строка-раскрывашка в списке (Г и Д): название, строка «что дает», статус справа, стрелка
-export function RowHead({ id, open, onToggle, title, sub, status, done }: {
+export function RowHead({ id, open, onToggle, title, sub, status, done, deystvie }: {
   id: string
   open: boolean
   onToggle: () => void
@@ -85,6 +85,7 @@ export function RowHead({ id, open, onToggle, title, sub, status, done }: {
   sub?: string
   status?: string
   done?: boolean
+  deystvie?: string // «Вставить ссылку» справа, пока не сделано и не раскрыто
 }) {
   return (
     <button type="button" id={`${id}-h`} aria-expanded={open} aria-controls={`${id}-b`} onClick={onToggle}
@@ -96,6 +97,7 @@ export function RowHead({ id, open, onToggle, title, sub, status, done }: {
         {sub && <span className="block mt-0.5 text-[14px] leading-5 text-brand-muted">{sub}</span>}
       </span>
       {status && <span className="max-sm:hidden shrink-0 mt-0.5"><Status status={status} done={done} /></span>}
+      {deystvie && !status && !open && <span className="shrink-0 text-[15px] leading-6 font-semibold text-brand-accent">{deystvie}</span>}
       <ChevronDown aria-hidden="true" className={`shrink-0 mt-0.5 w-5 h-5 text-brand-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
     </button>
   )

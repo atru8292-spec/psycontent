@@ -1,223 +1,154 @@
 'use client'
 
-// Блок В экрана «Голос»: ручки «Как писать». Каждая сохраняется сразу в onboarding_profiles (те же колонки, что
-// раньше): manera, profanity + mat_zvezdy, intensity, reader_address, author_gender, tone_formal/serious/cautious.
-// «Кто тебя читает» (audience) по решению Арины 09.12 не выводим: род читателя генератор берет из знакомства. «Сохранено» у своей ручки на 2 секунды; не сохранилось: выбор откатывается.
+// Блок «Как писать» экрана «Голос» (16.12, по выбору Арины): род, обращение, три ползунка, мат. Каждая ручка сохраняется сразу.
+// Пример не висит на экране, а всплывает под нажатой ручкой: что это значит и фраза; сам пропадает или по нажатию мимо.
+// Ползунки пишут tone_* и манеру вместе (lib/polzunki.ts). Если голос уже описан, блок свернут в одну строку.
 
-import { useRef, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { track } from '@/lib/track'
-import { MANERY, MANERA_MAX } from '@/lib/manera'
-import { TONE_POSITIONS, tonePosition, toneAxisState, type ToneAxis } from '@/lib/generation/tone'
+import { izPolozheniya, type Os, type Polozhenie } from '@/lib/polzunki'
 import { GOLOS_T } from '@/lib/golos-teksty'
-import { CARD, Chip, Choice, FOCUS, H2, HINT, HeadMark, MarkLine, useMark } from './ui'
+import { CARD, Chip, FOCUS, H2, HeadMark, MarkLine, useMark } from './ui'
 
 const T = GOLOS_T.v
 type Prof = 'no' | 'light' | 'free'
-type Intens = 'calm' | 'live' | 'hot'
 type Address = 'ty' | 'vy' | 'vy_devochki'
 type Gender = 'female' | 'male'
-export type KakPisatStart = {
-  manera: string[]
-  profanity: Prof | null
-  matZvezdy: boolean | null
-  intensity: Intens | null
-  address: Address | null
-  gender: Gender | null
-  tone: Record<ToneAxis, number>
-}
+export type KakPisatStart = { polozhenie: Polozhenie; profanity: Prof | null; address: Address | null; gender: Gender | null }
+type Primer = { gde: string; znachit: string; fraza: string; x: number }
+const PRIMER_MS = 5000
 
-export default function KakPisat({ userId, start }: { userId: string; start: KakPisatStart }) {
-  const [manera, setManera] = useState(start.manera)
-  const [maneraLimit, setManeraLimit] = useState(false)
+export default function KakPisat({ userId, start, svernut: svernutProp }: { userId: string; start: KakPisatStart; svernut: boolean }) {
+  const [x, setX] = useState(start.polozhenie)
   const [profanity, setProfanity] = useState(start.profanity)
-  const [matZvezdy, setMatZvezdy] = useState(start.matZvezdy)
-  const [intensity, setIntensity] = useState(start.intensity)
   const [address, setAddress] = useState(start.address)
   const [gender, setGender] = useState(start.gender)
-  const [tone, setTone] = useState(start.tone)
-  const [tonOpen, setTonOpen] = useState(false)
+  const [otkryt, setOtkryt] = useState<boolean | null>(null) // null: не трогали, решает svernut
+  const [svernut] = useState(svernutProp) // как открылся экран: описание может прийти позже, блок под рукой не сворачиваем
+  const open = otkryt ?? !svernut
 
-  const [mManera, setMManera] = useMark()
   const [mMat, setMMat] = useMark()
-  const [mEmo, setMEmo] = useMark()
   const [mAddr, setMAddr] = useMark()
   const [mRod, setMRod] = useMark()
   const [mTon, setMTon] = useMark()
 
-  // одно событие на ручку за заход: ползунок дергают много раз подряд
+  // всплывающий пример: один на блок
+  const [primer, setPrimer] = useState<Primer | null>(null)
+  const t = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pokazat = (p: Primer) => {
+    setPrimer(p)
+    if (t.current) clearTimeout(t.current)
+    t.current = setTimeout(() => setPrimer(null), PRIMER_MS)
+  }
+  useEffect(() => () => { if (t.current) clearTimeout(t.current) }, [])
+  useEffect(() => {
+    if (!primer) return
+    const mimo = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('[data-ruchka]')) setPrimer(null) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPrimer(null) }
+    document.addEventListener('pointerdown', mimo); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', mimo); document.removeEventListener('keydown', esc) }
+  }, [primer])
+
+  // одно событие на ручку за заход: ползунок двигают много раз подряд
   const tracked = useRef(new Set<string>())
   const nastroyka = (pole: string) => { if (!tracked.current.has(pole)) { tracked.current.add(pole); track('golos_nastroyka', { pole }) } }
 
-  // запись одной ручки: при ошибке откат и строка у этой ручки
-  // записи одной ручки идут по очереди (ревью 09.12: ползунок и быстрые нажатия ложились в базу не по порядку);
-  // итог показывает только последнее нажатие
+  // записи одной ручки идут по очереди, итог показывает только последнее нажатие; не сохранилось: выбор откатывается
   const ochered = useRef<Record<string, Promise<unknown>>>({})
   const nomer = useRef<Record<string, number>>({})
   const sohranit = (patch: Record<string, unknown>, mark: (m: { kind: 'ok' | 'err'; text: string } | null) => void, otkat: () => void, pole: string) => {
     const n = (nomer.current[pole] || 0) + 1
     nomer.current[pole] = n
     mark(null)
-    const p = (ochered.current[pole] || Promise.resolve()).then(async () => {
+    ochered.current[pole] = (ochered.current[pole] || Promise.resolve()).then(async () => {
       const { error } = await supabase.from('onboarding_profiles').update(patch).eq('user_id', userId)
       if (nomer.current[pole] !== n) return
       if (error) { otkat(); mark({ kind: 'err', text: T.neSohranilos }); return }
       mark({ kind: 'ok', text: T.sohraneno })
       nastroyka(pole)
     }).catch(() => {})
-    ochered.current[pole] = p
-    return p
+  }
+  // к чему откатывать: последнее, что точно легло в базу (а не промежуточное положение ползунка)
+  const vBaze = useRef(start.polozhenie)
+  const dvinut = (os: Os, v: 0 | 1 | 2, p: { znachit: string; fraza: string }) => {
+    const next = { ...x, [os]: v }
+    setX(next)
+    pokazat({ gde: os, ...p, x: v })
+    const bylo = vBaze.current
+    sohranit(izPolozheniya(next), m => { if (m?.kind === 'ok') vBaze.current = next; setMTon(m) }, () => setX(bylo), 'ton')
   }
 
-  const toneProfile = { ...tone, profanity, intensity }
-  const tonZnachenie = T.tonOsi.map(a => toneAxisState(a.key, toneProfile).word).filter(Boolean).join(', ') || T.tonSeredina
+  const vybor = <V extends string>(id: string, sejchas: V | null, opts: readonly { v: V; label: string; znachit: string; fraza: string }[], label: string, onPick: (v: V) => void) => (
+    <div className="mt-2.5 relative" data-ruchka>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+        {opts.map((o, i) => <Chip key={o.v} on={sejchas === o.v} onClick={() => { pokazat({ gde: id, znachit: o.znachit, fraza: o.fraza, x: i }); if (sejchas !== o.v) onPick(o.v) }}>{o.label}</Chip>)}
+      </div>
+      {primer?.gde === id && <Podskazka p={primer} />}
+    </div>
+  )
+
+  const slova = T.osi.map(o => T.slova[o.os][x[o.os]]).filter(Boolean)
+  const kratko = [...(slova.length ? slova : [T.rovno]), address === 'ty' ? T.naTy : address ? T.naVy : '', T.matKratko[profanity || 'no']].filter(Boolean).join(', ')
 
   return (
     <section aria-labelledby="golos-v-h" className={`${CARD} p-5 sm:p-6`}>
-      <h2 id="golos-v-h" className={H2}>{T.zag}</h2>
-      <p className={`mt-1 ${HINT}`}>{T.podzag}</p>
-
-      <div className="mt-5 space-y-5">
-        {/* манера, до двух */}
-        <div>
-          <HeadMark id="v-manera" mark={mManera}>{T.manera}</HeadMark>
-          <p className={`mt-0.5 ${HINT}`}>{T.maneraHint}</p>
-          <div className="mt-2.5 flex flex-wrap gap-2" role="group" aria-labelledby="v-manera">
-            {MANERY.map(m => {
-              const on = manera.includes(m.kod)
-              const off = !on && manera.length >= MANERA_MAX
-              return (
-                <Chip key={m.kod} on={on} off={off} onClick={() => {
-                  if (off) { setManeraLimit(true); return }
-                  setManeraLimit(false)
-                  const prev = manera
-                  const next = on ? manera.filter(k => k !== m.kod) : [...manera, m.kod]
-                  setManera(next)
-                  void sohranit({ manera: next }, setMManera, () => setManera(prev), 'manera')
-                }}>{m.imya}</Chip>
-              )
-            })}
-          </div>
-          <p className="mt-2 text-[14px] leading-5 text-brand-text-secondary" role="status">
-            {maneraLimit ? T.maneraLimit : manera.length ? MANERY.filter(m => manera.includes(m.kod)).map(m => <span key={m.kod} className="block">{m.imya}: «{m.primer}»</span>) : ''}
-          </p>
-        </div>
-
-        {/* мат: звездочки задает сам выбор (Иногда со звездочками, Да без), как в знакомстве */}
-        <div>
-          <HeadMark mark={mMat}>{T.mat}</HeadMark>
-          <p className={`mt-0.5 ${HINT}`}>{T.matHint}</p>
-          <div className="mt-2.5">
-            <Choice value={profanity} options={T.matVarianty} label={T.mat} onChange={v => {
-              const prev = { p: profanity, z: matZvezdy }
-              const z = v === 'light' ? true : v === 'free' ? false : null
-              setProfanity(v); setMatZvezdy(z)
-              void sohranit({ profanity: v, mat_zvezdy: z }, setMMat, () => { setProfanity(prev.p); setMatZvezdy(prev.z) }, 'mat')
-            }} />
-          </div>
-          <p className="mt-2 text-[14px] leading-5 text-brand-text-secondary">
-            {profanity === 'no' ? T.matNo : profanity === 'light' || profanity === 'free' ? ((matZvezdy ?? profanity === 'light') ? T.matZvezdy : T.matBezZvezd) : T.matPusto}
-          </p>
-        </div>
-
-        <div>
-          <HeadMark mark={mEmo}>{T.emocii}</HeadMark>
-          <div className="mt-2.5">
-            <Choice value={intensity} options={T.emociiVarianty} label={T.emocii} onChange={v => {
-              const prev = intensity
-              setIntensity(v)
-              void sohranit({ intensity: v }, setMEmo, () => setIntensity(prev), 'emocii')
-            }} />
-          </div>
-          <p className="mt-2 text-[14px] leading-5 text-brand-text-secondary">{intensity ? T.emociiPro[intensity] : T.emociiPro.pusto}</p>
-        </div>
-
-        <div>
-          <HeadMark mark={mAddr}>{T.obrashchenie}</HeadMark>
-          <div className="mt-2.5">
-            <Choice value={address} options={T.obrashchenieVarianty} label={T.obrashchenie} onChange={v => {
-              const prev = address
-              setAddress(v)
-              void sohranit({ reader_address: v }, setMAddr, () => setAddress(prev), 'obrashchenie')
-            }} />
-          </div>
-        </div>
-
-        <div>
-          <HeadMark mark={mRod}>{T.rod}</HeadMark>
-          <div className="mt-2.5">
-            <Choice value={gender} options={T.rodVarianty} label={T.rod} onChange={v => {
-              const prev = gender
-              setGender(v)
-              void sohranit({ author_gender: v }, setMRod, () => setGender(prev), 'rod')
-            }} />
-          </div>
-          {!gender && <p className="mt-2 text-[14px] leading-5 text-brand-text-secondary">{T.rodPusto}</p>}
-        </div>
-
-        {/* тон свернут: это тонкая настройка, значение видно справа */}
-        <div className="border-t border-brand-border pt-2">
-          <button type="button" onClick={() => setTonOpen(o => !o)} aria-expanded={tonOpen} aria-controls="v-ton"
-            className={`w-full min-h-11 flex items-center gap-3 text-left cursor-pointer rounded-xl ${FOCUS}`}>
-            <span className="flex-1 min-w-0">
-              <span className="block text-[15px] font-semibold text-brand-text">{T.ton}</span>
-              <span className="block text-[14px] leading-5 text-brand-muted">{tonZnachenie}</span>
-            </span>
-            <ChevronDown aria-hidden="true" className={`shrink-0 w-5 h-5 text-brand-muted transition-transform motion-reduce:transition-none ${tonOpen ? 'rotate-180' : ''}`} />
-          </button>
-          {tonOpen && (
-            <div id="v-ton" className="mt-2">
-              <ToneSteps tone={tone} profanity={profanity} intensity={intensity} onChange={(axis, v) => {
-                const prev = tone[axis]
-                setTone(t => ({ ...t, [axis]: v }))
-                void sohranit({ [axis]: v }, setMTon, () => setTone(t => ({ ...t, [axis]: prev })), 'ton')
-              }} />
-              <MarkLine mark={mTon} className="block mt-2" />
-            </div>
-          )}
-        </div>
+      <div className="flex items-start justify-between gap-3">
+        <h2 id="golos-v-h" className={`${H2} min-w-0`}>{T.zag}</h2>
+        {svernut && (
+          <button type="button" aria-expanded={open} aria-controls="golos-v-b" onClick={() => { setPrimer(null); setOtkryt(!open) }}
+            className={`shrink-0 -my-2 -mr-2 px-2 min-h-11 rounded-xl text-[15px] font-semibold text-brand-accent hover:bg-brand-soft-2 cursor-pointer ${FOCUS}`}>{open ? T.svernut : T.izmenit}</button>
+        )}
       </div>
+      {!open && <p className="mt-1 text-[16px] leading-6 text-brand-text first-letter:uppercase">{kratko}</p>}
+
+      {open && (
+        <div id="golos-v-b" className="mt-4 space-y-5">
+          <div>
+            <HeadMark mark={mRod}>{T.rod}</HeadMark>
+            {vybor('rod', gender, T.rodVarianty, T.rod, v => { const b = gender; setGender(v); sohranit({ author_gender: v }, setMRod, () => setGender(b), 'rod') })}
+          </div>
+          <div>
+            <HeadMark mark={mAddr}>{T.obrashchenie}</HeadMark>
+            {/* «На вы, иногда «девочки»» больше не предлагаем, у кого выбрано, остается как есть */}
+            {vybor('obrashchenie', address === 'vy_devochki' ? 'vy' : address, T.obrashchenieVarianty, T.obrashchenie, v => { const b = address; setAddress(v); sohranit({ reader_address: v }, setMAddr, () => setAddress(b), 'obrashchenie') })}
+          </div>
+          <div>
+            <HeadMark mark={mTon}>{T.ton}</HeadMark>
+            <div className="mt-2 space-y-3">
+              {T.osi.map(o => (
+                <div key={o.os} className="relative" data-ruchka>
+                  <div className="flex justify-between gap-3 text-[15px]">
+                    <span className={x[o.os] === 0 ? 'font-semibold text-brand-text' : 'text-brand-text-secondary'}>{o.left}</span>
+                    <span className={x[o.os] === 2 ? 'font-semibold text-brand-text' : 'text-brand-text-secondary'}>{o.right}</span>
+                  </div>
+                  <input type="range" min={0} max={2} step={1} value={x[o.os]} aria-label={`${o.left} или ${o.right}`} aria-valuetext={o.primery[x[o.os]].znachit}
+                    onChange={e => { const v = Number(e.target.value) as 0 | 1 | 2; dvinut(o.os, v, o.primery[v]) }}
+                    onClick={() => pokazat({ gde: o.os, ...o.primery[x[o.os]], x: x[o.os] })}
+                    className="block w-full h-11 cursor-pointer" style={{ accentColor: 'var(--color-brand-accent)' }} />
+                  {primer?.gde === o.os && <Podskazka p={primer} polzunok />}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <HeadMark mark={mMat}>{T.mat}</HeadMark>
+            {vybor('mat', profanity, T.matVarianty, T.mat, v => { const b = profanity; setProfanity(v); sohranit({ profanity: v, mat_zvezdy: v === 'light' ? true : v === 'free' ? false : null }, setMMat, () => setProfanity(b), 'mat') })}
+          </div>
+        </div>
+      )}
+      {!open && <MarkLine mark={mTon} />}
     </section>
   )
 }
 
-// Ползунки тона: 7 позиций (три ступени в каждую сторону и середина), как их видит модель (lib/generation/tone.ts).
-// Строка «посередине» одна над тремя; под ползунком подпись, только если он сдвинут или его перебивают мат и эмоции.
-function ToneSteps({ tone, profanity, intensity, onChange }: {
-  tone: Record<ToneAxis, number>
-  profanity: string | null
-  intensity: string | null
-  onChange: (axis: ToneAxis, v: number) => void
-}) {
-  const profile = { ...tone, profanity, intensity }
+// Подсказка под ручкой: темная, чтобы отличалась от карточек. У ползунка встает к тому краю, где бегунок
+function Podskazka({ p, polzunok }: { p: Primer; polzunok?: boolean }) {
+  const mesto = polzunok ? (p.x === 0 ? 'left-0' : p.x === 2 ? 'right-0' : 'left-1/2 -translate-x-1/2') : 'left-0'
   return (
-    <div className="space-y-4">
-      <p className={HINT}>{T.tonPodskazka}</p>
-      {T.tonOsi.map(ax => {
-        const pos = tonePosition(tone[ax.key])
-        const st = toneAxisState(ax.key, profile)
-        const podpis = st.overriddenBy === 'intensity' && st.word ? T.tonSpokoyno(st.word)
-          : st.overriddenBy === 'intensity' ? T.tonEmocii(ax.key === 'tone_cautious' ? 'прямее' : 'разговорнее')
-            : st.overriddenBy === 'profanity' ? T.tonMat
-              : st.word ? T.tonV(st.word) : ''
-        return (
-          <div key={ax.key}>
-            <div className="flex justify-between text-[13px] font-medium mb-1">
-              <span className={pos < 3 ? 'text-brand-text font-semibold' : 'text-brand-muted'}>{ax.left}</span>
-              <span className={pos > 3 ? 'text-brand-text font-semibold' : 'text-brand-muted'}>{ax.right}</span>
-            </div>
-            <input type="range" min={0} max={6} step={1} value={pos}
-              onChange={e => onChange(ax.key, TONE_POSITIONS[Number(e.target.value)])}
-              aria-label={`${ax.left} или ${ax.right}`} aria-valuetext={st.word || T.tonSeredina}
-              className="w-full h-11 cursor-pointer" style={{ accentColor: 'var(--color-brand-accent)' }} />
-            <div className="-mt-3 mb-1 flex justify-between px-[7px]" aria-hidden="true">
-              {[0, 1, 2, 3, 4, 5, 6].map(i => <span key={i} className={`rounded-full ${i === 3 ? 'w-2 h-2' : 'w-1 h-1'} ${i === pos ? 'bg-brand-accent' : 'bg-brand-border'}`} />)}
-            </div>
-            {podpis && <p className="text-[13px] leading-5 text-brand-muted">{podpis}</p>}
-          </div>
-        )
-      })}
+    <div role="status" aria-live="polite" className={`absolute z-30 top-full ${polzunok ? '-mt-1' : 'mt-2'} ${mesto} w-max max-w-[min(300px,100%)] rounded-2xl bg-brand-text px-4 py-3 text-white shadow-lg pointer-events-none`}>
+      <p className="text-[15px] leading-5 font-semibold">{p.znachit}</p>
+      <p className="mt-1 text-[15px] leading-[21px] text-brand-on-dark">«{p.fraza}»</p>
     </div>
   )
 }

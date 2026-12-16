@@ -1,13 +1,10 @@
 'use client'
 
-// Блок Д экрана «Голос»: факты для текстов, две строки-раскрывашки, сохранение кнопкой (липкая над нижним меню,
-// появляется при несохраненных изменениях). Колонки те же, что раньше: disclosure, story_bank, position_text,
-// character_text. «Как к тебе записаться» по решению Арины 09.12 ведет в «Профиль в Instagram»
-// (/dashboard/osnova/profil?shag=2): booking_info, first_session_info и кодовое слово тут не показываются и не
-// пишутся, данные в базе остаются.
+// Блок «О тебе» экрана «Голос»: истории и что о себе можно (сохранение кнопкой, липкая над нижним меню при несохраненном) и
+// «Фразы, которые ты повторяешь клиентам» (16.12 переехали сюда). Колонки те же: disclosure, story_bank, position_text,
+// character_text. Как записаться, живет в «Профиле в Instagram» (/dashboard/osnova/profil), отсюда строку убрали.
 
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import { Check, Loader2, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import VoiceTextarea from '@/components/VoiceTextarea'
@@ -15,6 +12,7 @@ import { BTN_S, BTN_T } from '@/components/make/zh13/knopki'
 import { GOLOS_T } from '@/lib/golos-teksty'
 import { useDashboardMe } from '@/lib/dashboard-me'
 import { CARD, Choice, FIELD, FOCUS, H2, HINT, LABEL, RowHead } from './ui'
+import { ShagBody, type Shagi } from './Shagi'
 
 const T = GOLOS_T.d
 type Story = { text: string; level: 'personal' | 'work' | 'practice' }
@@ -43,7 +41,7 @@ const snimok = (f: FaktyStart) => JSON.stringify({
   p: f.position.trim(), c: f.character.trim(),
 })
 
-export default function Fakty({ userId, start }: { userId: string; start: FaktyStart }) {
+export default function Fakty({ userId, start, s }: { userId: string; start: FaktyStart; s: Shagi }) {
   const [open, setOpen] = useState<'o' | 'z' | null>(null)
   const { typing } = useDashboardMe() // поле в фокусе: нижнее меню уехало, панель встает к самому низу
   const [f, setF] = useState<FaktyStart>(start)
@@ -150,11 +148,12 @@ export default function Fakty({ userId, start }: { userId: string; start: FaktyS
         </div>
 
         <div>
-          <RowHead id="d-z" open={open === 'z'} onToggle={() => setOpen(o => (o === 'z' ? null : 'z'))} title={T.zapis} />
+          <RowHead id="d-z" open={open === 'z'} onToggle={() => setOpen(o => (o === 'z' ? null : 'z'))} title={GOLOS_T.g.povtor.zag}
+            status={s.sdelano.includes('povtor') ? GOLOS_T.b.sdelano : undefined} done={s.sdelano.includes('povtor')} />
           {open === 'z' && (
             <div id="d-z-b" role="region" aria-labelledby="d-z-h" className="pb-5">
-              <p className="text-[15px] leading-6 text-brand-text">{T.zapisPro}</p>
-              <Link href="/dashboard/osnova/profil?shag=2" className={`mt-3 ${BTN_S} w-full sm:w-auto`}>{T.zapisSsylka}</Link>
+              <p className="mb-3 text-[14px] leading-5 text-brand-muted">{GOLOS_T.g.povtor.dast}</p>
+              <ShagBody id="povtor" s={s} glavnaya={false} />
             </div>
           )}
         </div>

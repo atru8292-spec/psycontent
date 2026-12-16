@@ -541,8 +541,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   }
   const { emocii: _e, ton: _t, ...avtorBezTona } = avtor0
   // тяжелая тема (утрата, насилие, болезнь): шутки и мат психолога сюда не несем (ревью 16.12)
-  const rech = smert || tyazhelo19({ tema, mysl, primery, smert }) || opyt('bezgolosa') ? null : svoeIz(profile, n + sdvig)
-  const avtor: Avtor13 = { ...(smert ? avtorBezTona : avtor0), ...(popravki ? { popravki } : {}), ...(frazy.length ? { frazy } : {}), ...(rech ? { svoe: rech } : {}) }
+  const tyazhko = smert || tyazhelo19({ tema, mysl, primery, smert })
+  const rech = tyazhko || opyt('bezgolosa') ? null : svoeIz(profile, n + sdvig)
+  const avtor: Avtor13 = { ...(tyazhko ? avtorBezTona : avtor0), ...(popravki ? { popravki } : {}), ...(frazy.length ? { frazy } : {}), ...(rech ? { svoe: rech } : {}) }
   const nedavnieObr = new Set<string>(rows.slice(0, 3).flatMap(r => r.z.obrazcy || []))
   // образцы и живой кусок по кругу со своим сдвигом у каждого психолога (27.11): от одного n у всех новых выходили одни и те же
   const g15Klyuch = `${userId}|${tema || mysl || ''}|${f.kod}`

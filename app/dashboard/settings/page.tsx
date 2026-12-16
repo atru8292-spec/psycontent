@@ -179,7 +179,7 @@ export default function SettingsPage() {
             {desk ? (
               <div className="space-y-4">
                 <Card id="voice" title="Голос" status={voiceStatus} action={<Link href="/dashboard/voice?from=nastroyki" className={BTN_SM}>Открыть</Link>}>
-                  <p className="mt-2.5 text-sm leading-5 text-brand-text">Здесь можно сказать по-своему или показать свои посты.</p>
+                  <p className="mt-2.5 text-sm leading-5 text-brand-text">Здесь можно выбрать, как звучат тексты, и показать свои посты.</p>
                   {!newPipe && (
                     <div id="archetype" className="scroll-mt-20 mt-4 pt-4 border-t border-brand-border">
                       <ArchetypeBlock profile={profile} sel={sel} onTest={() => router.push('/onboarding/archetype')} />

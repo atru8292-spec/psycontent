@@ -1,9 +1,7 @@
 'use client'
 
-// Блок Г экрана «Голос»: еще способы показать голос, одна карточка со строками, раскрывается одна строка.
-// Разбор Instagram (переход сразу), Telegram-канал (POST /api/voice-import), свои посты (POST /api/voice-core
-// с samples), шаги лесенки, которые сейчас не в блоке Б, и «Что ты чаще всего повторяешь клиентам» (по решению
-// Арины 09.12 только тут, не в лесенке). Ошибки под кнопкой своей строки.
+// Блок «Покажи, как ты пишешь» экрана «Голос» (16.12): Instagram (переход сразу), Telegram (POST /api/voice-import), свои посты
+// (POST /api/voice-core с samples), минута голосом. Раскрывается одна строка, подсказка внутри нее. Ошибки под кнопкой своей строки.
 
 import { useState } from 'react'
 import Link from 'next/link'
@@ -12,7 +10,7 @@ import { BTN_S, BTN_T } from '@/components/make/zh13/knopki'
 import { track } from '@/lib/track'
 import { GOLOS_T, importErrorText } from '@/lib/golos-teksty'
 import { CARD, FIELD, FOCUS, H2, NOTE, RowHead } from './ui'
-import { LESENKA, ShagBody, type ShagId, type Shagi } from './Shagi'
+import { ShagBody, type Shagi } from './Shagi'
 import type { Heard, Insta } from './tipy'
 
 const T = GOLOS_T.g
@@ -79,7 +77,7 @@ export default function EshcheSposoby({ s, insta, heard, onPereSobrano }: {
     }
   }
 
-  const shagiVSpiske: ShagId[] = [...LESENKA.filter(id => id !== s.tekushiy), 'povtor']
+  const rechDone = s.sdelano.includes('rech'), rech = GOLOS_T.b.shagi.rech
   const instaStatus = !insta?.vklyuchen ? '' : insta.uchten ? T.insta.uchten : insta.idet && !insta.gotov ? T.insta.idet : insta.gotov ? T.insta.gotov : T.insta.net
 
   return (
@@ -93,19 +91,19 @@ export default function EshcheSposoby({ s, insta, heard, onPereSobrano }: {
             className={`flex items-start gap-3 py-4 ${FOCUS}`}>
             <span className="flex-1 min-w-0">
               <span className="block text-[16px] leading-6 font-semibold text-brand-text">{T.insta.zag}</span>
-              {instaStatus && <span className={`mt-0.5 inline-flex items-center gap-1 text-[13px] leading-5 ${insta.uchten ? 'text-brand-text font-medium' : 'text-brand-muted'}`}>
-                {insta.uchten && <Check className="w-3.5 h-3.5 text-brand-accent" aria-hidden="true" />}{instaStatus}</span>}
-              <span className="block mt-0.5 text-[14px] leading-5 text-brand-muted">{T.insta.dast}</span>
             </span>
+            <span className={`shrink-0 inline-flex items-center gap-1 ${insta.uchten ? 'mt-0.5 text-[13px] leading-5 text-brand-text font-medium' : insta.gotov || insta.idet ? 'mt-0.5 text-[13px] leading-5 text-brand-muted' : 'text-[15px] leading-6 font-semibold text-brand-accent'}`}>
+              {insta.uchten && <Check className="w-3.5 h-3.5 text-brand-accent" aria-hidden="true" />}{instaStatus}</span>
             <ChevronRight aria-hidden="true" className="shrink-0 mt-0.5 w-5 h-5 text-brand-muted" />
           </Link>
         )}
 
         <div>
-          <RowHead id="g-tg" open={open === 'tg'} onToggle={() => toggle('tg')} title={T.tg.zag} sub={T.tg.dast}
+          <RowHead id="g-tg" open={open === 'tg'} onToggle={() => toggle('tg')} title={T.tg.zag} deystvie={T.tg.deystvie}
             status={prochitan ? T.tg.prochitan : undefined} done={prochitan} />
           {open === 'tg' && (
             <div id="g-tg-b" role="region" aria-labelledby="g-tg-h" className="pb-5">
+              <p className="mb-2 text-[14px] leading-5 text-brand-muted">{T.tg.dast}</p>
               <label htmlFor="g-tg-url" className="sr-only">{T.tg.metka}</label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input id="g-tg-url" value={tgVal} onChange={e => setTg(e.target.value)} placeholder={T.tg.placeholder} inputMode="url" autoCapitalize="off" autoCorrect="off" className={`${FIELD} min-w-0`} />
@@ -119,10 +117,11 @@ export default function EshcheSposoby({ s, insta, heard, onPereSobrano }: {
         </div>
 
         <div>
-          <RowHead id="g-posty" open={open === 'posty'} onToggle={() => toggle('posty')} title={T.posty.zag} sub={T.posty.dast}
+          <RowHead id="g-posty" open={open === 'posty'} onToggle={() => toggle('posty')} title={T.posty.zag} deystvie={T.posty.deystvie}
             status={postyProchitany ? T.posty.prochitany : undefined} done={postyProchitany} />
           {open === 'posty' && (
             <div id="g-posty-b" role="region" aria-labelledby="g-posty-h" className="pb-5 space-y-3">
+              <p className="text-[14px] leading-5 text-brand-muted">{T.posty.dast}</p>
               {texts.map((t, i) => (
                 <div key={i} className="relative">
                   <label htmlFor={`g-post-${i}`} className="sr-only">{T.posty.post(i + 1)}</label>
@@ -152,22 +151,16 @@ export default function EshcheSposoby({ s, insta, heard, onPereSobrano }: {
           )}
         </div>
 
-        {shagiVSpiske.map(id => {
-          const done = s.sdelano.includes(id)
-          const shag = id === 'povtor' ? { zag: T.povtor.zag, dast: T.povtor.dast, vopros: '' } : GOLOS_T.b.shagi[id]
-          return (
-            <div key={id}>
-              <RowHead id={`g-${id}`} open={open === id} onToggle={() => toggle(id)} title={shag.zag} sub={shag.dast}
-                status={done ? GOLOS_T.b.sdelano : undefined} done={done} />
-              {open === id && (
-                <div id={`g-${id}-b`} role="region" aria-labelledby={`g-${id}-h`} className="pb-5">
-                  {shag.vopros && <p className="mb-3 text-[15px] leading-6 text-brand-text">{shag.vopros}</p>}
-                  <ShagBody id={id} s={s} glavnaya={false} />
-                </div>
-              )}
+        <div>
+          <RowHead id="g-rech" open={open === 'rech'} onToggle={() => toggle('rech')} title={rech.zag} deystvie={rech.deystvie}
+            status={rechDone ? GOLOS_T.b.sdelano : undefined} done={rechDone} />
+          {open === 'rech' && (
+            <div id="g-rech-b" role="region" aria-labelledby="g-rech-h" className="pb-5">
+              <p className="mb-3 text-[15px] leading-6 text-brand-text">{rech.vopros}</p>
+              <ShagBody id="rech" s={s} glavnaya={false} />
             </div>
-          )
-        })}
+          )}
+        </div>
       </div>
     </section>
   )

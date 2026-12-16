@@ -1,11 +1,9 @@
 'use client'
 
-// Блок А экрана «Голос»: как сейчас звучат тексты (описание из GET /api/voice-core), метка точности, словечки,
-// «Что поменялось» (voice_change_line, раньше нигде не показывалось), из чего собрано и «Похоже на тебя?»
-// (поправка уходит в /api/voice-core/feedback, как было).
+// Блок «Ты пишешь так» экрана «Голос»: описание речи (GET /api/voice-core), словечки, «Что поменялось» и «Похоже на тебя?»
+// (поправка уходит в /api/voice-core/feedback). Показывается, только когда описание есть или собирается (16.12).
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { Check, Loader2 } from 'lucide-react'
 import { GOLOS_T } from '@/lib/golos-teksty'
 import { CARD, FIELD, FOCUS, H2, NOTE } from './ui'
@@ -16,7 +14,6 @@ const PILL = `min-h-11 px-4 rounded-full border text-[15px] text-brand-text hove
 const PILL_OFF = `${PILL} border-brand-border bg-white font-medium`
 const BTN_S = `min-h-11 px-4 rounded-xl border border-brand-border bg-brand-card text-[15px] font-semibold text-brand-text hover:bg-brand-soft-2 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${FOCUS}`
 
-const den = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
 
 export default function KakZvuchat({ heard, heardErr, onReload, sostoyanie, flash, insta }: {
   heard: Heard | null
@@ -33,7 +30,6 @@ export default function KakZvuchat({ heard, heardErr, onReload, sostoyanie, flas
   const [err, setErr] = useState(false)
 
   const summary = heard?.summary || ''
-  const tochnost = !summary ? T.tochnost.znakomstvo : (heard?.samplesCount || 0) >= 2 ? T.tochnost.tochno : T.tochnost.primerno
   const instaUchten = !!insta?.vklyuchen && insta.uchten
   const instaIdet = !!insta?.vklyuchen && insta.idet && !insta.gotov
   const sobiraetsya = sostoyanie === 'sobiraetsya' || sostoyanie === 'sobiraetsyaInsta'
@@ -55,23 +51,11 @@ export default function KakZvuchat({ heard, heardErr, onReload, sostoyanie, flas
     if (!ok) { setVerdict('sent'); setNote('') }
   }
 
-  const izChego: React.ReactNode[] = []
-  if (instaUchten) izChego.push(<>{T.instaUchten}{insta?.gotov && <>{' · '}<Link href="/dashboard/razbor" className={`font-semibold text-brand-accent underline underline-offset-2 rounded ${FOCUS}`}>{T.otkrytRazbor}</Link></>}
-    <span className="block text-brand-muted">{T.instaUchtenPro}</span></>)
-  else if (instaIdet) izChego.push(T.instaIdet)
-  if (heard?.tgChannel) izChego.push(T.tgKanal(heard.tgChannel))
-  // число образцов и дата одной строкой
-  const sobrano = [heard && heard.samplesCount > 0 ? T.obrazcov(heard.samplesCount) : '', heard?.updatedAt ? T.obnovleno(den(heard.updatedAt)) : ''].filter(Boolean).join(' · ')
-  if (sobrano) izChego.push(sobrano)
-
   const dlinnyy = summary.length > 260
 
   return (
     <section id="golos-a" aria-labelledby="golos-a-h" className={`${CARD} p-5 sm:p-6 scroll-mt-20`}>
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-        <h2 id="golos-a-h" className={`${H2} min-w-0`}>{T.zag}</h2>
-        <span className="shrink-0 rounded-full border border-brand-border px-3 py-1 text-[13px] leading-4 text-brand-muted">{tochnost}</span>
-      </div>
+      <h2 id="golos-a-h" className={H2}>{T.zag}</h2>
 
       {/* описание или правда о том, почему его нет */}
       <div className="mt-3" aria-live="polite">
@@ -118,15 +102,6 @@ export default function KakZvuchat({ heard, heardErr, onReload, sostoyanie, flas
         <div className={`mt-4 rounded-2xl bg-brand-soft-2 border px-4 py-3 transition-colors duration-500 motion-reduce:transition-none ${flash ? 'border-brand-text' : 'border-brand-border-soft'}`}>
           <p className="text-[14px] font-semibold text-brand-text">{T.chtoPomenyalos}</p>
           <p className="mt-0.5 text-[15px] leading-6 text-brand-text">{heard.changeLine}</p>
-        </div>
-      )}
-
-      {izChego.length > 0 && (
-        <div className="mt-4 pt-4 border-t border-brand-border">
-          <p className="text-[14px] font-semibold text-brand-text">{T.izChego}</p>
-          <ul className="mt-1.5 space-y-1">
-            {izChego.map((x, i) => <li key={i} className="text-[14px] leading-5 text-brand-text-secondary break-words">{x}</li>)}
-          </ul>
         </div>
       )}
 

@@ -1,25 +1,23 @@
 'use client'
 
-// Экран «Голос» (/dashboard/voice), переверстан по спецификации designer-psycont 09.12 (утверждена Ариной).
-// Задача экрана: дать сервису еще немного живой речи и увидеть, что это изменило; для пришедших из «Настроек»
-// быстро найти ручку (мат, эмоции, ты/вы). Откуда пришли: ?from=tekst|glavnaya|nastroyki.
-// Блоки (components/golos/*): А «Как сейчас звучат твои тексты», Б «Следующий шаг» (единственная зеленая кнопка),
-// В «Как писать» (сохраняется сразу), Г «Еще способы показать голос», Д «Факты для текстов» (сохранение кнопкой).
-// API не менялся: те же колонки onboarding_profiles и роуты /api/voice-core, /api/voice-events, /api/voice-import,
-// /api/voice-core/feedback, /api/voice-transcribe. Строки экрана только в lib/golos-teksty.ts (GOLOS_T).
+// Экран «Голос» (/dashboard/voice), упрощен 16.12 по выбору Арины (прежний был в четыре прокрутки). Откуда пришли: ?from=tekst|glavnaya|nastroyki.
+// Блоки (components/golos/*): «Ты пишешь так» (только когда описание есть или собирается), «Как писать» (род, ты/вы, три ползунка, мат;
+// сохраняется сразу, пример всплывает по нажатию), «Покажи, как ты пишешь», «О тебе» (сохранение кнопкой).
+// Роуты: /api/voice-core, /api/voice-events, /api/voice-import, /api/voice-core/feedback, /api/voice-transcribe. Строки экрана
+// только в lib/golos-teksty.ts (GOLOS_T).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useFeatureOpen } from '@/lib/analytics/hooks'
-import { maneraIz } from '@/lib/manera'
+import { polozhenieIz } from '@/lib/polzunki'
 import { GOLOS_T } from '@/lib/golos-teksty'
 import KakZvuchat from '@/components/golos/KakZvuchat'
 import KakPisat, { type KakPisatStart } from '@/components/golos/KakPisat'
 import EshcheSposoby from '@/components/golos/EshcheSposoby'
-import Fakty, { readExtra, type FaktyStart } from '@/components/golos/Fakty'
-import { SleduyushchiyShag, ShagiSheet, useShagi } from '@/components/golos/Shagi'
+import Fakty, { type FaktyStart } from '@/components/golos/Fakty'
+import { ShagiSheet, useShagi } from '@/components/golos/Shagi'
 import { CARD, FOCUS, reduceMotion } from '@/components/golos/ui'
 import type { From, Heard, Insta, Sostoyanie } from '@/components/golos/tipy'
 
@@ -82,16 +80,11 @@ export default function VoicePage() {
     // ошибка чтения не равна «нет профиля»: не делаем вид, что ничего не настроено (баг 6)
     if (error) { console.warn('voice profile:', error.code || 'read'); setStatus('error'); return }
     if (!p) { router.replace('/onboarding/express'); return }
-    const ex = readExtra(p)
     setPisat({
-      manera: maneraIz(p.manera),
+      polozhenie: polozhenieIz(p),
       profanity: p.profanity ?? null,
-      matZvezdy: ex.zvezdy,
-      intensity: p.intensity ?? null,
       address: p.reader_address ?? null,
       gender: p.author_gender === 'male' || p.author_gender === 'female' ? p.author_gender : null,
-      // ?? 50, не || 50: ноль это валидный край «очень разговорно»
-      tone: { tone_formal: p.tone_formal ?? 50, tone_serious: p.tone_serious ?? 50, tone_cautious: p.tone_cautious ?? 50 },
     })
     setFakty({
       disclosure: p.disclosure ?? null,
@@ -160,21 +153,7 @@ export default function VoicePage() {
       .finally(() => setSostoyanie(s => (s === 'sobiraetsyaInsta' ? 'idle' : s)))
   }, [status, userId, insta, heard, loadHeard])
 
-  // липкий блок «Как писать»: top 24 px, а если блок выше окна, отрицательный top, чтобы он доезжал до низа
-  const pravo = useRef<HTMLDivElement>(null)
-  const [stickyTop, setStickyTop] = useState(24)
-  useEffect(() => {
-    const el = pravo.current
-    if (!el) return
-    const calc = () => setStickyTop(Math.min(24, window.innerHeight - el.offsetHeight - 24))
-    calc()
-    const ro = new ResizeObserver(calc)
-    ro.observe(el)
-    window.addEventListener('resize', calc)
-    return () => { ro.disconnect(); window.removeEventListener('resize', calc) }
-  }, [status])
-
-  const s = useShagi({ uid: userId, from, hasSummary: !!heard?.summary, hasCore: !!heard?.updatedAt, onZapisano: zhdat })
+  const s = useShagi({ uid: userId, hasSummary: !!heard?.summary, hasCore: !!heard?.updatedAt, onZapisano: zhdat })
 
   const nazad = from === 'tekst'
     ? <button type="button" onClick={() => (window.history.length > 1 ? router.back() : router.push('/dashboard/make'))} className={BACK}><ArrowLeft className="w-4 h-4" aria-hidden="true" />{GOLOS_T.nazadTekst}</button>
@@ -183,18 +162,15 @@ export default function VoicePage() {
       : <button type="button" onClick={() => router.push('/dashboard/settings')} className={BACK}><ArrowLeft className="w-4 h-4" aria-hidden="true" />{GOLOS_T.nazadNastroyki}</button>
 
   return (
-    <div className="max-w-[1104px] mx-auto px-4 sm:px-6 lg:px-12 pt-4 lg:pt-10 pb-6">
+    <div className="max-w-[728px] mx-auto px-4 sm:px-6 pt-4 lg:pt-10 pb-6">
       {nazad}
       <h1 className="mt-2 text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold text-brand-text">{GOLOS_T.h1}</h1>
-      <p className="mt-1 max-w-[680px] text-[15px] leading-[22px] text-brand-text-secondary">{GOLOS_T.podzag}</p>
+      {from === 'tekst' && <p className="mt-1 text-[15px] leading-[22px] text-brand-text-secondary">{GOLOS_T.izTeksta}</p>}
 
       {status === 'loading' && (
-        <div className="mt-5 lg:mt-7 grid lg:grid-cols-[minmax(0,1fr)_360px] gap-6 lg:gap-x-10" aria-busy="true">
-          <div className="space-y-6 min-w-0">
-            <div className="h-48 rounded-[20px] bg-brand-soft-2 animate-pulse motion-reduce:animate-none" />
-            <div className="h-56 rounded-[20px] bg-brand-soft-2 animate-pulse motion-reduce:animate-none" />
-          </div>
-          <div className="hidden lg:block h-96 rounded-[20px] bg-brand-soft-2 animate-pulse motion-reduce:animate-none" />
+        <div className="mt-5 lg:mt-7 space-y-6" aria-busy="true">
+          <div className="h-96 rounded-[20px] bg-brand-soft-2 animate-pulse motion-reduce:animate-none" />
+          <div className="h-56 rounded-[20px] bg-brand-soft-2 animate-pulse motion-reduce:animate-none" />
         </div>
       )}
 
@@ -207,25 +183,15 @@ export default function VoicePage() {
 
       {status === 'ready' && userId && pisat && fakty && (
         <>
-          <div className="mt-5 lg:mt-7 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto_auto_auto_1fr] gap-y-6 lg:gap-x-10 items-start">
-            <div className="min-w-0 lg:max-w-[680px] lg:col-start-1 lg:row-start-1">
+          <div className="mt-5 lg:mt-7 space-y-6">
+            {(heard?.summary || heardErr || sostoyanie !== 'idle') && (
               <KakZvuchat heard={heard} heardErr={heardErr} onReload={() => { void loadHeard() }} sostoyanie={sostoyanie} flash={flash} insta={insta} />
-            </div>
-            <div className="min-w-0 lg:max-w-[680px] lg:col-start-1 lg:row-start-2">
-              <SleduyushchiyShag s={s} from={from} />
-            </div>
-            {/* на компьютере ручки справа и не уезжают; если выше окна, липнут низом (stickyTop), без прокрутки внутри */}
-            <div ref={pravo} style={{ top: stickyTop }} className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-5 lg:self-start lg:sticky">
-              <KakPisat userId={userId} start={pisat} />
-            </div>
-            <div className="min-w-0 lg:max-w-[680px] lg:col-start-1 lg:row-start-3">
-              <EshcheSposoby s={s} insta={insta} heard={heard} onPereSobrano={pereSobrano} />
-            </div>
-            <div className="min-w-0 lg:max-w-[680px] lg:col-start-1 lg:row-start-4">
-              <Fakty userId={userId} start={fakty} />
-            </div>
+            )}
+            <KakPisat userId={userId} start={pisat} svernut={!!heard?.summary && from !== 'tekst'} />
+            <EshcheSposoby s={s} insta={insta} heard={heard} onPereSobrano={pereSobrano} />
+            <Fakty userId={userId} start={fakty} s={s} />
           </div>
-          <p className="mt-8 text-[13px] leading-5 text-brand-muted text-center lg:text-left">{GOLOS_T.privatnost}</p>
+          <p className="mt-8 text-[13px] leading-5 text-brand-muted text-center">{GOLOS_T.privatnost}</p>
           <ShagiSheet s={s} />
         </>
       )}
