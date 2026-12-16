@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { track } from '@/lib/track'
 import { polozhenieIz, sdvinut, type Os, type Ton } from '@/lib/polzunki'
-import { frazaM, GOLOS_T } from '@/lib/golos-teksty'
+import { GOLOS_T } from '@/lib/golos-teksty'
 import { CARD, Chip, FOCUS, H2, HeadMark, useMark } from './ui'
 
 const T = GOLOS_T.v
@@ -80,18 +80,20 @@ export default function KakPisat({ userId, start, svernut: svernutProp }: { user
       nastroyka(pole)
     }).catch(() => {})
   }
-  const dvinut = (os: Os, v: 0 | 1 | 2, p: { znachit: string; fraza: string }) => {
+  // фраза говорит с читателем так, как выбрано выше: на ты или на вы
+  const frazaDlya = (p: { fraza: string; vy?: string }) => (p.vy && address && address !== 'ty' ? p.vy : p.fraza)
+  const dvinut = (os: Os, v: 0 | 1 | 2, p: { znachit: string; fraza: string; vy?: string }) => {
     const next = sdvinut(ton, os, v)
     setTon(next)
-    pokazat({ gde: os, znachit: p.znachit, fraza: gender === 'male' ? frazaM(p.fraza) : p.fraza, x: v })
+    pokazat({ gde: os, znachit: p.znachit, fraza: frazaDlya(p), x: v })
     // «Эмоции» с экрана убраны: старый выбор сбрасываем, иначе невидимая настройка спорит с ползунком
     sohranit('ton', { ...next, intensity: null }, { ton: next }, setMTon)
   }
 
-  const vybor = <V extends string>(id: string, sejchas: V | null, opts: readonly { v: V; label: string; znachit: string; fraza: string }[], label: string, onPick: (v: V) => void, vsegda = false) => (
+  const vybor = <V extends string>(id: string, sejchas: V | null, opts: readonly { v: V; label: string; znachit: string; fraza: string; vy?: string }[], label: string, onPick: (v: V) => void, vsegda = false) => (
     <div className="mt-2.5 relative" data-ruchka>
       <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
-        {opts.map((o, i) => <Chip key={o.v} on={sejchas === o.v} onClick={() => { pokazat({ gde: id, znachit: o.znachit, fraza: id === 'mat' && gender === 'male' ? frazaM(o.fraza) : o.fraza, x: i }); if (vsegda || sejchas !== o.v) onPick(o.v) }}>{o.label}</Chip>)}
+        {opts.map((o, i) => <Chip key={o.v} on={sejchas === o.v} onClick={() => { pokazat({ gde: id, znachit: o.znachit, fraza: frazaDlya(o), x: i }); if (vsegda || sejchas !== o.v) onPick(o.v) }}>{o.label}</Chip>)}
       </div>
       {primer?.gde === id && <Podskazka p={primer} zakryt={() => setPrimer(null)} />}
     </div>
@@ -134,7 +136,7 @@ export default function KakPisat({ userId, start, svernut: svernutProp }: { user
                   </div>
                   <input type="range" min={0} max={2} step={1} value={x[o.os]} aria-label={`${levo(o)} или ${o.right}`} aria-valuetext={o.primery[x[o.os]].znachit}
                     onChange={e => { const v = Number(e.target.value) as 0 | 1 | 2; dvinut(o.os, v, o.primery[v]) }}
-                    onClick={() => pokazat({ gde: o.os, znachit: o.primery[x[o.os]].znachit, fraza: gender === 'male' ? frazaM(o.primery[x[o.os]].fraza) : o.primery[x[o.os]].fraza, x: x[o.os] })}
+                    onClick={() => pokazat({ gde: o.os, znachit: o.primery[x[o.os]].znachit, fraza: frazaDlya(o.primery[x[o.os]]), x: x[o.os] })}
                     className="block w-full h-11 cursor-pointer" style={{ accentColor: 'var(--color-brand-accent)' }} />
                   {primer?.gde === o.os && <Podskazka p={primer} polzunok zakryt={() => setPrimer(null)} />}
                 </div>
@@ -153,7 +155,7 @@ export default function KakPisat({ userId, start, svernut: svernutProp }: { user
   )
 }
 
-// Подсказка под ручкой: одна и та же фраза «я устала», ниже коротко, что это значит. Небольшая, бледно-сиреневая, без выделений (Арина 16.12).
+// Подсказка под ручкой: фраза про одно и то же, «ты устала», ниже коротко, что это значит. Небольшая, бледно-сиреневая, без выделений (Арина 16.12).
 // Хвостик смотрит на бегунок или нажатую кнопку. Нажатие закрывает ее, а не уходит насквозь на соседний ползунок.
 // Вслух ее читает постоянная строка в блоке
 const SHIRINA = 270, BEGUNOK = 8 // половина бегунка: у краев он не доходит до конца полосы
