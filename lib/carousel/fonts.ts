@@ -18,6 +18,7 @@ const FILES: Record<TemplateStyle, [string, string, 400 | 600 | 700][]> = {
   t_pyatna: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_volna: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_ramka: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
+  t_foto: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_redakciya: [['Oswald', 'Oswald_700Bold.ttf', 700], ['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_premium: [['Cormorant Garamond', 'CormorantGaramond_600SemiBold.ttf', 600], ['Manrope', 'Manrope_400Regular.ttf', 400], ['Manrope', 'Manrope_600SemiBold.ttf', 600]],
   t_skrapbuk: [['Unbounded', 'Unbounded_700Bold.ttf', 700], ['PT Mono', 'PTMono_400Regular.ttf', 400]],

@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   const branding = await loadBranding(db, user.id)
   const images = await loadImages(db, branding, d.style, d.options)
   try {
-    const png = await renderPng({ kartinki: await loadKartinki(db, user.id, d.style, slide), style: d.style, slide, total: d.layout.length, colors: d.colors, variant: d.variant, decor: d.decor, long: isLongCarousel(d.layout), all: d.layout, fontPair: d.font_pair, opts: d.options, branding, images })
+    const png = await renderPng({ kartinki: await loadKartinki(db, user.id, d.style, slide, d.layout), style: d.style, slide, total: d.layout.length, colors: d.colors, variant: d.variant, decor: d.decor, long: isLongCarousel(d.layout), all: d.layout, fontPair: d.font_pair, opts: d.options, branding, images })
     return new NextResponse(png, {
       headers: {
         'Content-Type': 'image/png',

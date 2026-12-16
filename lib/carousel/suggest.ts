@@ -28,6 +28,7 @@ export function suggestStyles(text: string, tone: ToneHints = {}): TemplateStyle
   if (dialog) add('t_perepiska', 't_stikery')
   // две колонки: половины показывают разницу сильнее всего
   if (body.some(b => /^(?:Простой|Как говорю):/m.test(b))) add('t_poloviny', 't_soobshchenie', 't_kartochka')
+  if (body.some(b => /^Это [^:\n]{2,40}:/.test(b))) add('t_poloviny', 't_volna', 't_kartochka')
   if (pairs >= 2) add('t_galochka', 't_poloviny', 't_soobshchenie')
   if (quoteCover) add('t_perepiska')
   if (lists >= 1) add('t_zametki')

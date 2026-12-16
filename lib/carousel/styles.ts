@@ -8,9 +8,9 @@ export type TemplateStyle =
   | 't_tetrad' | 't_perepiska' | 't_plakat' | 't_mono'
   | 't_zametki' | 't_stikery' | 't_citata' | 't_slovar' | 't_doska' | 't_vozduh'
   | 't_galochka' | 't_soobshchenie' | 't_poloviny' | 't_bloknot' | 't_yarlyk' | 't_kartochka'
-  | 't_pyatna' | 't_volna' | 't_ramka'
+  | 't_pyatna' | 't_volna' | 't_ramka' | 't_foto'
 export const TEMPLATE_STYLES: TemplateStyle[] = [
-  't_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka',
+  't_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka', 't_foto',
   't_redakciya', 't_perepiska', 't_zametki', 't_plakat',
   't_tetrad', 't_stikery', 't_citata', 't_slovar',
   't_premium', 't_mono', 't_doska', 't_vozduh',
@@ -35,9 +35,9 @@ export type StyleMeta = {
 }
 
 // Что предлагаем выбрать (решение Арины 15.12): остальные были почти двойниками. Из кода их не убираем: на них сохранены карусели
-export const VYBOR_STILEY: TemplateStyle[] = ['t_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka', 't_perepiska', 't_zametki', 't_stikery', 't_plakat', 't_premium']
+export const VYBOR_STILEY: TemplateStyle[] = ['t_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka', 't_foto', 't_perepiska', 't_zametki', 't_stikery', 't_plakat', 't_premium']
 // Семейство «Фраза и ответ» (kartinka.tsx): своя геометрия, место под свое фото на любом слайде, две колонки
-export const FRAZA_STILI: TemplateStyle[] = ['t_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka']
+export const FRAZA_STILI: TemplateStyle[] = ['t_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka', 't_foto']
 export const estFraza = (s: string): boolean => (FRAZA_STILI as string[]).includes(s)
 
 export const STYLES: Record<TemplateStyle, StyleMeta> = {
@@ -103,6 +103,14 @@ export const STYLES: Record<TemplateStyle, StyleMeta> = {
     photoRule: 'нет, фото на слайд ставит автор', photos: 'none',
     limits: { big: 110, coverBig: 90, small: 300 },
     forIntents: ['podderzhka', 'razreshenie', 'uznavanie'],
+  },
+  // фото на весь слайд: 12 из 25 залетевших каруселей психологов (разбор 15.12, _знания/karuseli)
+  t_foto: {
+    id: 't_foto', label: 'Фото', hint: 'Твое фото на весь слайд, поверх крупный текст',
+    palette: { bg: '#2E2A27', text: '#FFFFFF', accent: '#F2C14E' }, bigMaxWords: 14,
+    photoRule: 'да, фото автора на весь слайд', photos: 'optional',
+    limits: { big: 110, coverBig: 90, small: 300 },
+    forIntents: ['uznavanie', 'podderzhka', 'razreshenie'],
   },
   t_redakciya: {
     id: 't_redakciya', label: 'Редакция', hint: 'Крупно, как журнал. Для объяснений и разборов',

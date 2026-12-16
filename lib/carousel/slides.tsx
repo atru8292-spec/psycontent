@@ -1350,7 +1350,8 @@ function renderStyle(c: SlideCtx): ReactElement {
     case 't_kartochka':
     case 't_pyatna':
     case 't_volna':
-    case 't_ramka': return Kartinka(c)
+    case 't_ramka':
+    case 't_foto': return Kartinka(c)
     case 't_redakciya': return Redakciya(c)
     case 't_perepiska': return Perepiska(c)
     case 't_tetrad': return Tetrad(c)

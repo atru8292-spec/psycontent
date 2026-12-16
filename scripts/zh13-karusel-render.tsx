@@ -15,9 +15,9 @@ async function main() {
   const { slides } = parseCarouselText(D[k].gotovo || ochistit13(paryNaSlaydy(D[k].raw)))
   fs.mkdirSync(out, { recursive: true })
   for (const style of process.argv[5].split(',') as any[]) {
-    const fonts = await fontsFor(style), layout = fallbackLayout(slides, style), { pal } = resolvePalette(style, process.env.PAL ? JSON.parse(process.env.PAL) : null)
+    const fonts = await fontsFor(style), layout = fallbackLayout(slides, style).map(x => ({ ...x, accent: D[k].akc?.[x.n] || x.accent })), { pal } = resolvePalette(style, process.env.PAL ? JSON.parse(process.env.PAL) : null)
     for (const s of layout) {
-      const el = renderSlide({ style, slide: s, total: layout.length, pal, handle: 'olga.psy', name: 'Ольга', about: 'Психолог', signature: true, fontPair: Number(process.env.SHRIFT || 0), opts: undefined, avatar: null, photos: [], paper: img('paper.jpg'), chalk: img('doska.jpg'), variant: Number(process.argv[6] || 0), decor: 'none', long: layout.some((x: any) => (x.small || '').length > 160), all: layout } as any)
+      const el = renderSlide({ style, slide: s, total: layout.length, pal, handle: 'olga.psy', name: 'Ольга', about: 'Психолог', signature: true, fontPair: Number(process.env.SHRIFT || 0), opts: undefined, avatar: null, photos: (process.env.FOTO || '').split(',').filter(Boolean).map(f => `data:image/jpeg;base64,${fs.readFileSync(f).toString('base64')}`), paper: img('paper.jpg'), chalk: img('doska.jpg'), variant: Number(process.argv[6] || 0), decor: 'none', long: layout.some((x: any) => (x.small || '').length > 160), all: layout } as any)
       fs.writeFileSync(`${out}/${style}-${s.n}.png`, Buffer.from(await new ImageResponse(el, { width: W, height: H, fonts: fonts as any }).arrayBuffer()))
     }
     console.log(style, layout.map(x => x.role).join())

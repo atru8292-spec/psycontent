@@ -109,7 +109,7 @@ export async function photoDataUrl(db: SupabaseClient, path: string): Promise<st
 }
 
 export async function loadImages(db: SupabaseClient, b: Branding, style: TemplateStyle, opts?: DesignOptions) {
-  const needPhotos = style === 't_premium' || style === 't_skrapbuk' || !!opts?.coverPhoto
+  const needPhotos = style === 't_premium' || style === 't_skrapbuk' || style === 't_foto' || !!opts?.coverPhoto
   const [photos, avatar, paper, chalk] = await Promise.all([
     needPhotos ? Promise.all(b.photoPaths.map(p => photoDataUrl(db, p))) : Promise.resolve([]),
     b.avatarPath ? photoDataUrl(db, b.avatarPath) : Promise.resolve(null), // аватар нужен финалу «кто я» в любом стиле
@@ -120,8 +120,14 @@ export async function loadImages(db: SupabaseClient, b: Branding, style: Templat
 }
 
 // Своя картинка слайда: только из папки этого человека
-export async function loadKartinki(db: SupabaseClient, userId: string, style: TemplateStyle, slide: SlideLayout): Promise<{ l: string | null; r: string | null } | null> {
-  if (!estFraza(style) || !slide.pic) return null
+export async function loadKartinki(db: SupabaseClient, userId: string, style: TemplateStyle, slide: SlideLayout, all?: SlideLayout[]): Promise<{ l: string | null; r: string | null } | null> {
+  if (!estFraza(style)) return null
+  if (style === 't_foto' && !slide.pic?.l) {
+    // одно фото на всю карусель: ближайшее до этого слайда, нет его, первое после
+    const s = [...(all || [])].filter(x => x.pic?.l).sort((a, b) => (a.n <= slide.n ? 0 : 1) - (b.n <= slide.n ? 0 : 1) || Math.abs(a.n - slide.n) - Math.abs(b.n - slide.n))[0]
+    return s && svoyaKartinka(userId, s.pic?.l) ? { l: await photoDataUrl(db, s.pic!.l as string), r: null } : null
+  }
+  if (!slide.pic) return null
   const svoya = (p?: string | null) => (svoyaKartinka(userId, p) ? photoDataUrl(db, p) : Promise.resolve(null))
   const [l, r] = await Promise.all([svoya(slide.pic.l), svoya(slide.pic.r)])
   return { l, r }
