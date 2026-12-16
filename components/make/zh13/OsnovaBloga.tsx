@@ -23,6 +23,8 @@ type Zapis = { kak: 'direct' | 'tg' | 'link' | 'net'; adres?: string }
 const post = (body: Record<string, unknown>) =>
   fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
 
+const izProfilya = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('iz') === 'profil'
+
 export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
   const router = useRouter()
   const [plan, setPlan] = useState<PlanDannye | null>(null)
@@ -95,6 +97,8 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
     if (!j?.ok) { setSave('osh'); return }
     setSave('')
     setPlan(p => (p ? { ...p, osnova: { ...(p.osnova || {}), bol: fraza } } as PlanDannye : p))
+    // пришла из «Профиля в Instagram» (17.12): фраза была нужна для шапки, сразу обратно к вопросам
+    if (izProfilya()) { router.push('/dashboard/osnova/profil'); return }
     setGotovo({ segodnya: j.segodnya, dalshe: j.dalshe || [] })
   }
   const os = plan?.osnova
@@ -126,7 +130,7 @@ export default function OsnovaBloga({ izSegodnya }: { izSegodnya: boolean }) {
   return (
     <div className="overflow-x-clip">
       <div className="px-4 pt-3 lg:px-12 lg:pt-11 pb-6 xl:max-w-[752px]">
-        <Link href={izSegodnya ? '/dashboard/make' : '/dashboard/content-plan'} aria-label="Назад" className="-ml-2 inline-flex w-11 h-11 items-center justify-center rounded-xl text-brand-text-secondary hover:bg-brand-soft-2">
+        <Link href={izSegodnya ? '/dashboard/make' : izProfilya() ? '/dashboard/osnova/profil' : '/dashboard/content-plan'} aria-label="Назад" className="-ml-2 inline-flex w-11 h-11 items-center justify-center rounded-xl text-brand-text-secondary hover:bg-brand-soft-2">
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <h1 className="mt-1 text-[26px] leading-8 lg:text-[32px] lg:leading-10 font-semibold tracking-[-0.3px] text-brand-text">{OSNOVA_T.zag}</h1>

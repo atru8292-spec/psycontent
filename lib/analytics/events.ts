@@ -80,6 +80,7 @@ export const EVENTS = {
   pack_save: ['krug', 'n', 'via'],                   // сервер/клиент: сохранила круг (via zip|share)
   pack_offer: [],                                    // клиент: полоска «Профиль в Instagram» под «Сегодня»
   pack_step_done: ['shag'],                          // сервер: отметила шаг профиля (shapka|terapiya|obomne|zakrep)
+  pack_line_pick: ['n'],                             // сервер: выбрала первую строку шапки, n номер варианта (17.12)
   pack_style_change: [],                             // сервер: сменила стиль профиля
   rubrika_pick: ['kod'],                             // сервер: взяла рубрику (kod net: отказалась)
   plan_click: ['plan', 'where'],                     // клиент: нажала на тариф (where: tariffs, settings_trial, settings_zero, settings_renew, settings_ended, pay_screen)

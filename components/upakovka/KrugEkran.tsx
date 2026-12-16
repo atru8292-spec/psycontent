@@ -34,6 +34,7 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
   const [v, setV] = useState('')
   const [dlinno, setDlinno] = useState<boolean[]>([])
   const [err, setErr] = useState(false)
+  const [stil, setStil] = useState('')
   const [i, setI] = useState(0)
   const [pravka, setPravka] = useState<Story | null>(null)
   const [busy, setBusy] = useState(false)
@@ -49,7 +50,7 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
   const zagruzit = useCallback(() => fetch('/api/upakovka').then(r => (r.ok ? r.json() : Promise.reject())).then(j => {
     const s = j?.krugi?.[krug] as Story[] | undefined
     if (!s?.length) { setErr(true); return }
-    setSt(s); setV(String(j.versiya || '')); setDlinno(j?.dlinno?.[krug] || []); setErr(false); setI(x => Math.min(x, s.length - 1))
+    setStil(String(j.stil || '')); setSt(s); setV(String(j.versiya || '')); setDlinno(j?.dlinno?.[krug] || []); setErr(false); setI(x => Math.min(x, s.length - 1))
   }).catch(() => setErr(true)), [krug])
   useEffect(() => { zagruzit(); setShare(mozhnoShare()) }, [zagruzit])
 
@@ -77,6 +78,14 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
     if (!j?.ok) { setOsh(true); return }
     setPravleny(p => new Set(p).add(i)); setPravka(null); zagruzit()
   }
+  const smenitStil = async (style: string) => {
+    if (style === stil || busy) return
+    const bylo = stil
+    setStil(style); setBusy(true); setOsh(false)
+    const r = await post({ action: 'stil', style })
+    setBusy(false)
+    if (r && r.ok) zagruzit(); else { setStil(bylo); setOsh(true) }
+  }
   const gotovoVylozheno = async () => {
     await post({ action: 'otmetka', shag: krug, v: true })
     window.location.href = '/dashboard/osnova/profil'
@@ -100,6 +109,12 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
         <Link href="/dashboard/osnova/profil" aria-label={UPAK_T.nazad} className="-ml-2 inline-flex w-11 h-11 items-center justify-center rounded-xl text-brand-text-secondary hover:bg-brand-soft-2"><ArrowLeft className="w-5 h-5" /></Link>
         <h1 className="mt-1 text-[26px] leading-8 font-semibold tracking-[-0.3px] text-brand-text">{UPAK_T.krugi[krug]}</h1>
 
+        <div role="radiogroup" aria-label={UPAK_T.stil} className="mt-3 flex flex-wrap gap-2">
+          {UPAK_T.stili.map(x => (
+            <button key={x.v} type="button" role="radio" aria-checked={stil === x.v} onClick={() => smenitStil(x.v)}
+              className={`min-h-11 px-4 rounded-full border-[1.5px] text-[15px] font-semibold text-brand-text cursor-pointer ${stil === x.v ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border'}`}>{x.imya}</button>
+          ))}
+        </div>
         {/* лента миниатюр и обложка */}
         <div className="mt-4 flex gap-2 overflow-x-auto snap-x snap-mandatory pb-2 min-w-0" role="tablist" aria-label={UPAK_T.krugi[krug]}>
           {st.map((_, n) => (
@@ -120,6 +135,7 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
           <img key={`${i}-${v}`} src={pngUrl(krug, i + 1, v)} alt={`Сторис ${i + 1}: ${s.zag || ''}`} width={1080} height={1920} className="h-[40dvh] lg:h-[52dvh] aspect-[9/16] w-auto max-w-full object-contain rounded-2xl border border-brand-border bg-brand-soft-2" />
           <div className="mt-2 flex flex-wrap justify-center gap-x-3">
             <button type="button" onClick={() => { setPravka({ ...s }); setOsh(false) }} className={TIHO}>{UPAK_T.pravit}</button>
+            <Link href={`/dashboard/osnova/profil?shag=${krug}`} className={TIHO}>{UPAK_T.otvetyKruga}</Link>
             {st.length > 2 && i > 0 && <button type="button" disabled={busy} onClick={() => deystvie('ubrat')} className={TIHO}>{UPAK_T.ubrat}</button>}
             {pravleny.has(i) && <button type="button" disabled={busy} onClick={() => { deystvie('zanovo'); setPravleny(p => { const n = new Set(p); n.delete(i); return n }) }} className={TIHO}>{UPAK_T.vernut}</button>}
           </div>

@@ -1,6 +1,6 @@
 // Упаковка профиля без базы и без модели: npx tsx scripts/test-upakovka.ts
 import assert from 'node:assert/strict'
-import { upakovkaIz, sobratTerapiyu, sobratObomne, sobratShapku, storisKakBylo, type Fakty, type TekstyModeli } from '../lib/upakovka/sborka'
+import { upakovkaIz, pervyeStroki, sobratTerapiyu, sobratObomne, sobratShapku, storisKakBylo, type Fakty, type TekstyModeli } from '../lib/upakovka/sborka'
 import { neVlezaet } from '../lib/stories/render'
 import { proverenyeTeksty } from '../lib/upakovka/upakovka-ai'
 
@@ -73,6 +73,24 @@ ok('ревью 02.12: без выдуманных фактов, поля по р
   // длинная сторис видна, обычная нет
   assert.equal(neVlezaet({ rol: 'spisok', zag: 'С чем приходят', punkty: T.sChem }, 't_zametki'), false)
   assert.equal(neVlezaet({ rol: 'spisok', zag: 'С чем приходят', punkty: Array(5).fill('очень длинный пункт про то, что со мной происходит каждый вечер, когда я одна') }, 't_zametki'), true)
+})
+
+ok('17.12: первая строка на выбор, запись внутри шапки, «Как я работаю» только ее словами', () => {
+  const t = { ...T, pervye: ['каждый вечер прокручиваешь разговоры?', 'Для тех, кто ждет неприятностей'] }
+  assert.deepEqual(pervyeStroki('для тех, кто ждет неприятностей.', t), ['Для тех, кто ждет неприятностей', 'Каждый вечер прокручиваешь разговоры?'])
+  assert.equal(pervyeStroki('для тех, кто ' + 'очень '.repeat(15) + 'устал', t)[0], T.bolKoroche, 'длинная фраза заменяется короткой')
+  for (const [z, s] of [[{ kak: 'link' }, 'Запись по ссылке ниже'], [{ kak: 'tg' }, 'Запись в Telegram, ссылка ниже'], [{ kak: 'tg', adres: '@anna' }, 'Запись в Telegram: @anna'], [{ kak: 'net' }, '']] as const) {
+    const bio = sobratShapku({}, T, z as any).bio
+    assert.ok(!/в шапке/.test(bio)); assert.ok(s ? bio.endsWith(s) : bio === T.bolKoroche, bio)
+  }
+  assert.ok(sobratShapku({ stazh: '5-10' }, T, undefined, 'Моя строка').bio.startsWith('Моя строка\n5+'))
+  const d = sobratShapku({ stazh: '5-10', gde: 'oba', gorod: 'Санкт-Петербург' }, T, { kak: 'tg', adres: '@anna_psy_online' } as any, 'Д'.repeat(70))
+  assert.equal(d.neVoshlo, true); assert.ok(!/практики/.test(d.bio))
+  assert.equal(sobratObomne({ imya: 'Анна' }, T).some(s => s.zag === 'Как я работаю'), false)
+  assert.equal(sobratObomne({ metod: 'Говорим про то, что болит' }, T).find(s => s.zag === 'Как я работаю')!.tekst, 'Говорим про то, что болит')
+  const u = upakovkaIz({ teksty: t, pervaya: 'Моя строка', sprosheno: { terapiya: true, obomne: 'x' } })
+  assert.equal(u.teksty!.pervye!.length, 2); assert.equal(u.pervaya, 'Моя строка'); assert.deepEqual(u.sprosheno, { terapiya: true })
+  assert.equal(upakovkaIz({ teksty: T }).teksty!.pervye, undefined)
 })
 
 console.log(`все ${n} проверок упаковки прошли`)

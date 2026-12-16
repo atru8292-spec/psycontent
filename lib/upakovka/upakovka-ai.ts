@@ -30,12 +30,12 @@ export async function napisatUpakovku(o: { bol: string; grani: string[]; metod?:
     `Верни JSON:
 - tema: 2-3 слова для поиска в Instagram, с чем работает, как ищут люди («тревога, отношения»), без терминов.
 - bolKoroche: фраза «для кого» короче, до 60 знаков, с того же смысла, начинается с «для» или «Психолог для».
+- pervye: две первые строки описания профиля, по которым человек узнает себя, до 65 знаков каждая, про тех же людей. Первая: короткий вопрос к нему о том, что он делает или чувствует. Вторая: кто это, через один узнаваемый бытовой момент. Из ситуаций выше, простыми словами.
 - sChem: 4 фразы, как клиенты сами говорят о себе на первой встрече, от первого лица, до 7 слов каждая, разные ситуации из списка выше своими словами («Прокручиваю разговор весь вечер»).
-- kakRabotayu: 2-3 предложения от первого лица, как проходит работа, простыми словами, без названия метода и терминов${o.metod ? ', опираясь на слова психолога' : ''}, до 220 знаков.
 - vstrecha: 3 коротких шага первой встречи, к читателю на «${vy ? 'вы' : 'ты'}», до 6 слов каждый, без обещаний («Знакомимся и говорим, что беспокоит»).
 - sKem: 3 строки, с кем психолог работает, по поведению, до 8 слов каждая, без диагнозов.`,
     'Нельзя: «не X, а Y», диагнозы и термины, обещания результата, «навсегда», «гарантия», «лучший», тире, буква ё, восклицательные знаки.',
-    'Ответ только JSON: {"tema":"","bolKoroche":"","sChem":[],"kakRabotayu":"","vstrecha":[],"sKem":[]}',
+    'Ответ только JSON: {"tema":"","bolKoroche":"","pervye":[],"sChem":[],"vstrecha":[],"sKem":[]}',
   ].filter(Boolean).join('\n\n')
   try {
     const r = await callJson<any>({ system: SYSTEM, user, effort: 'low', verbosity: 'low', maxTokens: 1500, timeoutMs: 30000, userId: o.userId, operation: 'upakovka', knownNames: o.knownNames })
@@ -62,6 +62,7 @@ export function proverenyeTeksty(r: any): TekstyModeli | null {
     sChem: spisok(r.sChem, 70, 4, vKavychkah),
     kakRabotayu: kak && !plohaya(kak) && !TERMINY.test(kak) ? kak : '',
     vstrecha: spisok(r.vstrecha, 60, 3),
+    pervye: spisok(r.pervye, 70, 2),
     sKem: spisok(r.sKem, 70, 3),
   }
   return t.sChem.length || t.vstrecha.length || t.kakRabotayu ? t : null

@@ -9,7 +9,7 @@ import { izmenitPlan, planV2 } from '@/lib/kontent-plan/db'
 import { hranimoeIz, type Hranimoe } from '@/lib/kontent-plan/plan'
 import { loadBranding } from '@/lib/carousel/server'
 import { isTemplateStyle } from '@/lib/carousel/styles'
-import { SHAGI, sobratObomne, sobratShapku, sobratTerapiyu, storisKakBylo, upakovkaIz, type Krug, type Upakovka } from '@/lib/upakovka/sborka'
+import { SHAGI, sobratObomne, sobratShapku, pervyeStroki, sobratTerapiyu, storisKakBylo, upakovkaIz, zamenitPervuyu, type Krug, type Upakovka } from '@/lib/upakovka/sborka'
 import { neVlezaet } from '@/lib/stories/render'
 import { napisatUpakovku } from '@/lib/upakovka/upakovka-ai'
 import { stilDlya, versiyaOformleniya } from '@/lib/upakovka/server'
@@ -23,9 +23,29 @@ function mozhno(userId: string): boolean {
   vyzovy.set(userId, [...x, t]); return true
 }
 
+// стаж и место встреч из «Профиля практики»: не спрашиваем второй раз, только просим проверить. «1-3 года» не берем: неоднозначно
+function izPraktiki(p: any): { stazh?: string; gde?: string } {
+  const e = String(p?.experience || ''), fm = (Array.isArray(p?.formats) ? p.formats : []).join(' ')
+  const stazh = /меньше|до\s*(?:1|год)/iu.test(e) ? 'do2' : /^3\s*[-–]\s*5/u.test(e) ? '2-5' : /^5\s*[-–]\s*10/u.test(e) ? '5-10' : /^(?:10|больше 10|более 10)/iu.test(e) ? '10+' : undefined
+  const on = /онлайн/iu.test(fm), ochno = /очно|кабинет/iu.test(fm)
+  const gde = on && ochno ? 'oba' : on ? 'online' : ochno ? 'gorod' : undefined
+  return { ...(stazh ? { stazh } : {}), ...(gde ? { gde } : {}) }
+}
+// первая строка: выбранная, если она еще есть среди вариантов, иначе первый вариант
+const pervayaDlya = (u: Upakovka, h: Hranimoe): string => {
+  if (!u.teksty) return ''
+  const v = pervyeStroki(h.osnova?.bol || '', u.teksty)
+  return u.pervaya && v.includes(u.pervaya) ? u.pervaya : v[0] || ''
+}
+const shapkaZanovo = (u: Upakovka, h: Hranimoe): Upakovka['shapka'] => {
+  const { imya, bio } = sobratShapku(u.fakty || {}, u.teksty!, h.osnova?.zapis, pervayaDlya(u, h))
+  return { imya, bio }
+}
+
 async function sostoyanie(userId: string) {
   const db = getSupabaseAdmin()
-  const [r, b] = await Promise.all([db.from('content_plans').select('plan').eq('user_id', userId).maybeSingle(), loadBranding(db, userId)])
+  const [r, b, p] = await Promise.all([db.from('content_plans').select('plan').eq('user_id', userId).maybeSingle(), loadBranding(db, userId),
+    db.from('onboarding_profiles').select('experience, formats').eq('user_id', userId).maybeSingle()])
   if (r.error) throw new Error(`upakovka_read ${errTag(r.error)}`)
   const h = hranimoeIz(r.data?.plan)
   const u = h.upakovka || {}
@@ -33,7 +53,12 @@ async function sostoyanie(userId: string) {
   return {
     h, u, b,
     view: {
-      v2: true, bol: h.osnova?.bol || null, zapis: h.osnova?.zapis || null, imyaProfilya: b.fullName,
+      v2: true, bol: h.osnova?.bol || null, zapis: h.osnova?.zapis || null, imyaProfilya: b.fullName, izPraktiki: izPraktiki(p.data),
+      // первые строки на выбор; выбрана та, что сейчас стоит в шапке
+      pervye: u.teksty && u.shapka ? pervyeStroki(h.osnova?.bol || '', u.teksty) : [],
+      // стаж и место не поместились рядом с выбранной строкой (считаем по тем же правилам, что сборка)
+      neVoshlo: !!u.teksty && !u.shapkaRuchnaya && !!sobratShapku(u.fakty || {}, u.teksty, h.osnova?.zapis, pervayaDlya(u, h)).neVoshlo,
+      shapkaRuchnaya: !!u.shapkaRuchnaya, sprosheno: u.sprosheno || {},
       fakty: u.fakty || null, shapka: u.shapka || null, gotovo: u.gotovo || {}, krugi: u.krugi || {}, versiya: versiyaOformleniya(b, u), pravki: !!u.pravki,
       stil: stil.style, foto: !!b.avatarPath, sobrano: !!u.krugi?.terapiya?.length,
       // какие сторис не влезают в безопасную зону даже на минимальном кегле
@@ -66,7 +91,7 @@ export async function POST(req: NextRequest) {
       // факты проходят upakovkaIz (длины, допустимые значения); пропущенное просто не попадает в сторис
       // versiya растет: от имени зависит буква на обложке «Обо мне» (ревью 02.12)
       const ok = await izmenit(uid, u => ({ ...u, fakty: upakovkaIz({ fakty: body.fakty }).fakty || {}, versiya: (u.versiya || 0) + 1 }))
-      if (ok) serverTrack(uid, 'pack_facts_done', { skipped: Object.keys(upakovkaIz({ fakty: body.fakty }).fakty || {}).length < 6 })
+      if (ok) serverTrack(uid, 'pack_facts_done', { skipped: Object.keys(upakovkaIz({ fakty: body.fakty }).fakty || {}).length < 4 })
       return NextResponse.json({ ok })
     }
     if (body?.action === 'sobrat') {
@@ -85,10 +110,51 @@ export async function POST(req: NextRequest) {
         const b2 = h.osnova?.bol || bol, z2 = h.osnova?.zapis
         return {
           ...u, teksty: t, krugi: { terapiya: sobratTerapiyu(u.fakty || {}, t, b2, z2), obomne: sobratObomne(u.fakty || {}, t, z2) },
-          shapka: u.shapkaRuchnaya && u.shapka ? u.shapka : sobratShapku(u.fakty || {}, t, z2), versiya: (u.versiya || 0) + 1, pravki: false,
+          shapka: u.shapkaRuchnaya && u.shapka ? u.shapka : shapkaZanovo({ ...u, teksty: t }, h), versiya: (u.versiya || 0) + 1, pravki: false,
         }
       })
       if (!ok) return NextResponse.json({ error: 'server_error' }, { status: 500 })
+      return NextResponse.json((await sostoyanie(uid)).view)
+    }
+    // новые ответы без модели (17.12): факты в шапку и сторис ставит код. krug: только этот круг; иначе шапка (bezShapki: ее
+    // правили руками, не трогаем) и оба круга, если сторис не правили: имя и место встреч стоят и там
+    if (body?.action === 'peresobrat') {
+      const k: Krug | null = KRUGI.includes(body?.krug) ? body.krug : null
+      let est = false
+      const ok = await izmenit(uid, (u, h) => {
+        est = !!u.teksty
+        if (!u.teksty) return u
+        const z2 = h.osnova?.zapis, v = (u.versiya || 0) + 1
+        if (!k) return {
+          ...u, versiya: v, ...(body.bezShapki === true ? {} : { shapka: shapkaZanovo(u, h), shapkaRuchnaya: false }),
+          ...(u.pravki ? {} : { krugi: { terapiya: sobratTerapiyu(u.fakty || {}, u.teksty, h.osnova?.bol || '', z2), obomne: sobratObomne(u.fakty || {}, u.teksty, z2) } }),
+        }
+        const st = k === 'terapiya' ? sobratTerapiyu(u.fakty || {}, u.teksty, h.osnova?.bol || '', z2) : sobratObomne(u.fakty || {}, u.teksty, z2)
+        return { ...u, krugi: { ...u.krugi, [k]: st }, sprosheno: { ...(u.sprosheno || {}), [k]: true }, versiya: v }
+      })
+      if (!ok || !est) return NextResponse.json({ error: est ? 'server_error' : 'net_tekstov' }, { status: est ? 500 : 409 })
+      return NextResponse.json((await sostoyanie(uid)).view)
+    }
+    // «Пропустить» у вопросов круга: больше не спрашиваем
+    if (body?.action === 'sprosheno' && KRUGI.includes(body?.krug)) {
+      return NextResponse.json({ ok: await izmenit(uid, u => ({ ...u, sprosheno: { ...(u.sprosheno || {}), [body.krug as Krug]: true } })) })
+    }
+    // выбор первой строки: номер варианта с сервера, чужой текст не принимаем
+    if (body?.action === 'pervaya' && Number.isInteger(body?.n)) {
+      let dlinno = false, est = false
+      const ok = await izmenit(uid, (u, h) => {
+        dlinno = est = false
+        const v = u.teksty ? pervyeStroki(h.osnova?.bol || '', u.teksty)[body.n] : undefined
+        if (!v || !u.shapka) return u
+        est = true
+        if (!u.shapkaRuchnaya) return { ...u, pervaya: v, shapka: shapkaZanovo({ ...u, pervaya: v }, h) }
+        const bio = zamenitPervuyu(u.shapka.bio, v)
+        if (!bio) { dlinno = true; return u }
+        return { ...u, pervaya: v, shapka: { ...u.shapka, bio } }
+      })
+      if (dlinno) return NextResponse.json({ error: 'dlinno' }, { status: 409 })
+      if (!ok || !est) return NextResponse.json({ error: 'server_error' }, { status: 500 })
+      serverTrack(uid, 'pack_line_pick', { n: body.n })
       return NextResponse.json((await sostoyanie(uid)).view)
     }
     const krug: Krug | null = KRUGI.includes(body?.krug) ? body.krug : null
