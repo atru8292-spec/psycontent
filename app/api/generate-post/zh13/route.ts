@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
   // бронь материала (canConsume) отпускается в finally на любом исходе; после списания ее уже нет
   try {
     const knownNames = profile.full_name ? [String(profile.full_name)] : []
-    const it = await napisat(db, userId, profile, { formatKod: kod, mysl: slot ? null : mysl, tema: topic, fromPostId: slot ? null : fromPostId, slot: slot?.id || null, stroka: slot?.stroka || null, rubrika }, knownNames, { t0 })
+    const it = await napisat(db, userId, profile, { formatKod: kod, mysl: slot ? null : mysl, tema: topic, fromPostId: slot ? null : fromPostId, slot: slot?.id || null, stroka: slot?.stroka || null, rubrika, priglashenie: !!prigl }, knownNames, { t0 })
     // пустой текст (модель прислала только «Как снять» или «Речь: нет»): не сохраняем и не списываем
     if (!it.rez.glavnoe.trim()) throw new Error('zh13_empty')
     // строка приглашения кодом в конец подписи (у поста абзацем), после всех проверок: ее не переписывают и не режут
@@ -155,6 +155,7 @@ export async function POST(req: NextRequest) {
       glavnoe: it.rez.glavnoe, podpis: it.rez.podpis, nadpis: it.rez.nadpis, kakSnyat: it.rez.kakSnyat,
       podoydet: it.rez.podoydet.map(p => ({ ...p, imya: formatPo(p.kod)?.imya || p.kod })),
       tema: it.meta.tema, mysl: it.meta.mysl, text: it.rez.tekst, zamenaS: it.meta.zamenaS || null,
+      ...(it.meta.predstavlenie ? { oTebe: true } : {}),
       ...(bezBystroy({ ...it.meta, vid: it.f.vid, glavnoe: it.rez.glavnoe, podpis: it.rez.podpis }) ? { bezBystroy: true } : {}),
     })
   } catch (e: any) {
@@ -222,6 +223,7 @@ function otvet(row: any) {
     ...(typeof m.pravka === 'string' && m.pravka !== m.glavnoe ? { edited: m.pravka } : {}),
     // быстрая правка (09.12): можно вернуть, как было до нее
     ...(typeof m.dopravki === 'string' ? { vernut: true } : {}),
+    ...(m.predstavlenie && m.podpis ? { oTebe: true } : {}),
     ...(bezBystroy(m) ? { bezBystroy: true } : {}),
   }
 }

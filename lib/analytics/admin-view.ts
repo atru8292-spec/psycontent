@@ -167,6 +167,8 @@ export function timelineLine(t: TimelineItem): { text: string; kind: TimelineKin
     case 'feature_open': return { text: `открыла «${FEATURE_RU[String(p.feature)] || p.feature}»`, kind: 'other' }
     case 'golos_dal': return { text: `голос: ${GOLOS_SPOSOB_RU[String(p.sposob)] || p.sposob}${p.place === 'shag' ? ' (следующий шаг)' : ''}`, kind: 'other' }
     case 'golos_nastroyka': return { text: `голос: поменяла «${GOLOS_POLE_RU[String(p.pole)] || p.pole}»`, kind: 'other' }
+    case 'o_tebe_sohr': return { text: `о себе: заполнила «${({ skolko: 'сколько о себе', stroka: 'строка о себе', stroka_net: 'добавлять ли строку', ne_beru: 'с кем не работает', istorii: 'истории' } as Record<string, string>)[String(p.pole)] || p.pole}»`, kind: 'other' }
+    case 'o_tebe_tekst': return { text: 'пишет текст из своей истории', kind: 'other' }
     default: return { text: t.event, kind: 'other' }
   }
 }

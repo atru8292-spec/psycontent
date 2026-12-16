@@ -2,7 +2,7 @@
 
 // Экран «Голос» (/dashboard/voice), упрощен 16.12 по выбору Арины (прежний был в четыре прокрутки). Откуда пришли: ?from=tekst|glavnaya|nastroyki.
 // Блоки (components/golos/*): «Ты пишешь так» (только когда описание есть или собирается), «Как писать» (род, ты/вы, три ползунка, мат;
-// сохраняется сразу, пример всплывает по нажатию), «Покажи, как ты пишешь», «О тебе» (сохранение кнопкой).
+// сохраняется сразу, пример всплывает по нажатию), «Покажи, как ты пишешь», «О тебе» (OTebe.tsx, сохранение кнопкой).
 // Роуты: /api/voice-core, /api/voice-events, /api/voice-import, /api/voice-core/feedback, /api/voice-transcribe. Строки экрана
 // только в lib/golos-teksty.ts (GOLOS_T).
 
@@ -13,10 +13,11 @@ import { supabase } from '@/lib/supabase'
 import { useFeatureOpen } from '@/lib/analytics/hooks'
 import { tonIz } from '@/lib/polzunki'
 import { GOLOS_T } from '@/lib/golos-teksty'
+import { snimaetVideo } from '@/lib/o-tebe'
 import KakZvuchat from '@/components/golos/KakZvuchat'
 import KakPisat, { type KakPisatStart } from '@/components/golos/KakPisat'
 import EshcheSposoby from '@/components/golos/EshcheSposoby'
-import Fakty, { type FaktyStart } from '@/components/golos/Fakty'
+import OTebe, { type OTebeStart } from '@/components/golos/OTebe'
 import { ShagiSheet, useShagi } from '@/components/golos/Shagi'
 import { CARD, FOCUS, reduceMotion } from '@/components/golos/ui'
 import type { From, Heard, Insta, Sostoyanie } from '@/components/golos/tipy'
@@ -39,7 +40,7 @@ export default function VoicePage() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [userId, setUserId] = useState<string | null>(null)
   const [pisat, setPisat] = useState<KakPisatStart | null>(null)
-  const [fakty, setFakty] = useState<FaktyStart | null>(null)
+  const [oTebe, setOTebe] = useState<OTebeStart | null>(null)
 
   const [heard, setHeard] = useState<Heard | null>(null)
   const [heardErr, setHeardErr] = useState(false)
@@ -86,11 +87,15 @@ export default function VoicePage() {
       address: p.reader_address ?? null,
       gender: p.author_gender === 'male' || p.author_gender === 'female' ? p.author_gender : null,
     })
-    setFakty({
-      disclosure: p.disclosure ?? null,
-      stories: Array.isArray(p.story_bank) ? p.story_bank : [],
-      position: p.position_text || '',
-      character: p.character_text || '',
+    setOTebe({
+      novye: 'o_sebe_stroka' in p, // миграция 20261217100000 применена
+      imya: p.full_name || '',
+      disclosure: [1, 2, 3].includes(p.disclosure) ? p.disclosure : null,
+      stroka: p.o_sebe_stroka || '', strokaNet: p.o_sebe_net === true, neBeru: p.ne_beru || '',
+      // история без уровня у генератора считается случаем из практики, показываем так же
+      stories: (Array.isArray(p.story_bank) ? p.story_bank : []).filter((x: any) => x && typeof x.text === 'string')
+        .map((x: any) => ({ text: x.text, level: x.level === 'personal' || x.level === 'work' ? x.level : 'practice' })),
+      video: snimaetVideo(p),
     })
     setStatus('ready')
   }, [router, loadHeard])
@@ -186,7 +191,7 @@ export default function VoicePage() {
         </div>
       )}
 
-      {status === 'ready' && userId && pisat && fakty && (
+      {status === 'ready' && userId && pisat && oTebe && (
         <>
           <div className="mt-5 lg:mt-7 space-y-6">
             {(heard?.summary || heardErr || sostoyanie !== 'idle') && (
@@ -194,7 +199,7 @@ export default function VoicePage() {
             )}
             <KakPisat userId={userId} start={pisat} svernut={!!heard?.summary && from !== 'tekst'} />
             <EshcheSposoby s={s} insta={insta} heard={heard} onPereSobrano={pereSobrano} />
-            <Fakty userId={userId} start={fakty} s={s} />
+            <OTebe userId={userId} start={oTebe} s={s} />
           </div>
           <p className="mt-8 text-[13px] leading-5 text-brand-muted text-center">{GOLOS_T.privatnost}</p>
           <ShagiSheet s={s} />

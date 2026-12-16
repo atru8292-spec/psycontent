@@ -42,6 +42,8 @@ import { zh6Write } from '../zh6/write'
 import { redaktirovat, type Redaktura } from './redaktor'
 import { SOBIR_LINE, SOBIR_RE } from '../zh6/text'
 import { errTag } from '@/lib/safe-error'
+import { kodIstorii, neBeruStroka, vybratIstoriyu, zovet } from '@/lib/o-tebe'
+import { bezImenBlizkih } from './blizkie'
 import { cleanAds } from '../group'
 import type { GenRequest } from '../pipeline'
 
@@ -54,7 +56,7 @@ const D = dannye as unknown as {
 
 // slot и stroka: текст по дню контент-плана v2 (lib/kontent-plan): живая строка темы идет примером жизни, id слота в meta
 // rubrika: выпуск рубрики (контент-план v3), название в начале надписи; только для формата рубрики
-export type Zapros13 = { formatKod: string | null; mysl: string | null; tema: string | null; fromPostId: string | null; slot?: string | null; stroka?: string | null; rubrika?: string | null }
+export type Zapros13 = { formatKod: string | null; mysl: string | null; tema: string | null; fromPostId: string | null; slot?: string | null; stroka?: string | null; rubrika?: string | null; priglashenie?: boolean /* роут добавит в подпись приглашение: строку о себе под таким текстом не ставим (13.12) */ }
 export type Meta13 = {
   kod: string; vid: string; rezhim: 'tema' | 'mysl'; tema: string | null; mysl: string | null
   // опыты генератора, которыми написан текст (opyt.ts); нет поля: обычный генератор
@@ -70,6 +72,7 @@ export type Meta13 = {
   cel?: Cel; hukVid?: Huk; rang?: Rang[]; vyborPochemu?: string; scena?: string | null
   scenaIspravleno?: SverkaScen['ispravleno']
   predstavlenie?: boolean
+  istoriya?: string // код истории психолога, из которой написан текст (lib/o-tebe.ts kodIstorii)
   podpisVariant?: string; podpisTip?: string | null
   hod?: string | null     // устройство текста по кругу (hody.ts)
   ramka?: string | null   // рамка роли (hody.ts RAMKI)
@@ -470,10 +473,17 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // факты о себе: своя мысль или банк историй профиля; сцена: проверенная под тему (sceny.json)
   // только истории «Личное» и «Про работу» (12.12): «Из практики» это случаи клиентов, а «Факты о тебе» писатель
   // пишет от первого лица как свою жизнь; история без уровня в настройках считается практикой, сюда тоже не идет
+  // 17.12: одна история на текст и по очереди (раньше в каждый текст шли первые три), имена близких убраны
   const istoriiAvtora = istoriiOSebe(buildAuthorSettings(profile).stories).map(x => x.text).filter(Boolean)
-  const fakty = mysl || (istoriiAvtora.length ? istoriiAvtora.slice(0, 3).join('\n') : null)
+  // «заново» и «другой формат» у текста из истории берут ту же историю
+  const taZhe = istoriiAvtora.find(t => kodIstorii(t) === origin?.z?.istoriya)
+  const ist = mysl ? null : taZhe ? { tekst: taZhe, kod: kodIstorii(taZhe), novaya: false } : vybratIstoriyu(istoriiAvtora, rows.map(r => r.z.istoriya))
+  // история ушла в «Написать» своей мыслью («О тебе», «Написать текст»): тоже считаем ее рассказанной
+  const istMysl = mysl ? istoriiAvtora.find(t => bezImenBlizkih(t).replace(/\s+/g, ' ').trim() === mysl.replace(/\s+/g, ' ')) : undefined
+  const fakty = mysl || (ist ? bezImenBlizkih(ist.tekst) : null)
   const scena = scenaDlya(tema, mysl, rows.slice(0, 5).map(r => r.z.scena).filter(Boolean))
-  const usl: Uslovie = { fakty: !!fakty, scena: !!scena, tema: tema || mysl || '', svoya: mysl || '', smert: estSmertVhod(mysl, tema, z.stroka || ''), tyazhelo: tyazhelo19({ tema, mysl, primery: [[z.stroka || '', ...primeryIz(origin?.z)].join(' ')] }), mysl: !!mysl,
+  // «Подбери сам» берет каждую историю один раз, выбранный руками формат пишет и по второму кругу
+  const usl: Uslovie = { fakty: !!mysl || !!ist && (ist.novaya || formatPo(z.formatKod || '')?.trebuet === 'fakty'), scena: !!scena, tema: tema || mysl || '', svoya: mysl || '', smert: estSmertVhod(mysl, tema, z.stroka || ''), tyazhelo: tyazhelo19({ tema, mysl, primery: [[z.stroka || '', ...primeryIz(origin?.z)].join(' ')] }), mysl: !!mysl,
     video: buildAuthorSettings(profile).snimaetVideo !== false, povod: !!mysl && POVOD.test(mysl) }
   const lichno = lichnyeFormaty(rows.map(r => ({ kod: r.z.kod, opublikovan: r.opublikovan, izbrannoe: r.izbrannoe, verdict: r.verdict, reasons: r.reasons })))
   // свои слова автора: совпадение с ними копией живой строки не считается (ревью 27.11)
@@ -546,7 +556,8 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   // тяжелая тема (утрата, насилие, болезнь): шутки и мат психолога сюда не несем (ревью 16.12)
   const tyazhko = smert || tyazhelo19({ tema, mysl, primery, smert })
   const rech = tyazhko || opyt('bezgolosa') ? null : svoeIz(profile, n + sdvig)
-  const avtor: Avtor13 = { ...(tyazhko ? avtorBezTona : avtor0), ...(popravki ? { popravki } : {}), ...(frazy.length ? { frazy } : {}), ...(rech ? { svoe: rech } : {}) }
+  const neBeru = neBeruStroka(profile)
+  const avtor: Avtor13 = { ...(tyazhko ? avtorBezTona : avtor0), ...(popravki || neBeru ? { popravki: [popravki, neBeru].filter(Boolean).join(' ') } : {}), ...(frazy.length ? { frazy } : {}), ...(rech ? { svoe: rech } : {}) }
   const nedavnieObr = new Set<string>(rows.slice(0, 3).flatMap(r => r.z.obrazcy || []))
   // образцы и живой кусок по кругу со своим сдвигом у каждого психолога (27.11): от одного n у всех новых выходили одни и те же
   const g15Klyuch = `${userId}|${tema || mysl || ''}|${f.kod}`
@@ -597,12 +608,13 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     else if (r.tekst.includes(bylo)) r.tekst = r.tekst.replace(bylo, () => r.podpis)
   }
   // представление в конце подписи (28.11): кодом, в каждой третьей, имя в модель не уходит
+  const proshlyePodpisi = rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis, priglashenie: r.z.priglashenie }))
   const dobavitPredstavlenie = (r: Rezultat13) => {
     // в тексте о мыслях о смерти представление не ставим: последней остается фраза о специалисте (ревью 28.11)
     if (oSmerti(`${r.glavnoe}\n${r.podpis}`, smert)) return false
     // под ролью представление всегда (Арина 28.11: «...и потом подпись: я Анна, психолог, КПТ, тут говорим»)
     // опыт g16: только строка, которую психолог написал сам, в каждой третьей подписи (сочиненный каталог тем звучал мертво)
-    const pred = !r.podpis ? null : g16() ? g16Predstavlenie(profile, n + sdvig) : predstavlenie(profile, avtor.vy, f.kod === 'rol' ? (n + sdvig) - ((n + sdvig) % 3) : n + sdvig)
+    const pred = !r.podpis || z.priglashenie || profile?.o_sebe_net === true || zovet(r.podpis) ? null : g16() ? g16Predstavlenie(profile, n + sdvig, proshlyePodpisi) : predstavlenie(profile, avtor.vy, f.kod === 'rol' ? (n + sdvig) - ((n + sdvig) % 3) : n + sdvig)
     if (!pred) return false
     const bylo = r.podpis
     r.podpis = `${bylo}\n\n${pred}`
@@ -833,7 +845,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const podpisDoPred = rez.podpis
   dobavitSobir(rez)
   // опыт g15: без шаблонного представления (Арина 10.12: «живые темы не перечисляют»)
-  const oSebe19 = (g19 || g19f) && !rez.podpis && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis }))) || prostayaPodpis(profile) : ''
+  const oSebe19 = (g19 || g19f) && !rez.podpis && !z.priglashenie && profile?.o_sebe_net !== true && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, proshlyePodpisi) || prostayaPodpis(profile) : ''
   // рубрика у пар не на слайде (сломала бы пару), а в подписи
   const rubrikaPodpis = rubrika19 && KARUSELI_PAR.has(f.kod) && !oSmerti(rez.glavnoe, smert) ? `Рубрика «${rubrika19}».` : ''
   const opis19 = opisKar && !oSmerti(rez.glavnoe, smert) && opisanieGoditsya(opisKar, rez.glavnoe) ? opisKar : ''
@@ -862,6 +874,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     ...(ozv ? { ozvuchka: { vzyato: ozv.vzyato, ...(ozv.pochemu ? { pochemu: ozv.pochemu } : {}) } } : {}),
     ...(smert ? { smert } : {}), ...(sposobVyrezano.length ? { sposobVyrezano } : {}),
     cel: vybor.cel, hukVid: vybor.huk, rang, vyborPochemu: vybor.pochemu, scena: f.trebuet === 'scena' ? scena?.id || null : null,
+    ...(ist && f.trebuet === 'fakty' ? { istoriya: ist.kod } : istMysl ? { istoriya: kodIstorii(istMysl) } : {}),
     ...(scenaIspravleno.length ? { scenaIspravleno } : {}), ...(zamenaS ? { zamenaS } : {}),
   }
   return { f, rez, meta, proverka, syroe, groupId: origin?.group_id || null, avtor }

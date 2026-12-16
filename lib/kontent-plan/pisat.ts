@@ -36,7 +36,7 @@ export async function pisatSlot(db: SupabaseClient, userId: string, profile: any
   const t0 = Date.now()
   try {
     const knownNames = profile.full_name ? [String(profile.full_name)] : []
-    const it = await napisat(db, userId, profile, { formatKod: s.kod, mysl: null, tema: s.tema, fromPostId: null, slot: s.id, stroka: s.stroka, rubrika }, knownNames, { t0 })
+    const it = await napisat(db, userId, profile, { formatKod: s.kod, mysl: null, tema: s.tema, fromPostId: null, slot: s.id, stroka: s.stroka, rubrika, priglashenie: !!prigl }, knownNames, { t0 })
     if (!it.rez.glavnoe.trim()) throw new Error('zh13_empty')
     if (prigl) {
       Object.assign(it.rez, vstavitPriglashenie(it.rez, it.f.vid, prigl))

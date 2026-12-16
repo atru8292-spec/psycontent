@@ -5,6 +5,7 @@
 //    метафорой-картинкой; 3) образцы под формат из отобранных живых (сценки с конфликтом, сессии с резким выводом,
 //    посту живые посты, а не рилсы); 4) подпись под говорящим роликом короткая; 5) привычка людей из банка как подсказка
 //    для крючка «это же я»; 6) пары «было / живо» без рабочих примеров; 7) без шаблонного представления.
+import { strokaOSebe } from '@/lib/o-tebe'
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import D from './dannye.json'
@@ -134,19 +135,12 @@ export const G16_POV = 'В этом ролике можно до 6 кадров:
 // g16: представление одной строкой, которую психолог написал сам (у живых одна и та же строка под постами), в каждой третьей
 // подписи. Пока такого поля в профиле нет, на сайте не срабатывает; в прогоне строка задается в профиле
 // g19: описание под роликом это и есть строка о себе, каждый раз
-// фраза с приглашением («места есть», «пиши в директ») не больше трех раз в календарный месяц (решение Арины 13.12):
-// дальше до конца месяца строка идет без нее
-const ZOVET = /(?<![а-яё])(?:мест[ао](?![а-яё])|запис[а-яё]+|директ|личк[а-яё]+|консультац[а-яё]+|пиши(?:те)?(?![а-яё]))/iu
-const mesyacMsk = (d: string | number) => new Date(new Date(d).getTime() + 3 * 3600000).toISOString().slice(0, 7)
-export function g19Podpis(profile: any, proshlye: { created_at: string; podpis?: string | null }[] = [], seychas = Date.now()): string {
-  const s = String(profile?.o_sebe_stroka || '').trim()
-  if (!s || !ZOVET.test(s)) return s
-  const bylo = proshlye.filter(p => mesyacMsk(p.created_at) === mesyacMsk(seychas) && ZOVET.test(p.podpis || '')).length
-  return bylo < 3 ? s : s.split(/(?<=[.!?…])\s+/u).filter(f => !ZOVET.test(f)).join(' ').trim()
+// предел приглашений в месяц и «Не добавлять»: lib/o-tebe.ts strokaOSebe (17.12)
+export function g19Podpis(profile: any, proshlye: { created_at: string; podpis?: string | null; priglashenie?: unknown }[] = [], seychas = Date.now()): string {
+  return strokaOSebe(profile, proshlye, seychas)
 }
-export const g16Predstavlenie = (profile: any, n: number): string | null => {
-  const s = String(profile?.o_sebe_stroka || '').trim()
-  return s && n % 3 === 0 ? s : null
+export const g16Predstavlenie = (profile: any, n: number, proshlye: { created_at: string; podpis?: string | null; priglashenie?: unknown }[] = []): string | null => {
+  return n % 3 === 0 ? strokaOSebe(profile, proshlye) || null : null
 }
 
 // подписи g16 (13.12, прогон X3a: вопрос зрителю в 20 подписях из 30, «в комментариях» в 10; у живых вопрос в конце у 6-16%):

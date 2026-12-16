@@ -14,7 +14,7 @@ export function splitCaption(text: string): { body: string; caption: string } {
   return { body: text.slice(0, m.index).trimEnd(), caption: text.slice(m.index + m[0].length).trim() }
 }
 
-export default function CaptionBlock({ caption, title = 'Описание', mark, format, postId, onCopy }: { caption: string; title?: string; mark?: (s: string) => ReactNode; format?: string; postId?: string | null; onCopy?: () => void }) {
+export default function CaptionBlock({ caption, title = 'Описание', mark, format, postId, onCopy, pod }: { caption: string; title?: string; mark?: (s: string) => ReactNode; format?: string; postId?: string | null; onCopy?: () => void; pod?: ReactNode }) {
   const [copied, setCopied] = useState(false)
   if (!caption) return null
   const copy = () => {
@@ -36,6 +36,7 @@ export default function CaptionBlock({ caption, title = 'Описание', mark
       {/* куда его вставлять (02.12, Арина: не было понятно, что это подпись под публикацией) */}
       <p className="-mt-1 text-[13px] leading-[18px] text-brand-muted">Это подпись под публикацией: вставь ее в Instagram, когда выкладываешь</p>
       <p className="text-[15px] leading-relaxed text-brand-text-secondary whitespace-pre-wrap break-words">{mark ? mark(caption) : caption}</p>
+      {pod}
     </div>
   )
 }

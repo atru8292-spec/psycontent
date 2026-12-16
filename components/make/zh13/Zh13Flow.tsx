@@ -56,6 +56,7 @@ type Ready = {
   tema: string | null; mysl: string | null; edited?: string; text?: string
   vTekste?: string // какой основной текст сейчас стоит в text (content): исходный или сохраненная правка
   vernut?: boolean // была быстрая правка, ее можно отменить
+  oTebe?: boolean // в описании стоит строка о психологе: под ним ссылка ее поменять
   bezBystroy?: boolean // карусель и тексты о мыслях о смерти: только ручная правка
   // выбранный формат, замененный из-за мыслей о смерти (01.12, решение Арины: показывать почему)
   zamenaS?: string | null
@@ -374,6 +375,12 @@ export default function Zh13Flow() {
     const t = readMakeParam('topic'); if (t && t.trim()) setTopic(t.trim().slice(0, 300))
     // «Написать карусель» (оформление каруселей, старая страница карусели): сразу формат карусели
     if (readMakeParam('format') === 'carousel' && FORMATY.some(f => f.kod === 'karusel')) setFormatKod('karusel')
+    // «Написать текст» у истории в «О тебе» (17.12): история встает своей мыслью, формат «Своя история» уже выбран
+    const ist = readMakeParam('mysl')
+    if (ist && ist.trim()) {
+      setMysl(ist.trim().slice(0, 600)); setPlanRezhim('mysl')
+      const k = readMakeParam('fkod'); if (k && FORMATY.some(f => f.kod === k && f.trebuet === 'fakty')) setFormatKod(k)
+    }
     const post = readMakeParam('post') || ''
     if (post) setIzTekstov(true)
     // свой текст из «Моих текстов» (?post=<id>): сразу результат; старый текст (404) открывает прежний экран (make/page.tsx)
@@ -569,7 +576,7 @@ export default function Zh13Flow() {
         return
       }
       if (!r.ok || typeof d?.glavnoe !== 'string') throw new Error(String(r.status))
-      const v: Ready = { status: 'ready', postId: d.postId, groupId: d.groupId, kod: d.kod, vid: d.vid, imya: d.imya, glavnoe: d.glavnoe, podpis: d.podpis || '', nadpis: d.nadpis || '', kakSnyat: d.kakSnyat || [], podoydet: d.podoydet || [], tema: d.tema, mysl: d.mysl, text: d.text, zamenaS: d.zamenaS || null, ...(d.bezBystroy === true ? { bezBystroy: true } : {}) }
+      const v: Ready = { status: 'ready', postId: d.postId, groupId: d.groupId, oTebe: d.oTebe === true, kod: d.kod, vid: d.vid, imya: d.imya, glavnoe: d.glavnoe, podpis: d.podpis || '', nadpis: d.nadpis || '', kakSnyat: d.kakSnyat || [], podoydet: d.podoydet || [], tema: d.tema, mysl: d.mysl, text: d.text, zamenaS: d.zamenaS || null, ...(d.bezBystroy === true ? { bezBystroy: true } : {}) }
       itog(v.postId || null)
       setVarianty(prev => prev.map((x, i) => (i === pos ? v : x)))
       void goalFirst('material') // цель Метрики: первый готовый текст
@@ -1079,7 +1086,8 @@ export default function Zh13Flow() {
 
             {ready.podpis && (
               <div className={`mt-3 ${editing ? 'max-lg:hidden' : ''}`}>
-                <CaptionBlock caption={ready.podpis} format={ready.vid} postId={ready.postId} onCopy={() => deystvie(ready.postId, 'copy_podpis')} />
+                <CaptionBlock caption={ready.podpis} format={ready.vid} postId={ready.postId} onCopy={() => deystvie(ready.postId, 'copy_podpis')}
+                  pod={ready.oTebe && <Link href="/dashboard/voice?from=tekst#o-tebe" className="-mb-2 min-h-11 inline-flex items-center text-[14px] font-semibold text-brand-accent rounded-xl focus-visible:outline-2 focus-visible:outline-brand-accent">Изменить строку о тебе</Link>} />
               </div>
             )}
 

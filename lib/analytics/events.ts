@@ -101,6 +101,9 @@ export const EVENTS = {
   golos_dal: ['sposob', 'place'],                    // клиент: дала голос; sposob rech|fraza|povtor|tg|posty|insta, place shag (блок «Следующий шаг») | spisok («Еще способы»)
   golos_nastroyka: ['pole'],                         // клиент: поменяла ручку «Как писать» (один раз за заход на ручку); pole manera|mat|emocii|obrashchenie|rod|auditoriya|ton
 
+  o_tebe_sohr: ['pole'],                             // клиент: сохранила строку «О тебе» (17.12); pole skolko|stroka|stroka_net|ne_beru|istorii, сам текст не идет
+  o_tebe_tekst: ['klient'],                          // клиент: «Написать текст» у своей истории; klient true, если похоже на случай клиента
+
   // ---- ошибки и функции ----
   error_shown: ['code', 'screen'],                   // клиент: показана плашка ошибки
   feature_open: ['feature'],                         // клиент: открыта функция из FEATURES
