@@ -94,7 +94,7 @@ for (const [a, b] of [['Тревога — не диагноз.', 'Тревог�
   ['Он звонит — не бери.', 'Он звонит, не бери.'], ['Согласилась — значит, терпи.', 'Согласилась, значит, терпи.'], ['Живет в пяти часах лёта от вас.', 'Живет в пяти часах полета от вас.'], ['Сказать маме: «Не поеду» — нет.', 'Сказать маме: «Не поеду», нет.'], ['Технически — да.', 'Технически, да.'], ['Сел — и будто предъявить нечего', 'Сел, и будто предъявить нечего']]) assert.equal(ochistit13(a), b)
 
 // короткая основа «Сценки» и «Перевожу»: мамы не матерятся, кому больно, не дает повода, без «мат можно» лишней строки нет
-assert.deepEqual([...FORMATY19].sort(), ['karusel_chuvstvo', 'karusel_nachalo', 'karusel_perevod', 'karusel_prorab', 'karusel_sovet', 'karusel_tozhe', 'perevod', 'scenka'])
+assert.deepEqual([...FORMATY19].sort(), ['karusel_chuvstvo', 'karusel_krug', 'karusel_nachalo', 'karusel_perevod', 'karusel_prorab', 'karusel_sovet', 'karusel_tozhe', 'perevod', 'scenka'])
 const f19 = (kod: string, mat: any) => prompt19f({ ...a, mat }, { ...z, f: { kod } as any, tema: 'Мамы и взрослые дочери', obrazcy: ob }).user
 assert.ok(f19('scenka', 'mozhno').includes('свекровь у тебя не матерятся')); assert.ok(f19('scenka', 'mozhno').includes('сам виноват'))
 for (const t of [f19('scenka', 'net'), f19('perevod', 'mozhno')]) assert.ok(!t.includes('не матерятся'))

@@ -32,6 +32,7 @@ export function suggestStyles(text: string, tone: ToneHints = {}): TemplateStyle
   // «Переводчик» только там, где ответ и правда перевод: у совета и ответа подпись «Перевод» была бы неправдой
   if (pairs >= 2 && /перев(?:ож|од|ест)|на самом деле|что (?:это |он[аи]? )?(?:значит|имел)/iu.test(slides[0] || '')) add('t_perevod')
   if (body.filter(b => /^(?:О чем|Зачем читать|Как делать):/m.test(b)).length >= 2) add('t_podborka')
+  if (body.some(b => /(?:^|\s)Круг:[^→]+→[^→]+→/u.test(b))) add('t_volna', 't_bloknot', 't_festony')
   if (pairs >= 2) add('t_galochka', 't_poloviny', 't_soobshchenie')
   if (quoteCover) add('t_perepiska')
   if (lists >= 1) add('t_zametki')

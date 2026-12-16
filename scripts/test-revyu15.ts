@@ -12,7 +12,7 @@ import { ochistit13 } from '../lib/generation/zh13/tekst'
 import { fallbackLayout, paryPodStil, slideTextOf } from '../lib/carousel/layout'
 import { kolonkiOf, tozheOf, krugOf, daNetOf, chastiKartochki, paraOf } from '../lib/carousel/para-razbor'
 import { parseCarouselText } from '../lib/carousel/parse'
-import { PEREVOD_PRAVIM, paryNaSlaydy, prostayaPodpis } from '../lib/generation/zh13/pishi'
+import { PEREVOD_PRAVIM, paryNaSlaydy, otdelitOpisanie, opisanieGoditsya, prostayaPodpis } from '../lib/generation/zh13/pishi'
 import { YA_DELAYU } from '../lib/generation/zh13/perepis'
 import { proverit } from '../lib/generation/zh13/proverka'
 
@@ -119,7 +119,7 @@ assert.ok(!TYAZHELO.test('Режу себе салат')); assert.ok(!TYAZHELO.t
 assert.ok(paryNaSlaydy('Слайд 1: Когда он молчит\nСлайд 2: А / б / в\nСлайд 3: Г / д / е\nСлайд 4: Ж / з / и\nСлайд 5: К / л / м', KM).endsWith('Слайд 5: Узнаешь себя?'))
 for (const m of ['Муж избивает, а я терплю', 'Клиентка режет себя', 'Дочка режет руки', 'Резала себя в юности', 'Порезала вены', 'РПП и вызывает рвоту', 'Сын в коме']) for (const k of ['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo']) assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: m, mysl: true, tyazhelo: tyazhelo19({ mysl: m }) }), false, `${k}: ${m}`)
 assert.equal(dostupen(formatPo('karusel_prorab')!, { fakty: false, scena: false, tema: 'Панические атаки' }), false); assert.equal(dostupen(formatPo('karusel_sovet')!, { fakty: false, scena: false, tema: 'Он режет правду в глаза', mysl: true }), true)
-for (const k of ['karusel_nachalo', 'karusel_tozhe', 'karusel_perevod']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && !/undefined|—|ё/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
+for (const k of ['karusel_nachalo', 'karusel_tozhe', 'karusel_perevod', 'karusel_krug']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && !/undefined|—|ё/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
 for (const k of ['karusel_prorab', 'karusel_chuvstvo']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && p.includes('без «я тоже»') && !/undefined|—/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
 
 // на сайте пустой список почт не включает опыт никому
@@ -133,6 +133,12 @@ assert.deepEqual(daNetOf({ big: 'Он не перезвонил?', small: 'Да:
 for (const x of ['Ты устала? Да. Нет.', 'Да: поеду Нет: останусь', 'Устала? Нет: держусь Да: падаю']) assert.equal(daNetOf({ big: x, small: '' }), null, x)
 for (const t of ['О чем: Почему стыдно. Бывает.\nЗачем читать: Там фразы.', 'О чем: Почему стыдно. Бывает. Зачем читать: Там фразы.']) assert.deepEqual(chastiKartochki(`Ирвин Ялом\n${t}`), { tiho: 'Ирвин Ялом', chasti: [{ metka: 'О чем', t: 'Почему стыдно. Бывает.' }, { metka: 'Зачем читать', t: 'Там фразы.' }] })
 assert.deepEqual(chastiKartochki('Просто текст. Без меток.'), { tiho: '', chasti: [{ metka: '', t: 'Просто текст. Без меток.' }] })
+const kg = parseCarouselText(paryNaSlaydy('Слайд 1: Почему ты устаешь.\nСлайд 2: Ты и отдыхаешь так же / Круг: Помогла всем -> Сил нет → Злюсь. → Стыдно\nСлайд 3: Сидишь\nв машине.\nСлайд 4: Он не перезвонил? / Да: Обиделся / Нет: Занят\nПоследний слайд: Можно иначе.', undefined, 'karusel_krug')).slides
+assert.deepEqual([kg[0], kg[1], kg[2], kg[3]], ['Почему ты устаешь', 'Ты и отдыхаешь так же\nКруг: Помогла всем → Сил нет → Злюсь → Стыдно', 'Сидишь в машине.', 'Он не перезвонил?\nДа: Обиделся\nНет: Занят'])
+const oo = otdelitOpisanie('Слайд 1: А\nПоследний слайд: Б\n\n**Описание:** Так делают не от вредности — так учили.\nА у тебя как было?')
+assert.deepEqual([oo.slaydy, oo.opisanie.includes('\n'), oo.opisanie.endsWith('А у тебя как было?')], ['Слайд 1: А\nПоследний слайд: Б', false, true]); assert.equal(otdelitOpisanie('Слайд 1: А').opisanie, '')
+assert.ok(opisanieGoditsya('Так говорят не от вредности. Обычно самим когда-то так отвечали, и другого способа человек не видел. А как отвечали тебе?', 'Делай как знаешь'))
+for (const x of ['', 'Коротко.', 'Слайд 2 про то, как мама говорит и что она на самом деле имеет в виду сегодня.', 'Блядь, ну почему так всегда выходит, когда мама звонит вечером после работы.']) assert.equal(opisanieGoditsya(x, 'Делай как знаешь'), false, x)
 const shS = parseCarouselText('Слайд 1: Почему ты устаешь\nСлайд 2: Ты и отдыхаешь так же\nКруг: Помогла → Сил нет → Злюсь\nСлайд 3: Он не перезвонил?\nДа: Обиделся\nНет: Занят\nСлайд 4: Лечение от любви\nИрвин Ялом\nО чем: Истории из кабинета.\nСлайд 5: А ты?').slides
 for (const st of ['t_volna', 't_plashka', 't_podborka', 't_perevod', 't_perepiska'] as const) { const L = fallbackLayout(shS, st); assert.ok(krugOf(L[1]) && daNetOf(L[2]), st); L.forEach((s, i) => assert.equal(slideTextOf(s), shS[i], st)) }
 assert.deepEqual(normOptions({ mesto: 'verh', yazL: '  Мамин ', yazR: 5, accentKind: 'circle', chuzhoe: 1 }), { accentKind: 'circle', mesto: 'verh', yazL: 'Мамин' })

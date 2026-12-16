@@ -183,6 +183,10 @@ export const FORMATY: Format13[] = ([
   { kod: 'karusel_perevod', vid: 'carousel', imya: 'Карусель: перевожу на человеческий', korotko: 'Сверху фраза, которую говорят, снизу что она значит на самом деле', cel: 'uznavanie', huki: ['net'],
     kak: 'Обложка в две строки: цепляющая фраза, из которой сразу ясно, чьи это слова, и под ней «Перевожу с ... на человеческий». Дальше 6 слайдов, на каждом фраза, которую говорит этот человек, в кавычках, и с новой строки ее перевод: зачем он это на самом деле сказал. Последний слайд короткий вопрос читателю',
     podachi: ['перевод «говорит / на самом деле»', 'разоблачение', 'парадокс'], vyvod: 'carousel', bazaFormat: 'carousel' },
+  // 16.12, схемы из блокнота, который прислала Арина: круг, из которого человек не выходит, развилка и где выход (рисует lib/carousel/kartinka-novye.tsx)
+  { kod: 'karusel_krug', vid: 'carousel', imya: 'Карусель: замкнутый круг', korotko: 'Схема круга, по которому ходит человек, и место, где из него можно выйти', cel: 'polza', huki: ['net'],
+    kak: 'Обложка, потом схема «Круг: шаг → шаг → шаг → шаг», одна сцена из дня, почему круг держится, развилка «Вопрос? Да: ... Нет: ...», один маленький шаг, где можно выйти, и теплая фраза в конце',
+    podachi: ['сравнение', 'парадокс', 'разоблачение'], vyvod: 'carousel', bazaFormat: 'carousel' },
 
   { kod: 'p_priznanie', vid: 'post', imya: 'Пост: признание', korotko: 'Честно о том, что психологу неловко сказать вслух',
     kak: 'признание: честно говоришь то, что психологу неловко сказать вслух (о профессии или о своем взгляде, без фактов своей жизни)', podachi: ['признание', 'парадокс'], vyvod: 'post', bazaFormat: 'post' },
@@ -242,14 +246,15 @@ const CHASTOTA: Record<string, Chastota> = {
   voprosy: 'redko', ozhidanie: 'redko', pov_assoc: 'redko', pov_scenka: 'redko', dve_zhizni: 'redko', slyshit: 'redko',
   film_bez: 'redko', film_lico: 'redko', istoriya: 'redko', sebe20: 'redko', p_paradoks: 'redko', p_antisovet: 'redko', p_voprosy: 'redko',
   // 16.12: в прежних 42 живых каруселях одно начало только у двух, в новых у четырех авторов: пока лишь по выбору
-  karusel_nachalo: 'redko', karusel_tozhe: 'redko', karusel_perevod: 'redko',
+  // «Перевожу» и «Одно начало» с 16.12 и в «Подбери сам» (решение Арины), эти два пока по выбору
+  karusel_tozhe: 'redko', karusel_krug: 'redko',
 }
 for (const f of FORMATY) f.chastota = CHASTOTA[f.kod] || 'inogda'
 // «Подбери сам» сам дает формат «редко», только если тот держится на сцене или фактах и они есть (иначе только по выбору)
 export const vAvto = (f: Format13) => f.chastota !== 'redko' || !!f.trebuet
 
 // короткие карусели (пары и одно начало): свой разбор ответа, перепись только плохого, не на тяжелых темах
-export const KARUSELI_PAR = new Set(['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe', 'karusel_perevod'])
+export const KARUSELI_PAR = new Set(['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe', 'karusel_perevod', 'karusel_krug'])
 export const formatPo = (kod: string): Format13 | undefined => FORMATY.find(f => f.kod === kod)
 export const KODY = FORMATY.map(f => f.kod)
 
@@ -292,7 +297,7 @@ export const SUT: Record<string, string> = {
 
 export const KRUG_AUTO = ['mysl', 'kabinet', 'scenka', 'rol', 'karusel', 'yarlyk', 'ekran', 'spisok', 'p_razoblachenie', 'do_posle', 'kommentariy',
   'perevod', 'vrednye', 'p_portret', 'spor', 'golos', 'malysh', 'poslanie', 'doska', 'p_otvet', 'ugadayka', 'sessiya', 'napaltsah', 'pravila',
-  'p_udar', 'p_fraza', 'p_razlichenie', 'p_perevod', 'p_priznanie', 'p_povod', 'p_istoriya', 'film_bez', 'film_lico', 'karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo'] // новое в конец: вставка в середину сдвигает уже показанный план
+  'p_udar', 'p_fraza', 'p_razlichenie', 'p_perevod', 'p_priznanie', 'p_povod', 'p_istoriya', 'film_bez', 'film_lico', 'karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_perevod', 'karusel_nachalo'] // новое в конец: вставка в середину сдвигает уже показанный план
 export function vybratAuto(n: number, poslednie: string[]): string {
   for (let i = 0; i < KRUG_AUTO.length; i++) {
     const k = KRUG_AUTO[(n + i) % KRUG_AUTO.length]
@@ -327,6 +332,7 @@ const EKRAN: Record<string, { imya?: string; korotko?: string }> = {
   karusel_nachalo: { imya: 'Одно начало' },
   karusel_tozhe: { imya: 'Это и это тоже' },
   karusel_perevod: { imya: 'Перевожу на человеческий' },
+  karusel_krug: { imya: 'Замкнутый круг' },
   p_priznanie: { imya: 'Признание' },
   p_razoblachenie: { imya: 'Разбор расхожей фразы' },
   p_paradoks: { imya: 'Парадокс' },

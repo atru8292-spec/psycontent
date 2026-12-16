@@ -16,7 +16,7 @@ import { oporyPsihologa, vybratOporu } from './opory'
 import { prompt13, prompt18, prompt19, prompt19f, FORMATY19, ZHIVYE_PEREVODY, PRIMERY_SOVET, TYAZHELO, tyazhelo19, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
 import { razobrat, type Rezultat13 } from './razbor'
 import { proverit, type Proverka } from './proverka'
-import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica } from './tekst'
+import { taZheTema, pohozhe, shodstvo, slova, obshieCepochki, kirillica, ochistit13 } from './tekst'
 import { pometit, pometitObrashcheniya, pometitKopiyuZhizni, pometitRod, pometitShtamp, pometitSposob, rubrikaVoprosov, type Pometka, pometitSovetShablon, pometitLekciyu, pometitRodVrazboy } from './pometki'
 import { estSmert, estSmertVhod, estPomosh, estPrizyv, oSmerti, vyrezatSposob, pomoshVKonce, PRAVILO_SMERT, NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 import { predstavlenie, imyaDlyaPodpisi } from './predstavlenie'
@@ -304,6 +304,14 @@ const METKI: Record<string, [string, string]> = { karusel_prorab: ['Просто
 // Что за карусель, человек должен понять с обложки (Арина 15.12: «сути не понятно»): тему называет модель, вторую строку ставит код
 const O_CHEM: Record<string, string> = { Простой: 'Что думает простой человек, а что проработанный', 'Как говорю': 'Что говорю вслух и что на самом деле чувствую' }
 // metki: две колонки, на слайде «Простой: ...» и через пустую строку «Проработанный: ...» (lib/carousel/para-razbor.ts)
+// «Описание: ...» после слайдов. Нет метки, значит и описания нет
+export function otdelitOpisanie(t: string): { slaydy: string; opisanie: string } {
+  const m = String(t).match(/^([\s\S]*?)\n\s*\**(?:Описание|Подпись)(?: под каруселью)?\s*:\**\s*([\s\S]*)$/iu)
+  return m ? { slaydy: m[1].trimEnd(), opisanie: ochistit13(m[2].replace(/\*\*/g, '')).replace(/\s*\n+\s*/g, ' ').replace(/^«([^«»]*)»$/u, '$1').trim() } : { slaydy: String(t), opisanie: '' }
+}
+// мораль, пересказ слайдов, простыня и мат описанием не станут: останется строка о себе, как раньше
+const MAT_OPIS = /(?<![а-яё])(?:бля|хуй|хуе|хуя|пизд|еб[аёеу]|заеб|наху|поху|охуе)/iu
+export const opisanieGoditsya = (o: string, slaydy: string): boolean => o.length >= 40 && o.length <= 480 && !MAT_OPIS.test(o) && !/Слайд\s*\d|#/u.test(o) && !podpisMoral(o) && !podpisPereskaz(o, slaydy) && !podpisPerevertysh(o)
 export function paryNaSlaydy(t: string, metki?: [string, string], kod = ''): string {
   const bloki: string[][] = []
   for (const l of String(t).replace(/\r/g, '').replace(/\*\*/g, '').split('\n')) {
@@ -316,6 +324,14 @@ export function paryNaSlaydy(t: string, metki?: [string, string], kod = ''): str
   if (metki && gotovo.length > 4 && gotovo[gotovo.length - 1].split(/\s+\/\s+/).length > 2) gotovo[gotovo.length - 1] = 'Узнаешь себя?'
   if (gotovo.length < 3) return String(t) // меток не нашли: пусть разбирает обычный путь, текст не теряем
   // «одно начало»: на слайде одна фраза, как есть; «это и это тоже»: две строки с живыми метками через пустую
+  if (kod === 'karusel_krug') {
+    const rovno = (x: string) => x.replace(/\s+\/(?=\s|$)|\s*\n\s*/gu, ' ').replace(/\s+/g, ' ').trim()
+    return gotovo.map((b, i) => {
+      const t1 = rovno(b).replace(/\s*(?:->|=>|➝|➔|⟶)\s*/g, ' → '), k = t1.match(/^(.*?)\s*Круг:\s*(.+→.+→.+)$/iu), d = t1.match(/^(.+\?)\s*Да:\s*(.+?)\s*Нет:\s*(.+)$/u)
+      const shag = (x: string) => x.trim().replace(/[.,;]$/u, '')
+      return `Слайд ${i + 1}: ${k ? `${k[1] ? `${shag(k[1]).replace(/:$/u, '')}\n` : ''}Круг: ${k[2].split('→').map(shag).filter(Boolean).slice(0, 5).join(' → ')}` : d ? `${d[1]}\nДа: ${d[2]}\nНет: ${d[3]}` : i === 0 ? t1.replace(/[.]$/u, '') : t1}`
+    }).join('\n')
+  }
   if (kod === 'karusel_nachalo' || kod === 'karusel_tozhe') {
     const rovno = (x: string) => x.replace(/\s*\n\s*/g, ' ').trim()
     return gotovo.map((b, i) => {
@@ -686,7 +702,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     } catch (e) { console.warn('zh13 g18:', op, errTag(e)) }
   }
   syroe = kirillica(syroe)
-  if (g19f && KARUSELI_PAR.has(f.kod)) syroe = paryNaSlaydy(syroe, METKI[f.kod], f.kod)
+  // короткие карусели: описание отдельно от слайдов, дальше код решает, годится ли оно
+  let opisKar = ''
+  if (g19f && KARUSELI_PAR.has(f.kod)) { const o = otdelitOpisanie(syroe); opisKar = o.opisanie; syroe = paryNaSlaydy(o.slaydy, METKI[f.kod], f.kod) }
   let rez = razobrat(syroe, f)
   // g19: описание не сочиняем (у живых пусто или строка о себе); если модель все же написала, убираем
   if ((g19 || g19f) && rez.podpis) { rez.tekst = rez.tekst.replace(/\n+\s*Подпись\s*:[\s\S]*$/u, '').trimEnd(); rez.podpis = '' }
@@ -770,7 +788,8 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const oSebe19 = (g19 || g19f) && !rez.podpis && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis }))) || prostayaPodpis(profile) : ''
   // рубрика у пар не на слайде (сломала бы пару), а в подписи
   const rubrikaPodpis = rubrika19 && KARUSELI_PAR.has(f.kod) && !oSmerti(rez.glavnoe, smert) ? `Рубрика «${rubrika19}».` : ''
-  const podpis19 = [rubrikaPodpis, oSebe19].filter(Boolean).join(' ')
+  const opis19 = opisKar && !oSmerti(rez.glavnoe, smert) && opisanieGoditsya(opisKar, rez.glavnoe) ? opisKar : ''
+  const podpis19 = [[rubrikaPodpis, opis19].filter(Boolean).join(' '), oSebe19].filter(Boolean).join(opis19 ? '\n\n' : ' ')
   if (podpis19) { rez.podpis = podpis19; rez.tekst = `${rez.tekst.trimEnd()}\n\nПодпись: ${podpis19}` }
   const pred = g19 || g19f ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)
 
