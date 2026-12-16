@@ -38,6 +38,7 @@ import * as pishu from '@/lib/pishetsya'
 import PishetsyaMetka from '@/components/dashboard/PishetsyaMetka'
 import { dateRu } from '@/lib/billing/pay-texts'
 import { FORMATY, KARUSELI_PAR, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
+import { ISTORIYA_MAX } from '@/lib/o-tebe'
 import { readMakeParam, takeMakeOnce, pometitZh13Post, etoZh13Post } from '@/lib/make-handoff'
 import { useRouter } from 'next/navigation'
 import PlanSegodnya, { type PlanDannye, type PlanSlot } from './PlanSegodnya'
@@ -378,7 +379,7 @@ export default function Zh13Flow() {
     // «Написать текст» у истории в «О тебе» (17.12): история встает своей мыслью, формат «Своя история» уже выбран
     const ist = readMakeParam('mysl')
     if (ist && ist.trim()) {
-      setMysl(ist.trim().slice(0, 600)); setPlanRezhim('mysl')
+      setMysl(ist.trim().slice(0, ISTORIYA_MAX)); setPlanRezhim('mysl')
       const k = readMakeParam('fkod'); if (k && FORMATY.some(f => f.kod === k && f.trebuet === 'fakty')) setFormatKod(k)
     }
     const post = readMakeParam('post') || ''

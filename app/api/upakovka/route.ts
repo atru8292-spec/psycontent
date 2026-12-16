@@ -9,7 +9,7 @@ import { izmenitPlan, planV2 } from '@/lib/kontent-plan/db'
 import { hranimoeIz, type Hranimoe } from '@/lib/kontent-plan/plan'
 import { loadBranding } from '@/lib/carousel/server'
 import { isTemplateStyle } from '@/lib/carousel/styles'
-import { SHAGI, sobratObomne, sobratShapku, pervyeStroki, sobratTerapiyu, storisKakBylo, upakovkaIz, type Krug, type Upakovka } from '@/lib/upakovka/sborka'
+import { SHAGI, sobratObomne, sobratShapku, pervyeStroki, pravlen, sobratTerapiyu, storisKakBylo, upakovkaIz, type Krug, type Upakovka } from '@/lib/upakovka/sborka'
 import { neVlezaet } from '@/lib/stories/render'
 import { napisatUpakovku } from '@/lib/upakovka/upakovka-ai'
 import { stilDlya, versiyaOformleniya } from '@/lib/upakovka/server'
@@ -42,6 +42,13 @@ const shapkaZanovo = (u: Upakovka, h: Hranimoe): Upakovka['shapka'] => {
   return { imya, bio }
 }
 
+// говорим «не поместились» только про шапку, которую собрали сами и которая сейчас на экране
+const neVoshlo = (u: Upakovka, h: Hranimoe): boolean => {
+  if (!u.teksty || u.shapkaRuchnaya) return false
+  const s = sobratShapku(u.fakty || {}, u.teksty, h.osnova?.zapis, pervayaDlya(u, h))
+  return !!s.neVoshlo && s.bio === u.shapka?.bio
+}
+
 async function sostoyanie(userId: string) {
   const db = getSupabaseAdmin()
   const [r, b, p] = await Promise.all([db.from('content_plans').select('plan').eq('user_id', userId).maybeSingle(), loadBranding(db, userId),
@@ -57,7 +64,7 @@ async function sostoyanie(userId: string) {
       // первые строки на выбор; выбрана та, что сейчас стоит в шапке
       pervye: u.teksty && u.shapka ? pervyeStroki(h.osnova?.bol || '', u.teksty) : [],
       // стаж и место не поместились рядом с выбранной строкой (считаем по тем же правилам, что сборка)
-      neVoshlo: !!u.teksty && !u.shapkaRuchnaya && !!sobratShapku(u.fakty || {}, u.teksty, h.osnova?.zapis, pervayaDlya(u, h)).neVoshlo,
+      neVoshlo: neVoshlo(u, h), pravleny: { terapiya: pravlen(u, 'terapiya'), obomne: pravlen(u, 'obomne') },
       shapkaRuchnaya: !!u.shapkaRuchnaya, sprosheno: u.sprosheno || {},
       fakty: u.fakty || null, shapka: u.shapka || null, gotovo: u.gotovo || {}, krugi: u.krugi || {}, versiya: versiyaOformleniya(b, u), pravki: !!u.pravki,
       stil: stil.style, foto: !!b.avatarPath, sobrano: !!u.krugi?.terapiya?.length,
@@ -91,7 +98,7 @@ export async function POST(req: NextRequest) {
       // факты проходят upakovkaIz (длины, допустимые значения); пропущенное просто не попадает в сторис
       // versiya растет: от имени зависит буква на обложке «Обо мне» (ревью 02.12)
       const ok = await izmenit(uid, u => ({ ...u, fakty: upakovkaIz({ fakty: body.fakty }).fakty || {}, versiya: (u.versiya || 0) + 1 }))
-      if (ok) serverTrack(uid, 'pack_facts_done', { skipped: Object.keys(upakovkaIz({ fakty: body.fakty }).fakty || {}).length < 4 })
+      if (ok) serverTrack(uid, 'pack_facts_done', { skipped: Object.keys(upakovkaIz({ fakty: body.fakty }).fakty || {}).length < 3 })
       return NextResponse.json({ ok })
     }
     if (body?.action === 'sobrat') {
@@ -110,28 +117,35 @@ export async function POST(req: NextRequest) {
         const b2 = h.osnova?.bol || bol, z2 = h.osnova?.zapis
         return {
           ...u, teksty: t, krugi: { terapiya: sobratTerapiyu(u.fakty || {}, t, b2, z2), obomne: sobratObomne(u.fakty || {}, t, z2) },
-          shapka: u.shapkaRuchnaya && u.shapka ? u.shapka : shapkaZanovo({ ...u, teksty: t }, h), versiya: (u.versiya || 0) + 1, pravki: false,
+          shapka: u.shapkaRuchnaya && u.shapka ? u.shapka : shapkaZanovo({ ...u, teksty: t }, h), versiya: (u.versiya || 0) + 1, pravki: false, pravleny: {},
         }
       })
       if (!ok) return NextResponse.json({ error: 'server_error' }, { status: 500 })
       return NextResponse.json((await sostoyanie(uid)).view)
     }
-    // новые ответы без модели (17.12): факты в шапку и сторис ставит код. krug: только этот круг; иначе шапка (bezShapki: ее
-    // правили руками, не трогаем) и оба круга, если сторис не правили: имя и место встреч стоят и там
+    // новые ответы без модели (17.12): факты в шапку и сторис ставит код. krug: только этот круг; иначе шапка и круги, которые
+    // не правили руками: имя и место встреч стоят и там
     if (body?.action === 'peresobrat') {
       const k: Krug | null = KRUGI.includes(body?.krug) ? body.krug : null
-      let est = false
+      let est = false, sprosit = false
       const ok = await izmenit(uid, (u, h) => {
-        est = !!u.teksty
+        est = !!u.teksty; sprosit = false
         if (!u.teksty) return u
+        // круг правили руками: без явного согласия не стираем (другая вкладка, старый экран)
+        if (k && pravlen(u, k) && body.tochno !== true) { sprosit = true; return u }
         const z2 = h.osnova?.zapis, v = (u.versiya || 0) + 1
         if (!k) return {
-          ...u, versiya: v, ...(body.bezShapki === true ? {} : { shapka: shapkaZanovo(u, h), shapkaRuchnaya: false }),
-          ...(u.pravki ? {} : { krugi: { terapiya: sobratTerapiyu(u.fakty || {}, u.teksty, h.osnova?.bol || '', z2), obomne: sobratObomne(u.fakty || {}, u.teksty, z2) } }),
+          ...u, versiya: v, // правила шапку сама: меняем только по кнопке «Обновить» (решает сервер, а не открытая давно вкладка)
+          ...(u.shapkaRuchnaya && body.obnovitShapku !== true ? {} : { shapka: shapkaZanovo(u, h), shapkaRuchnaya: false }),
+          krugi: {
+            terapiya: pravlen(u, 'terapiya') ? u.krugi?.terapiya : sobratTerapiyu(u.fakty || {}, u.teksty, h.osnova?.bol || '', z2),
+            obomne: pravlen(u, 'obomne') ? u.krugi?.obomne : sobratObomne(u.fakty || {}, u.teksty, z2),
+          },
         }
         const st = k === 'terapiya' ? sobratTerapiyu(u.fakty || {}, u.teksty, h.osnova?.bol || '', z2) : sobratObomne(u.fakty || {}, u.teksty, z2)
-        return { ...u, krugi: { ...u.krugi, [k]: st }, sprosheno: { ...(u.sprosheno || {}), [k]: true }, versiya: v }
+        return { ...u, krugi: { ...u.krugi, [k]: st }, sprosheno: { ...(u.sprosheno || {}), [k]: true }, versiya: v, ...(u.pravki ? { pravleny: { terapiya: pravlen(u, 'terapiya'), obomne: pravlen(u, 'obomne'), [k]: false } } : {}) }
       })
+      if (sprosit) return NextResponse.json({ error: 'pravki' }, { status: 409 })
       if (!ok || !est) return NextResponse.json({ error: est ? 'server_error' : 'net_tekstov' }, { status: est ? 500 : 409 })
       return NextResponse.json((await sostoyanie(uid)).view)
     }
@@ -162,7 +176,7 @@ export async function POST(req: NextRequest) {
         const nov = upakovkaIz({ krugi: { [krug]: [{ ...body.story, rol: byla?.rol }] } }).krugi?.[krug]?.[0]
         if (!byla || !nov) return u
         okN = true; st[i] = nov
-        return { ...u, krugi: { ...u.krugi, [krug]: st }, versiya: (u.versiya || 0) + 1, pravki: true }
+        return { ...u, krugi: { ...u.krugi, [krug]: st }, versiya: (u.versiya || 0) + 1, pravki: true, pravleny: { terapiya: pravlen(u, 'terapiya'), obomne: pravlen(u, 'obomne'), [krug]: true } }
       })
       if (ok && okN) serverTrack(uid, 'pack_story_edit', { krug })
       return NextResponse.json({ ok: ok && okN })
@@ -171,7 +185,7 @@ export async function POST(req: NextRequest) {
     if (body?.action === 'ubrat' && krug && Number.isInteger(body?.n) && body.n >= 2) {
       const ok = await izmenit(uid, u => {
         const st = (u.krugi?.[krug] || []).filter((_, i) => i !== body.n - 1)
-        return st.length >= 2 ? { ...u, krugi: { ...u.krugi, [krug]: st }, versiya: (u.versiya || 0) + 1, pravki: true } : u
+        return st.length >= 2 ? { ...u, krugi: { ...u.krugi, [krug]: st }, versiya: (u.versiya || 0) + 1, pravki: true, pravleny: { terapiya: pravlen(u, 'terapiya'), obomne: pravlen(u, 'obomne'), [krug]: true } } : u
       })
       return NextResponse.json({ ok })
     }
@@ -193,8 +207,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok })
     }
     if (body?.action === 'shapka' && typeof body?.imya === 'string' && typeof body?.bio === 'string') {
-      return NextResponse.json({ ok: await izmenit(uid, (u, h) => {
-        const sh = upakovkaIz({ shapka: { imya: body.imya, bio: body.bio } }).shapka, perv = sh?.bio.split('\n')[0] || ''
+      // ответ отдает шапку как сохранилась (тире и лишние знаки чистятся): экран показывает и копирует ее же
+      const shapka = upakovkaIz({ shapka: { imya: body.imya, bio: body.bio } }).shapka
+      return NextResponse.json({ shapka, ok: await izmenit(uid, (u, h) => {
+        const sh = shapka, perv = sh?.bio.split('\n')[0] || ''
         // первой стоит один из вариантов: помним его, чтобы «Обновить по ответам» не вернула прошлый выбор
         const v = u.teksty ? pervyeStroki(h.osnova?.bol || '', u.teksty) : []
         return { ...u, shapka: sh, shapkaRuchnaya: true, ...(v.includes(perv) ? { pervaya: perv } : {}) }

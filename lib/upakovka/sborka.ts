@@ -35,6 +35,7 @@ export type Upakovka = {
   stil?: { style: TemplateStyle; fontPair?: number }
   versiya?: number                          // растет с каждой правкой: адрес картинок меняется, кеш браузера не мешает
   pravki?: boolean                          // сторис правили руками: пересборка спрашивает подтверждение
+  pravleny?: Partial<Record<Krug, boolean>> // какие круги правили; нет поля при pravki: считаем, что оба (старые данные)
   shapkaRuchnaya?: boolean                  // шапку правили руками: пересборка ее не трогает
   gotovo?: Partial<Record<Shag, boolean>>   // чек-лист «Готово N из 4» (дизайнер 02.12)
 }
@@ -62,6 +63,9 @@ function storyIz(x: any): Story | null {
   if (mozhno.has('podpis') && S(x.podpis, DLINA.podpis)) s.podpis = S(x.podpis, DLINA.podpis)
   return s
 }
+// круг правили руками: пересобирать только с ее согласия
+export const pravlen = (u: Upakovka, k: Krug): boolean => !!u.pravki && (u.pravleny ? !!u.pravleny[k] : true)
+
 export function upakovkaIz(raw: unknown): Upakovka {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as any) : {}
   const out: Upakovka = {}
@@ -90,12 +94,13 @@ export function upakovkaIz(raw: unknown): Upakovka {
     for (const kod of ['terapiya', 'obomne'] as Krug[]) if (Array.isArray(o.krugi[kod])) k[kod] = o.krugi[kod].map(storyIz).filter((s: Story | null): s is Story => !!s).slice(0, 8)
     out.krugi = k
   }
-  if (o.shapka && typeof o.shapka === 'object') out.shapka = { imya: S(o.shapka.imya, 64), bio: String(o.shapka.bio || '').split('\n').map(l => S(l, 150)).filter(Boolean).slice(0, 4).join('\n').slice(0, 150) }
+  if (o.shapka && typeof o.shapka === 'object') out.shapka = { imya: S(o.shapka.imya, 64), bio: String(o.shapka.bio || '').split('\n').map(l => S(l, 150)).filter(Boolean).slice(0, 12).join('\n').slice(0, 150) }
   if (o.stil && isTemplateStyle(o.stil.style)) out.stil = { style: o.stil.style, ...(Number.isInteger(o.stil.fontPair) ? { fontPair: o.stil.fontPair } : {}) }
   if (Number.isInteger(o.versiya)) out.versiya = o.versiya
   if (S(o.pervaya, PERVAYA_MAX)) out.pervaya = S(o.pervaya, PERVAYA_MAX)
   if (o.sprosheno && typeof o.sprosheno === 'object') { const g: Partial<Record<Krug, boolean>> = {}; for (const k of ['terapiya', 'obomne'] as Krug[]) if (o.sprosheno[k] === true) g[k] = true; if (Object.keys(g).length) out.sprosheno = g }
   if (o.pravki === true) out.pravki = true
+  if (o.pravleny && typeof o.pravleny === 'object') out.pravleny = { ...(o.pravleny.terapiya === true ? { terapiya: true } : {}), ...(o.pravleny.obomne === true ? { obomne: true } : {}) }
   if (o.shapkaRuchnaya === true) out.shapkaRuchnaya = true
   if (o.gotovo && typeof o.gotovo === 'object') { const g: Partial<Record<Shag, boolean>> = {}; for (const k of SHAGI) if (o.gotovo[k] === true) g[k] = true; if (Object.keys(g).length) out.gotovo = g }
   return out
@@ -144,8 +149,9 @@ export function sobratTerapiyu(f: Fakty, t: TekstyModeli, bol: string, zapis?: Z
 // круг «Обо мне»: визитка до 5 сторис (длинные круги на 14-25 сторис не досматривают); без личной истории
 export function sobratObomne(f: Fakty, t: TekstyModeli, zapis?: Zapis): Story[] {
   const out: Story[] = [{ rol: 'foto', zag: f.imya || 'Обо мне', podpis: ['психолог', f.stazh ? STAZH_KOROTKO[f.stazh] : ''].filter(Boolean).join(', ') }]
-  // ее словами дословно (17.12); без ответа сторис нет: раньше ее писала модель, а это рассказ о ее работе
-  if (f.metod) out.push({ rol: 'tekst', zag: 'Как я работаю', tekst: f.metod.slice(0, DLINA.tekst) })
+  // ее словами дословно (17.12); модель эту сторис больше не пишет, но у собранных раньше профилей она остается
+  const kak = f.metod ? f.metod.slice(0, DLINA.tekst) : t.kakRabotayu
+  if (kak) out.push({ rol: 'tekst', zag: 'Как я работаю', tekst: kak })
   const opyt = [f.obrazovanie || '', f.stazh ? STAZH[f.stazh] : '', f.gde ? `Работаю ${gdeStroka(f)}` : ''].filter(Boolean)
   if (opyt.length) out.push({ rol: 'pravila', zag: 'Образование и опыт', punkty: opyt })
   if (t.sKem.length) out.push({ rol: 'spisok', zag: 'С кем я работаю', punkty: t.sKem.slice(0, 4) })

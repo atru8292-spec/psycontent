@@ -24,7 +24,7 @@ import { ShagBody, type Shagi } from './Shagi'
 
 const T = GOLOS_T.d
 type Level = 'personal' | 'work' | 'practice'
-type Story = { text: string; level: Level }
+type Story = { text: string; level: Level; id?: number } // id только для экрана: запись голоса не съезжает на соседнюю историю
 type Disclosure = 1 | 2 | 3
 type Ryad = 'skolko' | 'stroka' | 'neberu' | 'istorii' | 'frazy'
 export type OTebeStart = {
@@ -41,17 +41,20 @@ export type OTebeStart = {
 const zhivye = (s: Story[]) => s.filter(x => x.text.trim()).map(x => ({ text: x.text.trim(), level: x.level }))
 const snimok = (f: OTebeStart) => JSON.stringify([f.disclosure, f.stroka.trim(), f.strokaNet, f.neBeru.trim(), zhivye(f.stories)])
 // одной строкой: в подписи переносов нет
-const vStroku = (v: string, max: number) => v.replace(/\s*\n+\s*/g, ' ').slice(0, max)
+const vStroku = (v: string) => v.replace(/\s*\n+\s*/g, ' ')
+let nomer = 0
+const sNomerom = (s: Story): Story => ({ ...s, id: ++nomer })
 
 function Pole({ id, value, onChange, placeholder, max, rows = 3, label }: { id: string; value: string; onChange: (v: string) => void; placeholder: string; max: number; rows?: number; label: string }) {
-  const rec = useVoiceRecorder(t => onChange(appendVoiceText(value, t).slice(0, max)), { purpose: 'o_tebe' })
+  const rec = useVoiceRecorder(t => onChange(appendVoiceText(value, t)), { purpose: 'o_tebe' })
+  // лишнее не режем молча (диктовка легко длиннее): показываем, сколько убрать
   const ostalos = max - value.length
   return (
     <div>
       <div className="relative">
-        <textarea id={id} value={value} rows={rows} maxLength={max} aria-label={label} placeholder={placeholder} onChange={e => onChange(e.target.value)}
+        <textarea id={id} value={value} rows={rows} aria-label={label} aria-invalid={ostalos < 0} placeholder={placeholder} onChange={e => onChange(e.target.value)}
           className="block w-full resize-none rounded-xl border border-brand-border bg-white px-4 pt-3 pb-12 text-[16px] leading-6 text-brand-text placeholder:text-[#8A8175] focus:outline-none focus:ring-2 focus:ring-brand-accent" />
-        {ostalos <= 40 && <span className="absolute left-4 bottom-4 text-[13px] leading-5 tabular-nums text-brand-muted">{T.ostalos(ostalos)}</span>}
+        {ostalos <= 40 && <span className={`absolute left-4 bottom-4 text-[13px] leading-5 tabular-nums ${ostalos < 0 ? 'font-semibold text-brand-text' : 'text-brand-muted'}`}>{ostalos < 0 ? T.lishnie(-ostalos) : T.ostalos(ostalos)}</span>}
         <div className="absolute right-3 bottom-3"><VoiceButton rec={rec} /></div>
       </div>
       {/* в покое строка статуса держала бы пустоту под каждым полем */}
@@ -60,11 +63,22 @@ function Pole({ id, value, onChange, placeholder, max, rows = 3, label }: { id: 
   )
 }
 
+// в истории осталось имя, а кто это, непонятно: просим вписать самой. Словарь имен большой, грузим отдельно и не на каждую букву
+function Imena({ tekst }: { tekst: string }) {
+  const [imena, setImena] = useState<string[]>([])
+  useEffect(() => {
+    let on = true
+    const t = setTimeout(() => { import('@/lib/generation/zh13/blizkie').then(m => { if (on) setImena(m.imenaOstalis(tekst)) }).catch(() => {}) }, 600)
+    return () => { on = false; clearTimeout(t) }
+  }, [tekst])
+  return imena.length ? <p role="status" className="text-[14px] leading-5 text-brand-text">{T.imena(imena)}</p> : null
+}
+
 export default function OTebe({ userId, start, s }: { userId: string; start: OTebeStart; s: Shagi }) {
   const router = useRouter()
   const { typing } = useDashboardMe() // поле в фокусе: нижнее меню уехало, панель встает к самому низу
   const [open, setOpen] = useState<Ryad | null>(null)
-  const [f, setF] = useState<OTebeStart>(start)
+  const [f, setF] = useState<OTebeStart>(() => ({ ...start, stories: start.stories.map(sNomerom) }))
   const [saved, setSaved] = useState(() => snimok(start))
   const [saving, setSaving] = useState(false)
   const [itog, setItog] = useState<'ok' | 'err' | null>(null)
@@ -98,7 +112,10 @@ export default function OTebe({ userId, start, s }: { userId: string; start: OTe
   useEffect(() => { if (itog !== 'ok') return; const t = setTimeout(() => setItog(i => (i === 'ok' ? null : i)), 2000); return () => clearTimeout(t) }, [itog])
   useEffect(() => { if (!sterto) return; const t = setTimeout(() => setSterto(null), 6000); return () => clearTimeout(t) }, [sterto])
 
+  // предел держит и база: длинное не сохранится, говорим заранее
+  const dlinno = f.novye ? (f.stroka.trim().length > STROKA_MAX ? T.stroka : f.neBeru.trim().length > NE_BERU_MAX ? T.neBeru : '') : ''
   const sohranit = async (): Promise<boolean> => {
+    if (dlinno) return false
     const chto = f
     setSaving(true); setItog(null)
     const { error } = await supabase.from('onboarding_profiles').update({
@@ -169,7 +186,7 @@ export default function OTebe({ userId, start, s }: { userId: string; start: OTe
             <p className={HINT}>{T.strokaHint}</p>
             <Choice value={f.strokaNet ? 'net' : 'da'} options={T.strokaVybor} label={T.stroka} onChange={v => set({ strokaNet: v === 'net' })} />
             {!f.strokaNet && <>
-              <Pole id="o-stroka-pole" label={T.stroka} value={f.stroka} max={STROKA_MAX} rows={2} placeholder={T.strokaPrimer} onChange={v => set({ stroka: vStroku(v, STROKA_MAX) })} />
+              <Pole id="o-stroka-pole" label={T.stroka} value={f.stroka} max={STROKA_MAX} rows={2} placeholder={T.strokaPrimer} onChange={v => set({ stroka: vStroku(v) })} />
               {zovet(f.stroka) ? <p className={HINT}>{T.strokaZovet}</p> : !f.stroka.trim() && zapas ? <p className={HINT}>{T.strokaPoka(zapas)}</p> : null}
             </>}
           </div>
@@ -178,7 +195,7 @@ export default function OTebe({ userId, start, s }: { userId: string; start: OTe
         {f.novye && ryad('neberu', T.neBeru, f.neBeru.trim() ? T.est : '', (
           <div className="space-y-3">
             <p className={HINT}>{T.neBeruHint}</p>
-            <Pole id="o-neberu-pole" label={T.neBeru} value={f.neBeru} max={NE_BERU_MAX} rows={2} placeholder={T.neBeruPrimer} onChange={v => set({ neBeru: vStroku(v, NE_BERU_MAX) })} />
+            <Pole id="o-neberu-pole" label={T.neBeru} value={f.neBeru} max={NE_BERU_MAX} rows={2} placeholder={T.neBeruPrimer} onChange={v => set({ neBeru: vStroku(v) })} />
           </div>
         ))}
 
@@ -188,10 +205,11 @@ export default function OTebe({ userId, start, s }: { userId: string; start: OTe
             {f.stories.map((st, i) => {
               const pochemu = neIdet(st), est = !!st.text.trim()
               return (
-                <div key={i} className="rounded-2xl border border-brand-border bg-brand-bg/50 p-3 space-y-2.5">
+                <div key={st.id} className="rounded-2xl border border-brand-border bg-brand-bg/50 p-3 space-y-2.5">
                   <Pole id={`o-istoriya-${i}`} label={T.istoriyaN(i + 1)} value={st.text} max={ISTORIYA_MAX} rows={4} placeholder={T.istoriyaPrimer} onChange={v => izmenit(i, { text: v })} />
                   <Choice value={st.level} options={T.urovni} label={T.oChem} onChange={v => izmenit(i, { level: v })} />
                   {est && pohozheNaKlienta(st.text) && st.level !== 'practice' && <p role="status" className="text-[14px] leading-5 text-brand-text">{T.klient}</p>}
+                  <Imena tekst={st.text} />
                   {est && pochemu && <p className={HINT}>{pochemu}</p>}
                   <div className="flex items-center justify-between gap-2">
                     {est && st.level !== 'practice' ? <button type="button" disabled={saving} onClick={() => napisat(st)} className={`-ml-2 ${BTN_T}`}>{T.napisat}</button> : <span />}
@@ -204,7 +222,7 @@ export default function OTebe({ userId, start, s }: { userId: string; start: OTe
               )
             })}
             {sterto && <p role="status" className="flex items-center gap-2 text-[14px] text-brand-text">{T.sterto}<button type="button" onClick={vernut} className={`min-h-11 px-2 font-semibold text-brand-accent cursor-pointer rounded-xl ${FOCUS}`}>{T.vernut}</button></p>}
-            <button type="button" onClick={() => set({ stories: [...f.stories, { text: '', level: stupen === 1 ? 'personal' : 'work' }] })} className={`${f.stories.length ? `-ml-2 ${BTN_T}` : `${BTN_S} w-full sm:w-auto`}`}>
+            <button type="button" onClick={() => set({ stories: [...f.stories, sNomerom({ text: '', level: stupen === 1 ? 'personal' : 'work' })] })} className={`${f.stories.length ? `-ml-2 ${BTN_T}` : `${BTN_S} w-full sm:w-auto`}`}>
               <Plus className="w-4 h-4" aria-hidden="true" />{f.stories.length ? T.eshcheIstoriya : T.dobavitIstoriyu}
             </button>
           </div>
@@ -220,8 +238,8 @@ export default function OTebe({ userId, start, s }: { userId: string; start: OTe
 
       {pokazatPanel && (
         <div className={`sticky z-20 bottom-0 ${typing ? '' : 'max-lg:bottom-[calc(56px+env(safe-area-inset-bottom))]'} mt-3 -mx-4 sm:mx-0 px-4 sm:px-0 py-2.5 bg-brand-bg/95 backdrop-blur max-sm:border-t max-sm:border-brand-border`}>
-          <p role="status" aria-live="polite" className="empty:hidden mb-2 text-[14px] leading-5 text-brand-text font-medium">{itog === 'err' ? T.oshibka : ''}</p>
-          <button type="button" onClick={() => void sohranit()} disabled={saving || !dirty} className={`${dirty ? BTN_P : BTN_S} w-full sm:w-auto`}>
+          <p role="status" aria-live="polite" className="empty:hidden mb-2 text-[14px] leading-5 text-brand-text font-medium">{itog === 'err' ? T.oshibka : dlinno ? T.dlinno(dlinno) : ''}</p>
+          <button type="button" onClick={() => void sohranit()} disabled={saving || !dirty || !!dlinno} className={`${dirty ? BTN_P : BTN_S} w-full sm:w-auto`}>
             {saving ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : itog === 'ok' && !dirty ? <Check className="w-4 h-4 text-brand-accent" aria-hidden="true" /> : null}
             {saving ? T.sohranyaetsya : itog === 'ok' && !dirty ? T.sohraneno : T.sohranit}
           </button>

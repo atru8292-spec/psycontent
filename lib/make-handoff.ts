@@ -35,7 +35,8 @@ export function makeHref(all: Record<string, string | null | undefined>, base = 
       url.append('h', h)
     } catch {
       // без sessionStorage (приватный режим с запретом) тема важнее чистоты адреса
-      for (const [k, v] of Object.entries({ ...text, ...once })) url.append(k, v)
+      // своя история в адрес не идет никогда: адрес попадает в журналы и Метрику (ревью 17.12)
+      for (const [k, v] of Object.entries({ ...text, ...once })) if (k !== 'mysl') url.append(k, v)
     }
   }
   const q = url.toString()

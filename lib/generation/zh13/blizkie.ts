@@ -13,13 +13,13 @@ const ROLI: string[][] = [
   ['брат', 'брата', 'брату', 'брата', 'братом', 'брате'], ['бабушка', 'бабушки', 'бабушке', 'бабушку', 'бабушкой', 'бабушке'],
   ['дедушка', 'дедушки', 'дедушке', 'дедушку', 'дедушкой', 'дедушке'], ['подруга', 'подруги', 'подруге', 'подругу', 'подругой', 'подруге'],
   ['друг', 'друга', 'другу', 'друга', 'другом', 'друге'], ['свекровь', 'свекрови', 'свекрови', 'свекровь', 'свекровью', 'свекрови'],
+  ['свекор', 'свекра', 'свекру', 'свекра', 'свекром', 'свекре'], ['тесть', 'тестя', 'тестю', 'тестя', 'тестем', 'тесте'],
   ['теща', 'тещи', 'теще', 'тещу', 'тещей', 'теще'], ['тетя', 'тети', 'тете', 'тетю', 'тетей', 'тете'], ['дядя', 'дяди', 'дяде', 'дядю', 'дядей', 'дяде'],
   ['коллега', 'коллеги', 'коллеге', 'коллегу', 'коллегой', 'коллеге'], ['парень', 'парня', 'парню', 'парня', 'парнем', 'парне'],
   ['племянник', 'племянника', 'племяннику', 'племянника', 'племянником', 'племяннике'], ['племянница', 'племянницы', 'племяннице', 'племянницу', 'племянницей', 'племяннице'],
 ]
 const PO_FORME = new Map<string, string[]>(ROLI.flatMap(r => r.map(f => [f, r] as [string, string[]])))
 const IMYA = '[А-ЯЁ][а-яё]{1,14}'
-const PARA = new RegExp(`(?<![а-яё])(${[...PO_FORME.keys()].sort((a, b) => b.length - a.length).join('|')})(,?\\s+)(${IMYA})(?![а-яё])`, 'giu')
 const osnova = (w: string) => w.toLowerCase().replace(/ё/g, 'е').replace(/(?:ой|ей|ом|ем|[аяыиеуюйь])$/u, '').replace(/[ей]$/u, '')
 // уменьшительные: в словаре обезличивания их нет, а близких зовут именно так
 const MALYE = new Set(('Саша Маша Даша Паша Миша Гриша Леша Алеша Антоша Наташа Ксюша Кирюша Илюша Тимоша Гоша Глаша Оля Коля Толя Поля Юля Галя Валя Уля Леля Катя Митя Петя Витя Настя Костя Мотя ' +
@@ -44,6 +44,22 @@ function padezh(imya: string, zhen: boolean, predlog: string): number {
   return /[ая]$/u.test(w) ? 1 : /[ую]$/u.test(w) ? 2 : /е$/u.test(w) ? 5 : 0
 }
 
+const FORMY = [...PO_FORME.keys()].sort((a, b) => b.length - a.length).join('|')
+const FAM = '(?:\\s+[А-ЯЁ][а-яё]+(?:ов|ев|ин|ский|ской|ова|ева|ина|ая|ко|ич|вна|на)[а-яё]{0,3})?' // «муж Саша Иванов»
+const PARA = new RegExp(`(?<![а-яё])(${FORMY})(,?\\s+)(${IMYA})${FAM}(?![а-яё])`, 'giu')
+// «мужа зовут Саша», «сестра моя Оля», «Саша, мой муж,»
+const ZOVUT = new RegExp(`(?<![а-яё])(${FORMY})(\\s+зовут\\s+)(${IMYA})(?![а-яё])`, 'giu')
+const MOYA = new RegExp(`(?<![а-яё])(${FORMY})(\\s+мо[а-яё]{1,3})\\s+(${IMYA})${FAM}(?![а-яё])`, 'giu')
+const OBRATNO = new RegExp(`(?<![а-яёА-ЯЁ])(${IMYA}),\\s+(мо[а-яё]{1,3}\\s+)(${FORMY})(?![а-яё])`, 'giu')
+
+// имена, которые остались в истории после замены: экран просит вписать роль самой, кто это, знает только психолог
+export function imenaOstalis(tekst: string): string[] {
+  const t = bezImenBlizkih(tekst)
+  return [...new Set([...t.matchAll(new RegExp(`(?<![а-яёА-ЯЁ])${IMYA}(?![а-яё])`, 'gu'))].map(m => m[0]).filter(w => imyaLi(w) && !SLOVA.has(w.toLowerCase())))].slice(0, 3)
+}
+// слова с заглавной в начале фразы, похожие на имена: о них не предупреждаем
+const SLOVA = new Set('вера веры веру верой надежда надежды надежду любовь любви марк лев роман романа слава славы тема темы тему темой мила мил рома света свет свете мая май'.split(' '))
+
 export function bezImenBlizkih(tekst: string): string {
   const imena = new Map<string, string[]>() // основа имени → роль
   let t = tekst.replace(PARA, (vse, rol: string, _p: string, imya: string) => {
@@ -52,6 +68,16 @@ export function bezImenBlizkih(tekst: string): string {
     imena.set(osnova(imya), PO_FORME.get(rol.toLowerCase())!)
     return rol
   })
+  const zapomnit = (rol: string, imya: string) => imena.set(osnova(imya), PO_FORME.get(rol.toLowerCase())!)
+  t = t.replace(MOYA, (vse, rol: string, moya: string, imya: string) => (imyaLi(imya) ? (zapomnit(rol, imya), `${rol}${moya}`) : vse))
+  t = t.replace(OBRATNO, (vse, imya: string, moy: string, rol: string, gde: number) => {
+    if (!imyaLi(imya)) return vse
+    zapomnit(rol, imya)
+    const v = `${moy}${rol}`
+    return /(?:^|[.!?…«"\n]\s*)$/u.test(t.slice(0, gde)) ? v[0].toUpperCase() + v.slice(1) : v
+  })
+  // «мужа зовут Саша» само по себе ничего не рассказывает: запоминаем, кто это, а фразу вырезаем
+  t = t.replace(new RegExp(`(?:(?:^|(?<=[.!?…\\n]))\\s*(?:мо[а-яё]{1,3}\\s+)?)${ZOVUT.source}\\s*[.!,]?\\s*`, 'giu'), (vse, rol: string, _z: string, imya: string) => (imyaLi(imya) ? (zapomnit(rol, imya), ' ') : vse)).trimStart()
   if (!imena.size) return t
   t = t.replace(new RegExp(`(?:(?<![а-яё])([а-яё]+)\\s+)?(?<![а-яёА-ЯЁ])(${IMYA})(?![а-яё])`, 'gu'), (vse, pered: string | undefined, imya: string, gde: number) => {
     const r = imena.get(osnova(imya))

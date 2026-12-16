@@ -22,7 +22,7 @@ type Shag = 'shapka' | Krug | 'zakrep'
 export type UpakView = {
   v2: boolean; bol: string | null; zapis: { kak: string; adres?: string } | null; imyaProfilya: string; izPraktiki: { stazh?: string; gde?: string }; fakty: Fakty | null; shapka: { imya: string; bio: string } | null
   pervye: string[]; neVoshlo: boolean; shapkaRuchnaya: boolean; sprosheno: Partial<Record<Krug, boolean>>
-  krugi: Record<string, { rol: string }[]>; gotovo?: Partial<Record<Shag, boolean>>; versiya: string; stil: string; foto: boolean; sobrano: boolean; pravki: boolean; dlinno: Record<string, boolean[]>
+  krugi: Record<string, { rol: string }[]>; gotovo?: Partial<Record<Shag, boolean>>; versiya: string; stil: string; foto: boolean; sobrano: boolean; pravki: boolean; pravleny: Record<Krug, boolean>; dlinno: Record<string, boolean[]>
 }
 const TIHO = 'h-11 -ml-2 px-2 rounded-xl text-[15px] font-semibold text-brand-text-secondary inline-flex items-center gap-1.5 hover:bg-brand-soft-2 cursor-pointer disabled:opacity-40'
 const POLE = 'w-full rounded-xl bg-brand-card border border-brand-border px-3 text-[16px] text-brand-text placeholder:text-brand-muted focus:outline-none focus:border-brand-accent'
@@ -121,28 +121,29 @@ export default function ProfilUpakovka() {
     if (zapis?.kak === 'tg' && !(await sohranitZapis('tg', tg.trim()))) { setSbor(''); zapisRef.current?.scrollIntoView({ block: 'center' }); return }
     const r1 = await post({ action: 'fakty', fakty: f })
     if (!r1 || !r1.ok) { setSbor('osh'); return }
-    // шапку правили руками: новые ответы ее не трогают, обновить можно кнопкой под ней
+    // шапку правили руками: новые ответы ее не трогают (решает сервер), обновить можно кнопкой под ней
     const bezModeli = d?.sobrano && !zanovo
-    const svoya = !!bezModeli && !!d?.shapkaRuchnaya
-    const j = await otvet(await post(bezModeli ? { action: 'peresobrat', bezShapki: svoya } : { action: 'sobrat' }))
+    const j = await otvet(await post({ action: bezModeli ? 'peresobrat' : 'sobrat' }))
     if (!j) return
-    setObnovit(svoya)
+    setPosle(!bezModeli ? '' : j.shapkaRuchnaya ? 'shapka' : j.pravleny.terapiya || j.pravleny.obomne ? 'storis' : '')
     prinyat(j); setSkop({}); otkryt('profil')
   }
-  const [obnovit, setObnovit] = useState(false) // ответы новые, а шапка своя
+  const [posle, setPosle] = useState<'' | 'shapka' | 'storis'>('') // новые ответы не попали туда, где правили руками
   const obnovitShapku = async () => {
     setSbor('idet')
-    const j = await otvet(await post({ action: 'peresobrat' }))
+    const j = await otvet(await post({ action: 'peresobrat', obnovitShapku: true }))
     if (!j) return
-    setSvoyaStroka(''); prinyat(j); setObnovit(false); setSbor('')
+    setSvoyaStroka(''); prinyat(j); setPosle(''); setSbor('')
   }
   // вопросы круга: ответы в его сторис ставит код, потом сразу круг
-  const sobratKrug = async (k: Krug) => {
+  const sobratKrug = async (k: Krug, soglasna = false) => {
     if (sbor === 'idet') return
     setTochno(null); setSbor('idet')
     const r1 = await post({ action: 'fakty', fakty: f })
     if (!r1 || !r1.ok) { setSbor('osh'); return }
-    if (await otvet(await post({ action: 'peresobrat', krug: k }))) router.push(`/dashboard/osnova/profil/krug?k=${k}`)
+    const r = await post({ action: 'peresobrat', krug: k, tochno: soglasna })
+    if (r && r.status === 409 && (await r.clone().json().catch(() => null))?.error === 'pravki') { setSbor(''); setTochno(k); return }
+    if (await otvet(r)) router.push(`/dashboard/osnova/profil/krug?k=${k}`)
   }
   const propustit = (k: Krug) => { void post({ action: 'sprosheno', krug: k }); router.push(`/dashboard/osnova/profil/krug?k=${k}`) }
   // вопросы круга показываем один раз: дальше они открываются из самого круга
@@ -176,7 +177,7 @@ export default function ProfilUpakovka() {
       const j = r && r.ok ? await r.json().catch(() => null) : null
       if (!j?.ok) { setVybor('osh'); return }
       if (!d.pervye.includes(pervaya)) setSvoyaStroka(pervaya)
-      setShapka(s => ({ ...s, bio }))
+      setShapka(j.shapka || { ...shapka, bio })
     } else {
       const r = await post({ action: 'pervaya', n: i })
       const j = r && r.ok ? await r.json().catch(() => null) : null
@@ -193,9 +194,10 @@ export default function ProfilUpakovka() {
     const r = await post({ action: 'shapka', imya: c.imya, bio: c.bio })
     const j = r && r.ok ? await r.json().catch(() => null) : null
     if (!j?.ok) { setShSave('osh'); return }
-    setShSave(''); setShapka(c); setChernovik(null); setSkop({}); setVybor('')
-    setD(x => x && { ...x, shapka: c, shapkaRuchnaya: true, neVoshlo: false })
-    const p = c.bio.split('\n')[0]; if (p && d && !d.pervye.includes(p)) setSvoyaStroka(p)
+    const sh = j.shapka || c // как сохранилось на сервере: тире и пустые строки чистятся
+    setShSave(''); setShapka(sh); setChernovik(null); setSkop({}); setVybor('')
+    setD(x => x && { ...x, shapka: sh, shapkaRuchnaya: true, neVoshlo: false })
+    const p = sh.bio.split('\n')[0]; if (p && d && !d.pervye.includes(p)) setSvoyaStroka(p)
   }
 
   const PAD = 'px-4 pt-3 lg:px-12 lg:pt-11 pb-10 xl:max-w-[860px]'
@@ -221,8 +223,8 @@ export default function ProfilUpakovka() {
       <div className="flex flex-col overflow-x-clip">
         <div className={`${PAD} flex-1`}>
           <button type="button" disabled={idet} onClick={() => (d.sobrano ? otkryt('profil') : router.push(nazadHref))} aria-label={UPAK_T.nazad} className={STRELKA}><ArrowLeft className="w-5 h-5" /></button>
-          {zagolovok(krug ? UPAK_T.krugi[krug] : UPAK_T.zagVoprosy)}
-          <p className="mt-3 text-[15px] leading-[22px] text-brand-text-secondary">{krug ? UPAK_T.krugPod[krug] : izPraktiki ? UPAK_T.izPraktiki : UPAK_T.podVoprosy}</p>
+          {zagolovok(krug ? UPAK_T.krugi[krug] : d.sobrano ? UPAK_T.zagOtvety : UPAK_T.zagVoprosy)}
+          <p className="mt-3 text-[15px] leading-[22px] text-brand-text-secondary">{krug ? UPAK_T.krugPod[krug] : d.sobrano ? UPAK_T.podOtvety : izPraktiki ? UPAK_T.izPraktiki : UPAK_T.podVoprosy}</p>
           <fieldset disabled={idet} className="mt-5 space-y-6 min-w-0 disabled:opacity-60">
             {ekran === 'shapka' && <>
               <label className="block"><span className="text-[15px] font-semibold text-brand-text">{UPAK_T.imya}</span>
@@ -267,12 +269,12 @@ export default function ProfilUpakovka() {
           {tochno === krug && krug ? (
             <div role="alertdialog" aria-label={UPAK_T.zanovoTochno}>
               <p className="text-[15px] text-brand-text">{UPAK_T.zanovoTochno}</p>
-              <div className="mt-2 flex gap-2"><button type="button" onClick={() => sobratKrug(krug)} className={BTN_P}>{UPAK_T.zanovoDa}</button><button type="button" onClick={() => setTochno(null)} className={BTN_S}>{UPAK_T.otmena2}</button></div>
+              <div className="mt-2 flex gap-2"><button type="button" onClick={() => sobratKrug(krug, true)} className={BTN_P}>{UPAK_T.zanovoDa}</button><button type="button" onClick={() => setTochno(null)} className={BTN_S}>{UPAK_T.otmena2}</button></div>
             </div>
           ) : (
             <div className="flex flex-col lg:flex-row lg:items-center gap-1">
               <button type="button" disabled={idet} aria-busy={idet} className={`w-full lg:w-auto ${BTN_P} lg:px-7`}
-                onClick={() => (!krug ? sobratShapku() : d.pravki && d.sprosheno?.[krug] ? setTochno(krug) : sobratKrug(krug))}>
+                onClick={() => (!krug ? sobratShapku() : d.pravleny?.[krug] ? setTochno(krug) : sobratKrug(krug))}>
                 {idet ? <><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />{UPAK_T.sobiraem}</> : krug ? UPAK_T.sobratKrug : d.sobrano ? UPAK_T.sohranit : UPAK_T.sobrat}
               </button>
               {krug && !estOtvety(krug) && <button type="button" disabled={idet} onClick={() => propustit(krug)} className={`${TIHO} justify-center lg:ml-3`}>{UPAK_T.propustit}</button>}
@@ -329,10 +331,10 @@ export default function ProfilUpakovka() {
             </div>}
           </div>
           {d.neVoshlo && <p className="mt-2 text-[14px] leading-5 text-brand-text">{UPAK_T.neVoshlo}</p>}
-          {obnovit && (
+          {(posle || d.shapkaRuchnaya) && (
             <div className="mt-2 text-[14px] leading-5 text-brand-text">
-              <p>{UPAK_T.shapkaSvoya}</p>
-              <button type="button" disabled={sbor === 'idet'} onClick={obnovitShapku} className={TIHO}>{sbor === 'idet' && <Loader2 className="w-4 h-4 animate-spin" />}{UPAK_T.obnovit}</button>
+              {posle && <p role="status">{posle === 'shapka' ? UPAK_T.shapkaSvoya : UPAK_T.storisSvoi}</p>}
+              {d.shapkaRuchnaya && <button type="button" disabled={sbor === 'idet'} onClick={obnovitShapku} className={TIHO}>{UPAK_T.obnovit}</button>}
             </div>
           )}
         </section>
@@ -361,6 +363,7 @@ export default function ProfilUpakovka() {
             {knopkaKop('imya')}
             {knopkaKop('bio')}
             <p role="status" className="text-[14px] leading-5 text-brand-muted">{kop === 'osh' ? UPAK_T.neSkopirovalos : UPAK_T.shapkaKak}</p>
+            {(zapis?.kak === 'link' || (zapis?.kak === 'tg' && !zapis.adres)) && <p className="text-[14px] leading-5 text-brand-muted">{UPAK_T.ssylkaKak}</p>}
           </section>
         </div>
       </div>
@@ -390,7 +393,7 @@ export default function ProfilUpakovka() {
 
       <div className="mt-5 flex flex-wrap gap-x-4">
         <button type="button" onClick={() => otkryt('shapka')} className={TIHO}>{UPAK_T.fakty}</button>
-        <button type="button" disabled={sbor === 'idet'} onClick={() => (d.pravki ? setTochno('vse') : sobratShapku(true))} className={TIHO}>{sbor === 'idet' && !obnovit ? <Loader2 className="w-4 h-4 animate-spin" /> : null}{UPAK_T.zanovo}</button>
+        <button type="button" disabled={sbor === 'idet'} onClick={() => (d.pravki ? setTochno('vse') : sobratShapku(true))} className={TIHO}>{sbor === 'idet' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}{UPAK_T.zanovo}</button>
       </div>
       {tochno === 'vse' && (
         <div role="alertdialog" aria-label={UPAK_T.zanovoTochno} className="mt-2 rounded-2xl border border-brand-border bg-brand-card p-4">
@@ -401,7 +404,7 @@ export default function ProfilUpakovka() {
           </div>
         </div>
       )}
-      <p role="status" className="empty:hidden mt-2 text-[14px] text-brand-text">{sbor === 'idet' && !obnovit ? UPAK_T.sobirayu : sbor && sbor !== 'idet' ? UPAK_T[sbor === 'osh' ? 'oshibka' : sbor] : ''}</p>
+      <p role="status" className="empty:hidden mt-2 text-[14px] text-brand-text">{sbor === 'idet' ? UPAK_T.sobirayu : sbor ? UPAK_T[sbor === 'osh' ? 'oshibka' : sbor] : ''}</p>
 
       <BottomSheet open={!!chernovik} onClose={() => setChernovik(null)} title={UPAK_T.pravkaShapki}
         footer={<button type="button" disabled={shSave === 'idet' || !chernovik || chernovik.imya.length > MAX.imya || chernovik.bio.length > MAX.bio} onClick={sohranitPravku} className={`w-full ${BTN_P}`}>{shSave === 'idet' ? <Loader2 className="w-4 h-4 animate-spin" /> : UPAK_T.sohranit}</button>}>

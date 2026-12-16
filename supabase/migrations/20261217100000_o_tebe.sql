@@ -10,3 +10,4 @@ alter table public.onboarding_profiles drop constraint if exists onboarding_prof
 alter table public.onboarding_profiles add constraint onboarding_profiles_o_sebe_stroka_dlina check (o_sebe_stroka is null or char_length(o_sebe_stroka) <= 120);
 alter table public.onboarding_profiles drop constraint if exists onboarding_profiles_ne_beru_dlina;
 alter table public.onboarding_profiles add constraint onboarding_profiles_ne_beru_dlina check (ne_beru is null or char_length(ne_beru) <= 200);
+notify pgrst, 'reload schema';

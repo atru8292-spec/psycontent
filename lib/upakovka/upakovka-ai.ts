@@ -6,8 +6,9 @@ import { estNeA } from '../generation/zh13/pometki'
 import { chistit, zhestkayaReklama } from '../kontent-plan/osnova'
 import { NE_A, ZATERTO, TERMINY, kavychkiParnye, SYSTEM } from '../kontent-plan/osnova-ai'
 import { errTag } from '../safe-error'
-import type { TekstyModeli } from './sborka'
+import { PERVAYA_MAX, type TekstyModeli } from './sborka'
 
+const ZATERTO_PERV = /знакомо\s*\?|узна[а-яё]+\s+себя|внутри\s+пуст|помогаю/iu
 const strokiTemy = (tema: string) => situaciiTemy(tema).filter(s => s.trim() && !estNeA(s))
 const plohaya = (s: string) => !s || NE_A(s) || ZATERTO.test(s) || zhestkayaReklama(s) || !kavychkiParnye(s)
 const chist = (x: unknown, n: number) => chistit(String(x || '')).replace(/!+/g, '.').slice(0, n)
@@ -30,7 +31,7 @@ export async function napisatUpakovku(o: { bol: string; grani: string[]; metod?:
     `Верни JSON:
 - tema: 2-3 слова для поиска в Instagram, с чем работает, как ищут люди («тревога, отношения»), без терминов.
 - bolKoroche: фраза «для кого» короче, до 60 знаков, с того же смысла, начинается с «для» или «Психолог для».
-- pervye: две первые строки описания профиля, по которым человек узнает себя, до 65 знаков каждая, про тех же людей. Первая: короткий вопрос к нему о том, что он делает или чувствует. Вторая: кто это, через один узнаваемый бытовой момент. Из ситуаций выше, простыми словами.
+- pervye: две первые строки описания профиля, до 60 знаков каждая. Человек должен узнать в них свой вчерашний вечер. Возьми две разные ситуации из списка выше, другие, чем во фразе «для кого» и в bolKoroche. Первая: вопрос к читателю на «${vy ? 'вы' : 'ты'}» про одно действие, которое видно со стороны. Вторая: без вопроса, одна сцена, в которой человек узнает себя; не начинай ее с «для» и «психолог для». К читателю без рода (без «устал», «устала»). Так говорят вслух знакомому. Нельзя: «знакомо?», «узнаешь себя?», «устали от», «чувствуешь, что», «помогаю», «быть сильной», «внутри пусто» и название чувства вместо действия.
 - sChem: 4 фразы, как клиенты сами говорят о себе на первой встрече, от первого лица, до 7 слов каждая, разные ситуации из списка выше своими словами («Прокручиваю разговор весь вечер»).
 - vstrecha: 3 коротких шага первой встречи, к читателю на «${vy ? 'вы' : 'ты'}», до 6 слов каждый, без обещаний («Знакомимся и говорим, что беспокоит»).
 - sKem: 3 строки, с кем психолог работает, по поведению, до 8 слов каждая, без диагнозов.`,
@@ -62,7 +63,8 @@ export function proverenyeTeksty(r: any): TekstyModeli | null {
     sChem: spisok(r.sChem, 70, 4, vKavychkah),
     kakRabotayu: kak && !plohaya(kak) && !TERMINY.test(kak) ? kak : '',
     vstrecha: spisok(r.vstrecha, 60, 3),
-    pervye: spisok(r.pervye, 70, 2),
+    // длиннее предела выкидываем целиком: обрубок посреди слова нельзя предлагать в шапку
+    pervye: spisok(r.pervye, 300, 9).filter(s => s.length <= PERVAYA_MAX && !ZATERTO_PERV.test(s)).slice(0, 2),
     sKem: spisok(r.sKem, 70, 3),
   }
   return t.sChem.length || t.vstrecha.length || t.kakRabotayu ? t : null

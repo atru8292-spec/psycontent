@@ -109,6 +109,18 @@ async function sposobDlya(db: SupabaseClient, userId: string, tema: string | nul
 }
 type Proshloe = { id: string; created_at: string; topic: string | null; group_id: string | null; z: any; opublikovan?: boolean; izbrannoe?: boolean; verdict?: unknown; reasons?: unknown }
 
+// Подписи этого месяца для предела приглашений: последних 30 текстов мало, при двух в день месяц в них не помещается (ревью
+// 17.12). Спрашиваем, только когда в строке о себе есть приглашение. null: не нужно или не прочиталось
+async function podpisiMesyaca(db: SupabaseClient, userId: string, profile: any): Promise<{ created_at: string; podpis: string | null; priglashenie: string | null }[] | null> {
+  if (profile?.o_sebe_net === true || !zovet(profile?.o_sebe_stroka)) return null
+  const msk = new Date(Date.now() + 3 * 3600000)
+  const nachalo = new Date(Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), 1) - 3 * 3600000).toISOString()
+  const r = await db.from('generated_posts').select('created_at, podpis:check_result->zh13->>podpis, priglashenie:check_result->zh13->>priglashenie')
+    .eq('user_id', userId).eq('pipeline_version', VERSIYA).gte('created_at', nachalo).order('created_at', { ascending: false }).limit(500).abortSignal(AbortSignal.timeout(3000))
+  if (r.error) { console.error('zh13 podpisi mesyaca:', errTag(r.error)); return null }
+  return r.data as any
+}
+
 export async function istoriya(db: SupabaseClient, userId: string): Promise<{ n: number; rows: Proshloe[] }> {
   const [cnt, last] = await Promise.all([
     db.from('generated_posts').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('pipeline_version', VERSIYA),
@@ -608,13 +620,18 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     else if (r.tekst.includes(bylo)) r.tekst = r.tekst.replace(bylo, () => r.podpis)
   }
   // представление в конце подписи (28.11): кодом, в каждой третьей, имя в модель не уходит
-  const proshlyePodpisi = rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis, priglashenie: r.z.priglashenie }))
+  const svoyaStroka = !!String(profile?.o_sebe_stroka || '').trim()
+  const proshlyePodpisi = await podpisiMesyaca(db, userId, profile) ?? rows.map(r => ({ created_at: r.created_at, podpis: r.z.podpis, priglashenie: r.z.priglashenie }))
   const dobavitPredstavlenie = (r: Rezultat13) => {
     // в тексте о мыслях о смерти представление не ставим: последней остается фраза о специалисте (ревью 28.11)
     if (oSmerti(`${r.glavnoe}\n${r.podpis}`, smert)) return false
     // под ролью представление всегда (Арина 28.11: «...и потом подпись: я Анна, психолог, КПТ, тут говорим»)
     // опыт g16: только строка, которую психолог написал сам, в каждой третьей подписи (сочиненный каталог тем звучал мертво)
-    const pred = !r.podpis || z.priglashenie || profile?.o_sebe_net === true || zovet(r.podpis) ? null : g16() ? g16Predstavlenie(profile, n + sdvig, proshlyePodpisi) : predstavlenie(profile, avtor.vy, f.kod === 'rol' ? (n + sdvig) - ((n + sdvig) % 3) : n + sdvig)
+    // своя строка из «О тебе» (17.12): в любом формате, слово в слово, не под приглашением; нет ее: как раньше
+    const nomer = f.kod === 'rol' ? (n + sdvig) - ((n + sdvig) % 3) : n + sdvig
+    const pred = !r.podpis || profile?.o_sebe_net === true ? null
+      : svoyaStroka ? (z.priglashenie || zovet(r.podpis) ? null : g16Predstavlenie(profile, nomer, proshlyePodpisi))
+      : g16() ? null : predstavlenie(profile, avtor.vy, nomer)
     if (!pred) return false
     const bylo = r.podpis
     r.podpis = `${bylo}\n\n${pred}`
@@ -680,6 +697,8 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   if (f.zh6) {
     const ctx = await buildContext(db, userId, profile)
     if (opts?.bezUcheta) ctx.userId = ''
+    // истории и тут только свои и без имен близких; случаи «Из практики» экран обещает не брать (17.12)
+    ctx.settings.stories = istoriiOSebe(ctx.settings.stories).map(x => ({ ...x, text: bezImenBlizkih(x.text) }))
     // род читателя как у остальных форматов zh13: без рода, если аудитория не «в основном женщины» (только в этом
     // вызове, настройки прода zh6 не меняются)
     if (/мужчин/i.test(avtor.gender || '')) ctx.settings.readerGenderRule = 'о читателе в мужском роде'
@@ -845,13 +864,13 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const podpisDoPred = rez.podpis
   dobavitSobir(rez)
   // опыт g15: без шаблонного представления (Арина 10.12: «живые темы не перечисляют»)
-  const oSebe19 = (g19 || g19f) && !rez.podpis && !z.priglashenie && profile?.o_sebe_net !== true && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, proshlyePodpisi) || prostayaPodpis(profile) : ''
+  const oSebe19 = (g19 || g19f) && !rez.podpis && !(z.priglashenie && svoyaStroka) && profile?.o_sebe_net !== true && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, proshlyePodpisi) || prostayaPodpis(profile) : ''
   // рубрика у пар не на слайде (сломала бы пару), а в подписи
   const rubrikaPodpis = rubrika19 && KARUSELI_PAR.has(f.kod) && !oSmerti(rez.glavnoe, smert) ? `Рубрика «${rubrika19}».` : ''
   const opis19 = opisKar && !oSmerti(rez.glavnoe, smert) && opisanieGoditsya(opisKar, rez.glavnoe) ? opisKar : ''
   const podpis19 = [[rubrikaPodpis, opis19].filter(Boolean).join(' '), oSebe19].filter(Boolean).join(opis19 ? '\n\n' : ' ')
   if (podpis19) { rez.podpis = podpis19; rez.tekst = `${rez.tekst.trimEnd()}\n\nПодпись: ${podpis19}` }
-  const pred = g19 || g19f ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)
+  const pred = g19 || g19f ? !!oSebe19 : g15() && !g16() && !svoyaStroka ? false : dobavitPredstavlenie(rez)
 
   const proverka = proverit({
     f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [...obrazcy.map(x => x.tekst), ...(avtor.svoe?.kusok ? [avtor.svoe.kusok] : []), ...(g19f && (f.kod === 'perevod' || f.kod === 'karusel_perevod') ? ZHIVYE_PEREVODY : g19f && f.kod === 'karusel_sovet' ? PRIMERY_SOVET : [])], kusok: kusok.tekst,

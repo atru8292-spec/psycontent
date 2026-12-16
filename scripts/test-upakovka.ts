@@ -1,6 +1,6 @@
 // Упаковка профиля без базы и без модели: npx tsx scripts/test-upakovka.ts
 import assert from 'node:assert/strict'
-import { upakovkaIz, pervyeStroki, sobratTerapiyu, sobratObomne, sobratShapku, storisKakBylo, type Fakty, type TekstyModeli } from '../lib/upakovka/sborka'
+import { upakovkaIz, pervyeStroki, pravlen, sobratTerapiyu, sobratObomne, sobratShapku, storisKakBylo, type Fakty, type TekstyModeli } from '../lib/upakovka/sborka'
 import { neVlezaet } from '../lib/stories/render'
 import { proverenyeTeksty } from '../lib/upakovka/upakovka-ai'
 
@@ -86,11 +86,18 @@ ok('17.12: первая строка на выбор, запись внутри 
   assert.ok(sobratShapku({ stazh: '5-10' }, T, undefined, 'Моя строка').bio.startsWith('Моя строка\n5+'))
   const d = sobratShapku({ stazh: '5-10', gde: 'oba', gorod: 'Санкт-Петербург' }, T, { kak: 'tg', adres: '@anna_psy_online' } as any, 'Д'.repeat(70))
   assert.equal(d.neVoshlo, true); assert.ok(!/практики/.test(d.bio))
-  assert.equal(sobratObomne({ imya: 'Анна' }, T).some(s => s.zag === 'Как я работаю'), false)
+  assert.equal(sobratObomne({ imya: 'Анна' }, { ...T, kakRabotayu: '' }).some(s => s.zag === 'Как я работаю'), false)
+  assert.equal(sobratObomne({ imya: 'Анна' }, T).find(s => s.zag === 'Как я работаю')!.tekst, T.kakRabotayu, 'у собранных раньше остается')
   assert.equal(sobratObomne({ metod: 'Говорим про то, что болит' }, T).find(s => s.zag === 'Как я работаю')!.tekst, 'Говорим про то, что болит')
   const u = upakovkaIz({ teksty: t, pervaya: 'Моя строка', sprosheno: { terapiya: true, obomne: 'x' } })
   assert.equal(u.teksty!.pervye!.length, 2); assert.equal(u.pervaya, 'Моя строка'); assert.deepEqual(u.sprosheno, { terapiya: true })
   assert.equal(upakovkaIz({ teksty: T }).teksty!.pervye, undefined)
+  // правки по кругам: у старых данных без pravleny считаем правлеными оба
+  assert.equal(pravlen(upakovkaIz({ pravki: true }), 'obomne'), true); assert.equal(pravlen(upakovkaIz({}), 'terapiya'), false)
+  const p = upakovkaIz({ pravki: true, pravleny: { terapiya: true } }); assert.deepEqual([pravlen(p, 'terapiya'), pravlen(p, 'obomne')], [true, false])
+  assert.equal(upakovkaIz({ shapka: { imya: 'А', bio: '1\n2\n3\n4\n5\n6' } }).shapka!.bio.split('\n').length, 6, 'строки «О себе» не теряются')
+  const m = proverenyeTeksty({ sChem: ['Гуглю ночью'], pervye: ['Знакомо?', 'Очень длинная строка, которая никак не помещается в семьдесят знаков и режется', 'Опять переписываешь сообщение маме?', 'Вечер, телефон, двадцатая вкладка про симптомы'] })!
+  assert.deepEqual(m.pervye, ['Опять переписываешь сообщение маме?', 'Вечер, телефон, двадцатая вкладка про симптомы'])
 })
 
 console.log(`все ${n} проверок упаковки прошли`)
