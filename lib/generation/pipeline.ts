@@ -503,9 +503,15 @@ export async function buildVoiceCore(userId: string, rawSamples: string[], known
   if (!prepared.length) throw new Error('Нужен хотя бы один текст длиннее пары строк')
   const cleaned = prepared.map(x => x.text)
   const keptIndex = prepared.map(x => x.i)
-  const voiceCore = await callModel({
-    system: P0_SYSTEM, user: buildP0User(cleaned), effort: 'medium', verbosity: 'medium', maxTokens: 8000,
+  const slepok = (effort: 'medium' | 'low', timeoutMs: number) => callModel({
+    system: P0_SYSTEM, user: buildP0User(cleaned), effort, verbosity: 'medium', maxTokens: 8000, timeoutMs,
     userId, operation: 'voice_core', knownNames,
+  })
+  // четыре длинных поста не укладывались в 55 с, и человек видел «посты не учлись» (16.12): вторая попытка быстрее.
+  // Вместе меньше 120 с, это предел nginx
+  const voiceCore = await slepok('medium', 60000).catch(e => {
+    if (!/timeout|abort/i.test(String(e?.message || e?.code || e))) throw e
+    return slepok('low', 35000)
   })
   return { voiceCore, signatures: parseSignatures(voiceCore), fit: parseSampleFit(voiceCore, cleaned.length), cleaned, keptIndex }
 }

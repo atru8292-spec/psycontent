@@ -54,6 +54,8 @@ export const PROFILI: Record<string, any> = {
     // строка о себе для опыта g16 (так ее написал бы сам психолог; без g16 не читается)
     o_sebe_stroka: 'Я Дмитрий, психолог. Помогаю перестать спасать всех подряд' },
 }
+// GOLOS=файл.json: { prof: { voice_core, voice_samples } }, голос психолога из «Голоса» (16.12)
+if (process.env.GOLOS) for (const [k, v] of Object.entries(JSON.parse(readFileSync(process.env.GOLOS, 'utf8')))) if (PROFILI[k]) Object.assign(PROFILI[k], v)
 // trendy (07.12): те же три задания, что Арина дала конкуренту Trendy (пост и карусель «тревожная привязанность у
 // взрослых», рилс «почему не могу отдохнуть даже в выходные»), профиль Ольги Севериной (etomath4, scripts/prohod/olga.json)
 if (NABOR === 'trendy') {

@@ -42,6 +42,8 @@ export type Avtor13 = {
   emocii?: string
   ton?: string
   frazy?: string[]
+  // как пишет сам психолог (16.12): короткое описание речи и кусок его текста из «Голоса» (Telegram, посты, запись). Ставит svoeIz
+  svoe?: { kratko: string; kusok: string; bezPriveta?: boolean }
 }
 
 // Манеры из разбора 245 рилсов (_знания/разборы/MANERY-PSIHOLOGOV-2026-11-27.md): как это звучит у живых психологов
@@ -292,6 +294,15 @@ const mat19 = (a: Avtor13, z: Zadanie13): string => {
   return z.mysl ? matStroka(a) : matStroka(a).replace(/ В текстах о смерти[^.]*\./u, '')
 }
 export const ktoGovorit19 = (a: Avtor13): string => `${(a.manera || []).map(k => TON18[k]).filter(Boolean).join(', ') || 'живо, как в разговоре'}, на «${a.vy ? 'вы' : 'ты'}», о себе в ${a.rod === 'm' ? 'мужском' : 'женском'} роде`
+// Голос психолога в коротких заданиях (16.12): раньше сюда шли только манера, мат и «ты/вы», и показанные посты ничего не меняли.
+// Нужен там, где говорит сам психолог; в «Сценке», «Перевожу» и парах говорят другие люди, там только в описании под каруселью
+const SVOIM = new Set(['karusel_mysl', 'karusel_krug', 'karusel_tipy', 'karusel_tozhe'])
+export const svoeBlok = (a: Avtor13): string => !a.svoe ? '' : [
+  'Как говоришь именно ты. Тебя читают давно и сразу услышат, если это написал кто-то другой.',
+  a.svoe.kratko,
+  a.svoe.kusok ? `Вот кусок твоего собственного текста:\n«${a.svoe.kusok}»\nОтсюда возьми, как ты строишь фразу, какие слова любишь, как шутишь и как заводишься. Тему, случаи и целые фразы не бери, эмодзи не ставь.` : '',
+  a.svoe.bezPriveta ? 'В этот раз обойдись без своего любимого приветствия и прощания: они были недавно.' : '',
+].filter(Boolean).join('\n')
 export function prompt19(a: Avtor13, z: Zadanie13 & { mnenie?: boolean }): { system: string; user: string } {
   const zh = a.rod !== 'm'
   const ton = (a.manera || []).map(k => TON18[k]).filter(Boolean).join(', ') || 'живо, как в разговоре'
@@ -311,7 +322,9 @@ export function prompt19(a: Avtor13, z: Zadanie13 & { mnenie?: boolean }): { sys
     `Не придумывай случаи из своей жизни и про клиентов. Диагнозов не ставь. Совет один или ни одного. Без морали в конце, без «не это, а то», без тире. ${z.mnenie ? `Один раз скажи, что ты ${zh ? 'сама' : 'сам'} об этом думаешь, своими словами.` : `Без «я бы ${zh ? 'предложила' : 'предложил'}», «я ${zh ? 'не согласна' : 'не согласен'}», «я ${zh ? 'уверена' : 'уверен'}»: просто говори.`}`,
     a.popravki || '',
     z.smert ? PRAVILO_SMERT : '',
-    (z.obrazcy || []).length ? `Послушай, как говорят другие психологи. Слова и примеры у них не бери, только как это звучит.\n\n${z.obrazcy.slice(0, 2).map((x, i) => `${i + 1}) ${x.tekst.replace(/^Речь:\s*/u, '')}`).join('\n\n')}` : '',
+    svoeBlok(a),
+    // свой голос показан: чужого примера хватит одного
+    (z.obrazcy || []).length ? `Послушай, как говорят другие психологи. Слова и примеры у них не бери, только как это звучит.\n\n${z.obrazcy.slice(0, a.svoe ? 1 : 2).map((x, i) => `${i + 1}) ${x.tekst.replace(/^Речь:\s*/u, '')}`).join('\n\n')}` : '',
     'Ответ в таком виде, больше ничего не пиши:\nВ кадре: где ты сидишь, одной строкой\nТекст на экране: одна короткая строка поверх видео, другими словами, чем первая фраза\nРечь: что ты говоришь, абзацами',
     z.rubrika ? rubrikaBlok(z.rubrika, z.f) : '',
   ].filter(Boolean).join('\n\n')
@@ -495,8 +508,9 @@ const VOPROS_NA_SLAYDE = new Set(['karusel_nachalo', 'karusel_perevod', 'karusel
 export const KAR_OPISANIE = (kod: string): string => `После слайдов напиши описание под каруселью, с новой строки со слова «Описание:». 2-3 короткие фразы от тебя, психолога, обычной речью, как подруге. Скажи то, чего на слайдах нет: почему люди так делают или что за этим обычно стоит. Слайды не пересказывай, себя не представляй, без мата, без совета и без красивой фразы в конце.${VOPROS_NA_SLAYDE.has(kod) ? ' Вопросов не задавай, вопрос уже есть на последнем слайде.' : ' Последней фразой простой вопрос, на который легко ответить случаем из своей жизни.'}`
 export const FORMATY19 = new Set([...Object.keys(DELO19), 'karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe', 'karusel_perevod', 'karusel_krug', 'karusel_tipy', 'karusel_mysl'])
 export function prompt19f(a: Avtor13, z: Zadanie13): { system: string; user: string } {
-  const p = prompt19b(a, z)
-  return z.f.vid === 'carousel' ? { ...p, user: `${p.user.replace('больше ничего не пиши:', 'кроме слайдов и описания ничего не пиши:')}\n\n${KAR_OPISANIE(z.f.kod)}` } : p
+  const p0 = prompt19b(a, z), svoe = SVOIM.has(z.f.kod) ? svoeBlok(a) : ''
+  const p = svoe ? { ...p0, user: p0.user.replace('Ответ в таком виде', `${svoe}\n\nОтвет в таком виде`) } : p0
+  return z.f.vid === 'carousel' ? { ...p, user: `${p.user.replace('больше ничего не пиши:', 'кроме слайдов и описания ничего не пиши:')}\n\n${KAR_OPISANIE(z.f.kod)}${!svoe && a.svoe?.kratko ? ` В описании говоришь ты сам, вот твоя речь: ${a.svoe.kratko.replace(/\n+/g, ' ')}` : ''}` } : p
 }
 function prompt19b(a: Avtor13, z: Zadanie13): { system: string; user: string } {
   if (z.f.kod === 'karusel_mysl') return { system: 'Ты психолог и ведешь свой блог в Instagram.', user: promptOdnaMysl(a, z) }

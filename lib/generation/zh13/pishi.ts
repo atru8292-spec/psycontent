@@ -203,6 +203,22 @@ export function avtorIz(profile: any): Avtor13 {
   }
 }
 
+// Как пишет сам психолог: короткий слепок речи и кусок его текста, каждый раз другой. Рекламу и анонсы не берем: у них чужой тон
+const REKLAMA = /https?:|t\.me\/|регистрац|вебинар|конференц|скидк|акци[яию]|промокод|₽|\d\s*(?:руб|тыс)/iu
+export function svoeIz(profile: any, n: number): { kratko: string; kusok: string; bezPriveta?: boolean } | null {
+  const s = buildAuthorSettings(profile)
+  const vse = (Array.isArray(profile?.voice_samples) ? profile.voice_samples : []).filter((x: any) => x?.text && x.fit !== false && x.source !== 'edited').map((x: any) => String(x.text))
+  const chistye = vse.filter((t: string) => !REKLAMA.test(t) && t.length >= 120)
+  const t = chistye.length ? chistye[n % chistye.length].replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim() : ''
+  // до 700 знаков, по концу фразы
+  const kusok = t.length <= 700 ? t : t.slice(0, 700).replace(/([.!?…)»])[^.!?…]*$/u, '$1')
+  // описание, которое психолог видит на экране «Голос» («Ты пишешь так»), написано по-человечески; нет его, берем манеру и словечки из слепка
+  const opisanie = String(profile?.voice_summary || '').replace(/\s+/g, ' ').trim().slice(0, 500) || s.voiceBrief.split('\n').filter(x => /^- (?:Манера|Речь|Свои обороты):/.test(x)).join('\n')
+  const kratko = [opisanie, s.voiceCorrections ? `Сам просишь: ${s.voiceCorrections.replace(/\n+/g, ' ')}` : ''].filter(Boolean).join('\n')
+  // «Милая моя» и «Обнимаю вас» в каждом тексте приедаются: примерно в каждом третьем
+  return kratko || kusok ? { kratko, kusok, ...(n % 3 ? { bezPriveta: true } : {}) } : null
+}
+
 const temyAnkety = (profile: any): string[] => {
   const n = Array.isArray(profile?.niches) ? profile.niches.map(String).map((x: string) => x.trim()).filter(Boolean) : []
   if (n.length) return n
@@ -522,7 +538,8 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     frazy = [...new Set((rp.data || []).flatMap((r: any) => String(r.after_text || '').split(/[\n;]+/)).map((x: string) => x.replace(/[«»"]/g, '').trim()).filter((x: string) => x.split(/\s+/).length >= 2 && x.length <= 120))].slice(0, 3)
   }
   const { emocii: _e, ton: _t, ...avtorBezTona } = avtor0
-  const avtor: Avtor13 = { ...(smert ? avtorBezTona : avtor0), ...(popravki ? { popravki } : {}), ...(frazy.length ? { frazy } : {}) }
+  const rech = smert || opyt('bezgolosa') ? null : svoeIz(profile, n + sdvig)
+  const avtor: Avtor13 = { ...(smert ? avtorBezTona : avtor0), ...(popravki ? { popravki } : {}), ...(frazy.length ? { frazy } : {}), ...(rech ? { svoe: rech } : {}) }
   const nedavnieObr = new Set<string>(rows.slice(0, 3).flatMap(r => r.z.obrazcy || []))
   // образцы и живой кусок по кругу со своим сдвигом у каждого психолога (27.11): от одного n у всех новых выходили одни и те же
   const g15Klyuch = `${userId}|${tema || mysl || ''}|${f.kod}`
@@ -818,7 +835,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const pred = g19 || g19f ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)
 
   const proverka = proverit({
-    f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [...obrazcy.map(x => x.tekst), ...(g19f && (f.kod === 'perevod' || f.kod === 'karusel_perevod') ? ZHIVYE_PEREVODY : g19f && f.kod === 'karusel_sovet' ? PRIMERY_SOVET : [])], kusok: kusok.tekst,
+    f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [...obrazcy.map(x => x.tekst), ...(avtor.svoe?.kusok ? [avtor.svoe.kusok] : []), ...(g19f && (f.kod === 'perevod' || f.kod === 'karusel_perevod') ? ZHIVYE_PEREVODY : g19f && f.kod === 'karusel_sovet' ? PRIMERY_SOVET : [])], kusok: kusok.tekst,
     opora, poslednyayaOpora: posledOpory[0] || null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || '') || rodPoTeme, mysl, proshlyy, smert,
   })
   if (scenaF) {

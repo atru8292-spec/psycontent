@@ -12,7 +12,7 @@ import { ochistit13 } from '../lib/generation/zh13/tekst'
 import { fallbackLayout, paryPodStil, slideTextOf } from '../lib/carousel/layout'
 import { kolonkiOf, tozheOf, krugOf, daNetOf, chastiKartochki, paraOf } from '../lib/carousel/para-razbor'
 import { parseCarouselText } from '../lib/carousel/parse'
-import { PEREVOD_PRAVIM, paryNaSlaydy, otdelitOpisanie, opisanieGoditsya, prostayaPodpis } from '../lib/generation/zh13/pishi'
+import { PEREVOD_PRAVIM, paryNaSlaydy, svoeIz, otdelitOpisanie, opisanieGoditsya, prostayaPodpis } from '../lib/generation/zh13/pishi'
 import { YA_DELAYU } from '../lib/generation/zh13/perepis'
 import { proverit } from '../lib/generation/zh13/proverka'
 
@@ -140,6 +140,17 @@ assert.deepEqual(tp, ['5 типов людей в отпуске', 'Я на св
 for (const st of ['t_volna', 't_bumaga', 't_kadr'] as const) { const L = fallbackLayout(tp, st); assert.equal(L[1].big, 'Я на связи.', st) }
 const obych = ['О чем это', 'Детство бывает один раз. Его не переиграть, зато можно дать себе то, чего не хватило тогда.', 'Выход там, где начинаете себя ругать. Остановитесь и скажите вслух, что устали сегодня.', 'Репетирует звонок в поликлинику за сутки и все равно сбрасывает, когда берут трубку. Потом стыдно.', 'Все']
 assert.equal(fallbackLayout(obych, 't_volna')[1].big, 'Детство бывает один раз.')
+// голос психолога доходит до коротких заданий (16.12)
+{
+  const pr = { voice_core: '1. Ритм: короткие фразы.', voice_summary: 'Ты начинаешь сразу с реакции и шутишь язвительно.', voice_samples: [{ text: 'Регистрация на вебинар по ссылке https://x.ru, успейте сегодня, мест осталось мало, ждем всех, кто хочет разобраться в себе и своих чувствах прямо сейчас.' }, { text: 'Не, ну такое я не могу пройти! Сижу, читаю советы и у меня глаз дергается 😳. Женщине изменили, а ей рассказывают, как стать мягче. Мягче она должна стать, понимаете? И вот сижу я и думаю: кто им вообще диплом выдал.', fit: true }] }
+  const g = svoeIz(pr, 0)!
+  assert.ok(g.kusok.startsWith('Не, ну такое') && !/😳|https/.test(g.kusok) && g.kratko.includes('язвительно') && !g.bezPriveta); assert.equal(svoeIz(pr, 1)!.bezPriveta, true)
+  assert.equal(svoeIz({ full_name: 'Анна', tone_verbal: 'Смотри, давай честно.' }, 0), null, 'нет своих текстов: как раньше')
+  const a1 = { ...a, svoe: g }
+  for (const k of ['karusel_mysl', 'karusel_tipy', 'karusel_krug', 'karusel_tozhe']) { const u = prompt19f(a1, z(k)).user; assert.ok(u.includes('Не, ну такое') && u.indexOf('Не, ну такое') < u.indexOf('Ответ в таком виде'), k) }
+  for (const k of ['karusel_perevod', 'karusel_prorab']) { const u = prompt19f(a1, z(k)).user; assert.ok(!u.includes('Не, ну такое') && u.includes('В описании говоришь ты сам'), k) }
+  for (const k of ['scenka', 'perevod', 'karusel_mysl']) assert.ok(!/Как говоришь именно ты|В описании говоришь ты сам/.test(prompt19f(k === 'karusel_mysl' ? a : a1, z(k)).user), k)
+}
 // рассказ без заголовков: одним блоком, цитата не рвется, на цвет сцену не выносим; у «Пяти типов» имя остается заголовком
 const om = ['Ты опять весь вечер смотришь сериал', 'Ты приходишь с работы, разогреваешь ужин и падаешь на диван. Включаешь серию. Потом следующую.', 'Видишь книгу. Даже не открыла.', 'Тебе проще считать себя ленивой, чем признать: сил нет даже на то, что ты любишь.', 'Скажи себе: «Я люблю читать. Но сегодня я устала даже для этого».', 'Я бы тоже легла.']
 for (const st of ['t_volna', 't_bumaga', 't_kadr'] as const) { const L = fallbackLayout(om, st); L.slice(1, 5).forEach((s, i) => { assert.equal(`${s.big}${s.small}`, om[i + 1], st); assert.notEqual(s.role, 'stop', st) }) }
