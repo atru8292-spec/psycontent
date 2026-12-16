@@ -166,6 +166,7 @@ const OLD_BASE: Record<TemplateStyle, { big: [number, number]; small: number }> 
   t_foto: { big: [112, 76], small: 60 },
   t_festony: { big: [112, 76], small: 60 },
   t_plashka: { big: [112, 76], small: 60 },
+  t_bumaga: { big: [112, 76], small: 60 },
   t_kadr: { big: [112, 76], small: 60 },
   t_cvet: { big: [112, 76], small: 60 },
   t_perevod: { big: [112, 76], small: 60 },

@@ -109,7 +109,7 @@ export async function photoDataUrl(db: SupabaseClient, path: string): Promise<st
 }
 
 export async function loadImages(db: SupabaseClient, b: Branding, style: TemplateStyle, opts?: DesignOptions) {
-  const needPhotos = style === 't_premium' || style === 't_skrapbuk' || style === 't_foto' || style === 't_plashka' || style === 't_kadr' || style === 't_cvet' || !!opts?.coverPhoto
+  const needPhotos = style === 't_premium' || style === 't_skrapbuk' || style === 't_foto' || style === 't_plashka' || style === 't_kadr' || style === 't_cvet' || style === 't_bumaga' || !!opts?.coverPhoto
   const [photos, avatar, paper, chalk] = await Promise.all([
     needPhotos ? Promise.all(b.photoPaths.map(p => photoDataUrl(db, p))) : Promise.resolve([]),
     b.avatarPath ? photoDataUrl(db, b.avatarPath) : Promise.resolve(null), // аватар нужен финалу «кто я» в любом стиле
@@ -122,7 +122,7 @@ export async function loadImages(db: SupabaseClient, b: Branding, style: Templat
 // Своя картинка слайда: только из папки этого человека
 export async function loadKartinki(db: SupabaseClient, userId: string, style: TemplateStyle, slide: SlideLayout, all?: SlideLayout[]): Promise<{ l: string | null; r: string | null } | null> {
   if (!estFraza(style)) return null
-  if ((style === 't_foto' || style === 't_plashka' || style === 't_kadr' || style === 't_cvet') && !slide.pic?.l) {
+  if ((style === 't_foto' || style === 't_plashka' || style === 't_kadr' || style === 't_cvet' || style === 't_bumaga') && !slide.pic?.l) {
     // одно фото на всю карусель: ближайшее до этого слайда, нет его, первое после
     const s = [...(all || [])].filter(x => x.pic?.l).sort((a, b) => (a.n <= slide.n ? 0 : 1) - (b.n <= slide.n ? 0 : 1) || Math.abs(a.n - slide.n) - Math.abs(b.n - slide.n))[0]
     return s && svoyaKartinka(userId, s.pic?.l) ? { l: await photoDataUrl(db, s.pic!.l as string), r: null } : null
@@ -185,7 +185,7 @@ export async function loadDesign(db: SupabaseClient, userId: string, where: { id
 // Версия данных автора на слайдах: ник, имя, строка о себе, фото. Входит в адрес картинок,
 // иначе браузер покажет из кеша слайды со старым ником (render кешируется на сутки)
 // RISUNOK поднимать при каждой правке рисования: иначе сутки после выкатки из кеша браузера идут старые слайды вперемешку с новыми
-const RISUNOK = '6'
+const RISUNOK = '7'
 export function brandVersion(b: Branding): string {
   let h = 0
   for (const ch of [RISUNOK, b.handle, b.name, b.about, b.avatarPath || '', ...b.photoPaths].join('|')) h = (h * 31 + ch.charCodeAt(0)) >>> 0
@@ -245,7 +245,7 @@ export const isCarouselPost = (row: any) =>
 export function normOptions(v: unknown): DesignOptions {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
   const out: DesignOptions = {}
-  if (o.accentKind === 'marker' || o.accentKind === 'underline' || o.accentKind === 'circle' || o.accentKind === 'wave' || o.accentKind === 'color') out.accentKind = o.accentKind
+  if (o.accentKind === 'marker' || o.accentKind === 'underline' || o.accentKind === 'circle' || o.accentKind === 'wave' || o.accentKind === 'ital' || o.accentKind === 'color') out.accentKind = o.accentKind
   if (o.bigNumbers === true) out.bigNumbers = true
   if (o.coverPhoto === true) out.coverPhoto = true
   if (typeof o.rubric === 'string' && o.rubric.trim()) out.rubric = o.rubric.trim().slice(0, 32)

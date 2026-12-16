@@ -56,7 +56,7 @@ export const PP = { w: 880, padX: 44, padY: 36, gap: 32, head: 180 }
 export const ST = { x: 70, y: 132, w: 940, h: 1136, padX: 78, padTop: 96, padBottom: 70 }
 
 // Настройки оформления поверх стиля (carousel_designs.options): вид акцента, крупные номера списка, рубрика, фото на обложке
-export type AccentKind = 'color' | 'marker' | 'underline' | 'circle' | 'wave' // circle (обводка) есть только у шаблонов «Фраза и ответ», у остальных это цвет
+export type AccentKind = 'color' | 'marker' | 'underline' | 'circle' | 'wave' | 'ital' // circle (обводка) есть только у шаблонов «Фраза и ответ», у остальных это цвет
 // theme: светлая или темная тема (сейчас только у Заметок)
 export type DesignOptions = { accentKind?: AccentKind; bigNumbers?: boolean; rubric?: string; coverPhoto?: boolean; theme?: 'light' | 'dark'; mesto?: 'verh' | 'seredina' | 'niz'; yazL?: string; yazR?: string } // mesto: где текст на фото; yazL, yazR: языки «Переводчика»
 export type SpecCtx = { variant: number; long: boolean; hasPhotos: boolean; hasAvatar?: boolean; fontPair?: number; opts?: DesignOptions }
@@ -81,7 +81,7 @@ export function specFor(style: TemplateStyle, s: SlideLayout, total: number, c: 
     const r = c.opts?.rubric && style !== 't_perepiska' && style !== 't_zametki' ? rubricRect(style) : null
     if (r) sp = { ...sp, fixed: [...sp.fixed, r] }
     const k = c.opts?.accentKind
-    return k && k !== 'color' && k !== 'circle' && k !== 'wave' ? { ...sp, big: { ...sp.big, accentKind: k }, small: { ...sp.small, accentKind: k } } : sp
+    return k && k !== 'color' && k !== 'circle' && k !== 'wave' && k !== 'ital' ? { ...sp, big: { ...sp.big, accentKind: k }, small: { ...sp.small, accentKind: k } } : sp
   }
   // фото на весь слайд, текст на плашках-полосках поверх: обложка и стоп, если фото загружено и включено
   if (c.opts?.coverPhoto && c.hasPhotos && (s.n === 1 || s.role === 'stop')) {
@@ -115,7 +115,7 @@ export function specFor(style: TemplateStyle, s: SlideLayout, total: number, c: 
   const rub = c.opts?.rubric && s.role !== 'final' && style !== 't_perepiska' && style !== 't_zametki' ? rubricRect(style) : null
   if (rub) sp = { ...sp, fixed: [...sp.fixed, rub] }
   const kind = c.opts?.accentKind
-  return kind && kind !== 'color' && kind !== 'circle' && kind !== 'wave' ? { ...sp, big: { ...sp.big, accentKind: kind }, small: { ...sp.small, accentKind: kind } } : sp
+  return kind && kind !== 'color' && kind !== 'circle' && kind !== 'wave' && kind !== 'ital' ? { ...sp, big: { ...sp.big, accentKind: kind }, small: { ...sp.small, accentKind: kind } } : sp
 }
 
 // Слайд-пара: роль pair или обложка, где крупная строка целиком в «кавычках» и под ней ответ
@@ -261,6 +261,7 @@ function baseSpec(style: TemplateStyle, s: SlideLayout, total: number, c: SpecCt
     case 't_festony':
     case 't_plashka':
     case 't_kadr':
+    case 't_bumaga':
     case 't_cvet':
     case 't_perevod':
     case 't_podborka': return {

@@ -6,8 +6,8 @@ import type { ReactElement } from 'react'
 import { contrast, mix } from './styles'
 import { measure } from './fit'
 import { daNetOf, kolonkiOf, krugOf, paraOf, tozheOf, chastiKartochki } from './para-razbor'
-import { CvetFoto, Kadr } from './kartinka-foto'
-import { W, H, X, CW, VERH, NIZ, List, Foto, Tekst, nabor, shrift, cveta, slovoOf, podlozhka, centrOf, tiho, ton, naCvete, bezKav, type Cveta, type KartinkaCtx, type Nabor, type Sh } from './kartinka'
+import { Bumaga, CvetFoto, Kadr } from './kartinka-foto'
+import { W, H, X, CW, VERH, NIZ, List, Foto, Tekst, nabor, shrift, cveta, slovoOf, podlozhka, centrOf, tiho, ton, naCvete, odnaFraza, bezKav, type Cveta, type KartinkaCtx, type Nabor, type Sh } from './kartinka'
 
 const ITAL: Sh = { family: 'Playfair Italic', weight: 400 }
 const posledniy = (c: KartinkaCtx) => c.slide.n === c.total && c.total > 1
@@ -22,13 +22,21 @@ function strelka(t: [number, number][], us = 26): string {
 
 // ---------------------------------------------------------------- Плашка
 // Снимок почти не трогаем, текст на прямоугольнике по размеру фразы. 0: по центру, 1: справа, 2: слева; у пары плашки по разные стороны
+// Обложка россыпью (третья компоновка, 16.12): каждое слово на своей плашке, взгляд идет сверху вниз зигзагом
+function rossyp(t: string): string[] | null {
+  const ws = t.split(/\s+/).filter(Boolean), g: string[] = []
+  if (ws.length < 3 || ws.length > 9) return null
+  for (const w of ws) { const k = g.length - 1; if (k >= 0 && /(?:^|\s)[«(]?(?:[а-яё]{1,3}|\d+)$/iu.test(g[k]) && g[k].length < 12) g[k] += ` ${w}`; else g.push(w) }
+  while (g.length > 6) { let i = 0; for (let j = 1; j < g.length - 1; j++) if ((g[j] + g[j + 1]).length < (g[i] + g[i + 1]).length) i = j; g.splice(i, 2, `${g[i]} ${g[i + 1]}`) }
+  return g.length > 2 ? g : null
+}
 function Plashka(c: KartinkaCtx): ReactElement {
   const foto = c.kartinki?.l || (c.photos?.length ? c.photos[(c.slide.n - 1) % c.photos.length] : null), v = c.variant || 0, cover = c.slide.n === 1
   const T = shrift(c, false), G = shrift(c, true), p = paraOf(c.slide), kol = kolonkiOf(c.slide), tz = tozheOf(c.slide), vs = cel(c)
   const fin = posledniy(c), about = (c.about || '').trim()
   const kuski: { t: string; zhir?: boolean }[] = kol ? [...(kol.sit ? [{ t: kol.sit, zhir: true }] : []), { t: `${kol.l}: ${kol.tl}` }, { t: `${kol.r}: ${kol.tr}` }]
     : tz ? [{ t: `${tz.l}: ${tz.tl}` }, { t: `${tz.r}: ${tz.tr}` }]
-      : p ? [{ t: p.sovet }, { t: p.otvet }] : cover && c.slide.small ? [{ t: c.slide.big, zhir: true }, { t: c.slide.small }] : [{ t: vs, zhir: cover }]
+      : p ? [{ t: p.sovet }, { t: p.otvet }] : c.slide.small && c.slide.big && (cover || c.slide.big.length <= 70) ? [{ t: c.slide.big, zhir: true }, { t: c.slide.small }] : [{ t: vs, zhir: cover || odnaFraza(vs) }]
   const list = c.pal.bg, ink = contrast(c.pal.text, list) >= 4.5 ? c.pal.text : naCvete(list, c.pal.text)
   const bezF = mix(c.pal.accent, '#FFFFFF', 0.35), k: Cveta = { ...cveta({ ...c, style: 't_galochka' }, 'svetlyy'), bg: foto ? '#262321' : bezF, list, ink, akc: contrast(c.pal.accent, list) >= 3 ? c.pal.accent : mix(c.pal.accent, '#000000', 0.45), mark: mix(list, c.pal.accent, 0.36) }
   const px = 36, py = 26, maxW = v ? 620 : 800, mest = (NIZ - VERH - 60 - (fin ? 130 : 0)) / kuski.length - 24 - py * 2
@@ -57,6 +65,18 @@ function Plashka(c: KartinkaCtx): ReactElement {
       <div style={{ display: 'flex', fontSize: 42, fontWeight: 700, lineHeight: 1.25 }}>{kto(c)}</div>
       {about ? <div style={{ display: 'flex', fontSize: about.length > 40 ? 30 : 36, lineHeight: 1.3, color: tiho(ink, list) }}>{about}</div> : null}
     </div>)
+  }
+  const ros = cover && v === 2 && c.slide.big ? rossyp(c.slide.big) : null
+  if (ros) {
+    deti.length = 0
+    const sdvig = [0.04, 0.78, 0.22, 0.96, 0.4, 0.7], m2 = c.slide.small ? nabor(c.slide.small, T, 700, 200, 34, 48) : null
+    const niz = NIZ - 40 - (m2 ? m2.height + 90 : 0), size = Math.min(92, Math.floor((CW - 80) / Math.max(...ros.map(x => x.length)) / 0.6)), hp = Math.round(size * 1.16) + py * 2
+    const shag = Math.min(hp + 70, (niz - verh - 40 - hp) / (ros.length - 1)), y0 = Math.round(verh + 20 + Math.max(0, (niz - verh - 40 - hp - shag * (ros.length - 1)) * (c.opts?.mesto === 'verh' ? 0 : c.opts?.mesto === 'niz' ? 1 : 0.6)))
+    ros.forEach((x, i) => {
+      const n = nabor(x, G, CW - px * 2, hp, 32, size), w = Math.round(n.width + px * 2), l = Math.round(X + (CW - w) * sdvig[i]), yy = Math.round(y0 + i * shag)
+      deti.push(<div key={`r${i}`} style={{ position: 'absolute', left: l, top: yy, width: w, height: n.height + py * 2, background: list, display: 'flex' }} />, <Tekst key={`s${i}`} b={n} x={l + px} y={yy + py - Math.round(n.size * 0.04)} color={ink} slovo={slovoOf(c, k, x)} />)
+    })
+    if (m2) { const w = Math.round(m2.width + px * 2), yy = NIZ - 30 - m2.height - py * 2; deti.push(<div key="mf" style={{ position: 'absolute', left: Math.round((W - w) / 2), top: yy, width: w, height: m2.height + py * 2, background: list, display: 'flex' }} />, <Tekst key="mt" b={m2} x={Math.round((W - w) / 2) + px} w={w - px * 2} centr y={yy + py} color={ink} />) }
   }
   const nik = foto ? '#FFFFFF' : naCvete(bezF, '#262321')
   return (
@@ -225,13 +245,14 @@ const measureSlovo = (t: string) => t.length * 32
 export function Novaya(c0: KartinkaCtx): ReactElement | null {
   if (!posledniy(c0)) {
     // на «Плашке», «Переводчике» и «Подборке» схема рисуется на чистом листе в их цветах
-    const c = c0.style === 't_plashka' || c0.style === 't_kadr' || c0.style === 't_cvet' || c0.style === 't_perevod' || c0.style === 't_podborka' ? { ...c0, style: 't_galochka' as const, fs: c0.style } : c0
+    const c = c0.style === 't_plashka' || c0.style === 't_kadr' || c0.style === 't_cvet' || c0.style === 't_bumaga' || c0.style === 't_perevod' || c0.style === 't_podborka' ? { ...c0, style: 't_galochka' as const, fs: c0.style } : c0
     const kr = krugOf(c.slide), dn = daNetOf(c.slide)
     if (kr) return Krug(c, kr)
     if (dn) return DaNet(c, dn)
   }
   if (c0.style === 't_plashka') return Plashka(c0)
   if (c0.style === 't_kadr') return Kadr(c0)
+  if (c0.style === 't_bumaga') return Bumaga(c0)
   if (c0.style === 't_cvet') return CvetFoto(c0)
   if (c0.style === 't_perevod') return Perevod(c0)
   if (c0.style === 't_podborka') return Podborka(c0)

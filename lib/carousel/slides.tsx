@@ -1356,6 +1356,7 @@ function renderStyle(c: SlideCtx): ReactElement {
     case 't_festony':
     case 't_plashka':
     case 't_kadr':
+    case 't_bumaga':
     case 't_cvet':
     case 't_perevod':
     case 't_podborka': return Novaya(c) || Kartinka(c)

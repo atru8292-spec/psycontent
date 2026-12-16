@@ -8,7 +8,7 @@ import { pochtaVSpiske } from './flag'
 
 // код «tri» в списке (15.12, Арина: «включай у всех»): новое только у трех доведенных форматов, остальные пишутся прежним
 // генератором. Пока формат не выбран, действует один g19 (правила подбора «Перевожу»), потом suzitOpyty решает по формату
-const GOTOVYE = new Set(['mysl', 'scenka', 'perevod', 'karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe', 'karusel_perevod', 'karusel_krug'])
+const GOTOVYE = new Set(['mysl', 'scenka', 'perevod', 'karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe', 'karusel_perevod', 'karusel_krug', 'karusel_tipy', 'karusel_mysl'])
 type Kto = { spisok: string; polnyy?: string }
 const kto = new AsyncLocalStorage<Kto>()
 podklyuchitKontekst(() => kto.getStore()?.spisok)

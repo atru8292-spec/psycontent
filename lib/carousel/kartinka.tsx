@@ -55,7 +55,9 @@ function naborT(t: string, prostorno: boolean, sh: Sh, w: number, h: number, min
     const vlez = (height <= h && shir <= w) || size <= min
     if (luchshiy && (!vlez || size < pervyy * 0.85)) return luchshiy.b
     if (!vlez) continue
-    const n = paras.reduce((q, ls) => q + ls.slice(0, -1).filter(l => measure(l.join(' '), f, size) < w * 0.4).length + (ls.length > 1 && korotkoe(ls[ls.length - 1].join(' ')) ? 1 : 0), 0)
+    const n = paras.reduce((q, ls) => q + ls.slice(0, -1).filter(l => measure(l.join(' '), f, size) < w * 0.4).length + (ls.length > 1 && korotkoe(ls[ls.length - 1].join(' ')) ? 1 : 0)
+      // «Ты правда устала. Я / бы тоже легла»: начало новой фразы висит в конце строки
+      + ls.slice(0, -1).filter(l => l.length > 1 && korotkoe(l[l.length - 1]) && /[.!?…]»?$/.test(l[l.length - 2])).length, 0)
     const b: Nabor = { paras, size, height, width: Math.min(w, shir), lines, longWord: false, sh, pg, lh }
     if (!n) return b
     pervyy = pervyy || size
@@ -75,8 +77,13 @@ function Volna1({ w, size, cvet }: { w: number; size: number; cvet: string }) {
   const d = Array.from({ length: n }, (_, i) => `Q${(i * s + s / 2 + 6).toFixed(1)} ${(i % 2 ? a * 3.4 : a * 0.6).toFixed(1)} ${((i + 1) * s + 6).toFixed(1)} ${(a * 2).toFixed(1)}`).join(' ')
   return <svg width={Math.round(w + 12)} height={hh} viewBox={`0 0 ${Math.round(w + 12)} ${hh}`} style={{ position: 'absolute', left: -6, top: Math.round(size * 0.98) }}><path d={`M6 ${(a * 2).toFixed(1)} ${d}`} fill="none" stroke={cvet} strokeWidth={Math.max(4, Math.round(size * 0.055))} strokeLinecap="round" strokeLinejoin="round" /></svg>
 }
+// курсив с засечками рядом с жирным (16.12): чуть крупнее, но не шире самого слова, чтобы строка не выросла
+function kursiv(t: string, b: Nabor) {
+  const sh: Sh = { family: 'Playfair Italic', weight: 400 }, k = Math.min(1.1, measure(t.trim(), b.sh, b.size) / Math.max(1, measure(t.trim(), sh, b.size)))
+  return { fontFamily: sh.family, fontWeight: 400 as const, fontSize: Math.round(b.size * k), lineHeight: b.lh / k }
+}
 // slovo: главные слова слайда цветом, маркером или чертой (кнопка «Выделение»)
-export type Slovo = { t: string; cvet?: string; fon?: string; cherta?: boolean; zhir?: Sh; krug?: string; volna?: string }
+export type Slovo = { t: string; cvet?: string; fon?: string; cherta?: boolean; zhir?: Sh; krug?: string; volna?: string; ital?: boolean }
 // marker: последняя строка подсвечена полосой, там обычно и стоит удар. polosa: каждая строка на своей полоске (ярлык)
 export function Tekst({ b, x, y, w, color, marker, polosa, centr, slovo }: { b: Nabor; x: number; y: number; w?: number; color: string; marker?: string; polosa?: string; centr?: boolean; slovo?: Slovo | null }) {
   // главные слова: какие по счету слова подряд совпали с выделением слайда (раскладка его уже прислала)
@@ -101,7 +108,7 @@ export function Tekst({ b, x, y, w, color, marker, polosa, centr, slovo }: { b: 
                     {q.da && slovo?.fon ? <div style={{ position: 'absolute', left: -6, right: q.t.endsWith(' ') ? Math.round(b.size * 0.2) : -6, ...(slovo.cherta ? { top: Math.round(b.size * 1.02), height: Math.max(6, Math.round(b.size * 0.08)) } : { top: Math.round(b.size * 0.56), height: Math.round(b.size * 0.46) }), background: slovo.fon, display: 'flex' }} /> : null}
                     {q.da && slovo?.volna ? <Volna1 w={measure(q.t.trim(), b.sh, b.size)} size={b.size} cvet={slovo.volna} /> : null}
                     {q.da && slovo?.krug ? <Obvodka w={measure(q.t.trim(), b.sh, b.size)} size={b.size} cvet={slovo.krug} /> : null}
-                    <span style={{ position: 'relative', whiteSpace: 'pre', ...(q.da && slovo?.cvet ? { color: slovo.cvet, ...(slovo.zhir ? { fontFamily: slovo.zhir.family, fontWeight: slovo.zhir.weight as 400 | 700 } : {}) } : {}) }}>{q.t}</span>
+                    <span style={{ position: 'relative', whiteSpace: 'pre', ...(q.da && slovo?.ital ? kursiv(q.t, b) : {}), ...(q.da && slovo?.cvet ? { color: slovo.cvet, ...(slovo.zhir ? { fontFamily: slovo.zhir.family, fontWeight: slovo.zhir.weight as 400 | 700 } : {}) } : {}) }}>{q.t}</span>
                   </div>
                 ))}
               </div>
@@ -144,6 +151,8 @@ export function slovoOf(c: KartinkaCtx, k: Cveta, gde: string): Slovo | null {
   if (!t || !gde.includes(t)) return null
   const vid = c.opts?.accentKind, naFone = k.bg === k.akc && k.list === k.bg
   if (vid === 'underline') return { t, fon: naFone ? k.ink : k.akc, cherta: true }
+  // рядом с рукописным шрифтом курсив с засечками чужой: слово просто цветом
+  if (vid === 'ital' && !/Caveat|Bad Script/.test(shrift(c, true).family)) return { t, ital: true, ...(naFone || contrast(k.akc, k.list) < 3 ? {} : { cvet: k.akc }) }
   if (vid === 'wave') return { t, volna: naFone || contrast(k.akc, k.list) < 3 ? k.ink : k.akc }
   if (vid === 'circle') return contrast(k.akc, k.list) >= 3 && !naFone ? { t, krug: k.akc, cvet: k.akc } : { t, krug: k.ink }
   if (vid === 'marker' || naFone || contrast(k.akc, k.list) < 3) return { t, fon: k.mark }
@@ -332,16 +341,19 @@ function KolonkiSlide(c: KartinkaCtx, q: NonNullable<ReturnType<typeof kolonkiOf
   ]}</List>
 }
 
+// одна фраза на слайде («Тебе проще считать себя ленивой, чем признать: сил нет»); рассказ из нескольких фраз набираем спокойно
+export const odnaFraza = (t: string) => t.length <= 120 && !/\n|[.!?…]»?\s+\S/u.test(t.trim())
 function TekstSlide(c: KartinkaCtx): ReactElement {
   const cover = c.slide.n === 1, foto = c.kartinki?.l, G = shrift(c, true), T = shrift(c, false), P = podlozhka(c.style)
-  const big = c.slide.big || (cover || c.slide.role === 'stop' ? c.slide.small : ''), small = c.slide.big ? c.slide.small : big ? '' : c.slide.small
+  // одна короткая мысль без заголовка и есть главный слайд: крупно, а не текстом помельче
+  const big = c.slide.big || (cover || c.slide.role === 'stop' || odnaFraza(c.slide.small) ? c.slide.small : ''), small = c.slide.big ? c.slide.small : big ? '' : c.slide.small
   // обложка и короткая фраза на цвете (у ярлыка строки на полосках), остальные через один подкрашены
   const yarkiy = cover || c.slide.role === 'stop' || (!small && c.slide.n % 3 === 0), yarlyk = c.style === 't_yarlyk' && yarkiy
   const k = cveta(c, yarkiy && c.style !== 't_yarlyk' ? 'akcent' : c.slide.n % 2 ? 'svetlyy' : 'ton'), naBg = tiho(naCvete(k.bg, c.pal.text), k.bg)
   // длинный рассказ: заголовок скромнее, тексту больше места, и читать его удобно только от левого края
   const dolgo = !cover && small.length > 300, centr = centrOf(c) && !dolgo, b = nabor(big, G, yarlyk ? P.w - 110 : P.w, (small ? (cover ? 620 : dolgo ? 180 : 400) : P.h) * (foto ? 0.55 : 1) * (yarlyk ? 0.78 : 1), 50, cover || !small ? 148 : dolgo ? 72 : 112)
   const hb = b.height + (yarlyk ? b.lines * Math.round(b.size * 0.26) : 0)
-  const m = small ? nabor(small, T, P.w, P.h - hb - 60 - (foto ? 420 : 0), 26, cover ? 66 : 74) : null
+  const m = small ? nabor(small, T, P.w, P.h - hb - 60 - (foto ? 420 : 0), 26, cover ? 66 : big ? 74 : 86) : null
   // заголовок сверху, текст снизу: слайд занят целиком, а не прижат к верхнему краю
   const ym = m ? (big || foto ? P.y + P.h - m.height : P.y + Math.max(0, (P.h - m.height) / 2)) : 0
   const yb = !small && !foto ? P.y + Math.max(0, (P.h - hb) / 2 - 40) : P.y
@@ -449,7 +461,7 @@ function FotoSlide(c: KartinkaCtx, kuski: Kusok[], podpis = false): ReactElement
     return <List c={c} k={k} shapka={f ? k.tih : undefined} ten={0.52}>{deti}</List>
   }
   const x = 120, w = W - x * 2, dolgo = est.reduce((n, q) => n + q.t.length, 0) > 260
-  const b = est.map(q => nabor(q.t, shrift(c, q.krupno), w, est.length === 1 ? 900 : q.krupno ? 360 : 640, 36, q.krupno ? (cover ? 82 : 72) : 50))
+  const b = est.map(q => nabor(q.t, shrift(c, q.krupno), w, est.length === 1 ? 900 : q.krupno ? 360 : 640, 36, q.krupno ? (cover ? 82 : 72) : est.length === 1 ? 58 : 50))
   const deti: (ReactElement | null)[] = []
   // одна мысль чуть ниже середины; мысль и пояснение разведены, чтобы между ними было видно снимок
   const m = c.opts?.mesto, hG = b.reduce((n, q) => n + q.height, 0) + 56 * (b.length - 1), yG = naMeste(m, hG, 0, VERH + 30, NIZ - 40 - (hp ? hp + 60 : 0))
@@ -465,7 +477,8 @@ function Foto1(c: KartinkaCtx): ReactElement {
   if (c.slide.n === c.total && c.total > 1) return FotoSlide(c, [{ t: cel, krupno: true }], true)
   if (p) return FotoSlide(c, [{ t: p.sovet, krupno: c.variant === 0 || !c.variant, tiho: c.variant === 2 }, { t: p.otvet, krupno: !!c.variant && p.otvet.length < 170 }])
   // одно начало на слайдах тут одной фразой: она и так короткая, делить ее незачем
-  if (cel.length < 150) return FotoSlide(c, c.slide.n === 1 && c.slide.small ? [{ t: c.slide.big, krupno: true }, { t: c.slide.small, krupno: false }] : [{ t: cel, krupno: true }])
+  if (c.slide.n > 1 && c.slide.big && c.slide.small && c.slide.big.length < 60) return FotoSlide(c, [{ t: c.slide.big, krupno: true }, { t: c.slide.small, krupno: false }])
+  if (cel.length < 150) return FotoSlide(c, c.slide.n === 1 && c.slide.small ? [{ t: c.slide.big, krupno: true }, { t: c.slide.small, krupno: false }] : [{ t: cel, krupno: c.slide.n === 1 || odnaFraza(cel) }])
   return FotoSlide(c, c.slide.big.length < 60 && c.variant !== 1 ? [{ t: c.slide.big, krupno: true }, { t: c.slide.small, krupno: false }] : [{ t: cel, krupno: false }])
 }
 

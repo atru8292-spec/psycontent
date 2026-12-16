@@ -3,6 +3,7 @@
 import { readFile } from 'fs/promises'
 import path from 'path'
 import type { TemplateStyle } from './styles'
+import { estFraza } from './styles'
 import { PAIRS } from './pairs'
 
 type Font = { name: string; data: Buffer; weight: 400 | 600 | 700; style: 'normal' }
@@ -21,6 +22,7 @@ const FILES: Record<TemplateStyle, [string, string, 400 | 600 | 700][]> = {
   t_foto: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_festony: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_plashka: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
+  t_bumaga: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700], ['Caveat', 'Caveat_400Regular.ttf', 400], ['Caveat', 'Caveat_700Bold.ttf', 700]],
   t_kadr: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_cvet: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
   t_perevod: [['Onest', 'Onest_400Regular.ttf', 400], ['Onest', 'Onest_700Bold.ttf', 700]],
@@ -54,6 +56,8 @@ async function file(name: string): Promise<Buffer> {
 export async function fontsFor(style: TemplateStyle): Promise<Font[]> {
   const list: [string, string, number][] = [...FILES[style]]
   for (const p of PAIRS[style]) for (const r of [p.big, p.small]) if (!list.some(x => x[0] === r.family && x[2] === r.weight)) list.push([r.family, r.file, r.weight])
+  // курсив из «Выделения» нужен всему семейству «Фраза и ответ»
+  if (estFraza(style) && !list.some(x => x[0] === 'Playfair Italic')) list.push(['Playfair Italic', 'PlayfairDisplay_400Regular_Italic.ttf', 400])
   return Promise.all(list.map(async ([name, f, weight]) => ({ name, data: await file(f), weight: weight as 400 | 600 | 700, style: 'normal' as const })))
 }
 

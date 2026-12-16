@@ -344,6 +344,16 @@ export function paryNaSlaydy(t: string, metki?: [string, string], kod = ''): str
       return `Слайд ${i + 1}: ${k ? `${k[1] ? `${shag(k[1]).replace(/:$/u, '')}\n` : ''}Круг: ${k[2].split('→').map(shag).filter(Boolean).slice(0, 5).join(' → ')}` : d && i > 0 ? `${/\?$/.test(d[1]) ? d[1] : `${d[1].replace(/[.!]$/u, '')}?`}\nДа: ${d[2]}\nНет: ${d[3]}` : i === 0 ? t1.replace(/[.]$/u, '') : t1}`
     }).join('\n')
   }
+  if (kod === 'karusel_mysl') return gotovo.map((b, i) => `Слайд ${i + 1}: ${b.replace(/\s+\/(?=\s|$)|\s*\n\s*/gu, ' ').replace(/\s+/g, ' ').trim().replace(i ? /$^/ : /[.]$/u, '')}`).join('\n')
+  if (kod === 'karusel_tipy') {
+    const rovno = (x: string) => x.replace(/\s+\/(?=\s|$)|\s*\n\s*/gu, ' ').replace(/\s+/g, ' ').trim()
+    // имя типа отдельной строкой и с точкой: после правки слайда раскладка снова найдет его первой фразой
+    return gotovo.map((b, i) => {
+      const m = i > 0 && i < gotovo.length - 1 ? b.replace(/^\s*\d{1,2}[.)]\s+/, '').match(/^([^\n]{2,60}?)\s*(?:\s\/(?=\s|$)|\n|(?<=[.!?…»])\s)\s*([\s\S]+)$/u) : null
+      const imya = m ? rovno(m[1]).replace(/[:,;]$/u, '') : ''
+      return `Слайд ${i + 1}: ${m ? `${/[.!?…]»?$/u.test(imya) ? imya : `${imya}.`}\n${rovno(m[2])}` : i === 0 ? rovno(b).replace(/[.]$/u, '') : rovno(b)}`
+    }).join('\n')
+  }
   if (kod === 'karusel_nachalo' || kod === 'karusel_tozhe') {
     const rovno = (x: string) => x.replace(/\s*\n\s*/g, ' ').trim()
     return gotovo.map((b, i) => {

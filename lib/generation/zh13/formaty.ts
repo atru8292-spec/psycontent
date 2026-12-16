@@ -184,6 +184,14 @@ export const FORMATY: Format13[] = ([
     kak: 'Обложка в две строки: цепляющая фраза, из которой сразу ясно, чьи это слова, и под ней «Перевожу с ... на человеческий». Дальше 6 слайдов, на каждом фраза, которую говорит этот человек, в кавычках, и с новой строки ее перевод: зачем он это на самом деле сказал. Последний слайд короткий вопрос читателю',
     podachi: ['перевод «говорит / на самом деле»', 'разоблачение', 'парадокс'], vyvod: 'carousel', bazaFormat: 'carousel' },
   // 16.12, схемы из блокнота, который прислала Арина: круг, из которого человек не выходит, развилка и где выход (рисует lib/carousel/kartinka-novye.tsx)
+  // 16.12, «да» Арины: одна мысль, которая раскрывается слайд за слайдом (так у psy.budnitski, «достигаторов», блокнота про деньги)
+  { kod: 'karusel_mysl', vid: 'carousel', imya: 'Карусель: одна мысль', korotko: 'Знакомая фраза, что под ней на самом деле и что сказать себе вместо нее', cel: 'uznavanie', huki: ['net'],
+    kak: 'Обложка: фраза, с которой человек живет. Потом обычный день, чего это стоит, что под этим на самом деле, откуда взялось, что сказать себе в ту же минуту и теплая фраза в конце. Каждый слайд продолжает прошлый, переставить их нельзя',
+    podachi: ['парадокс', 'разоблачение', 'сравнение'], vyvod: 'carousel', bazaFormat: 'carousel' },
+  // 16.12, «да» Арины: «5 типов ...», читатель ищет среди них себя (у «Наглых» «типы коллег на супервизии» 1,7 тыс. лайков)
+  { kod: 'karusel_tipy', vid: 'carousel', imya: 'Карусель: пять типов', korotko: 'Пять узнаваемых типов: читатель ищет среди них себя и отправляет подруге', cel: 'uznavanie', huki: ['net'],
+    kak: 'Обложка «5 типов ...», дальше пять слайдов: имя типа с точкой и 2-3 короткие фразы, что он делает в обычный день. Последний слайд короткий вопрос, кто ты',
+    podachi: ['список признаков', 'сравнение'], vyvod: 'carousel', bazaFormat: 'carousel' },
   { kod: 'karusel_krug', vid: 'carousel', imya: 'Карусель: замкнутый круг', korotko: 'Схема круга, по которому ходит человек, и место, где из него можно выйти', cel: 'polza', huki: ['net'],
     kak: 'Обложка, потом схема «Круг: шаг → шаг → шаг → шаг», одна сцена из дня, почему круг держится, развилка «Вопрос? Да: ... Нет: ...», один маленький шаг, где можно выйти, и теплая фраза в конце',
     podachi: ['сравнение', 'парадокс', 'разоблачение'], vyvod: 'carousel', bazaFormat: 'carousel' },
@@ -247,14 +255,14 @@ const CHASTOTA: Record<string, Chastota> = {
   film_bez: 'redko', film_lico: 'redko', istoriya: 'redko', sebe20: 'redko', p_paradoks: 'redko', p_antisovet: 'redko', p_voprosy: 'redko',
   // 16.12: в прежних 42 живых каруселях одно начало только у двух, в новых у четырех авторов: пока лишь по выбору
   // «Перевожу» и «Одно начало» с 16.12 и в «Подбери сам» (решение Арины), эти два пока по выбору
-  karusel_tozhe: 'redko', karusel_krug: 'redko',
+  karusel_tozhe: 'redko', karusel_krug: 'redko', karusel_tipy: 'redko', karusel_mysl: 'redko',
 }
 for (const f of FORMATY) f.chastota = CHASTOTA[f.kod] || 'inogda'
 // «Подбери сам» сам дает формат «редко», только если тот держится на сцене или фактах и они есть (иначе только по выбору)
 export const vAvto = (f: Format13) => f.chastota !== 'redko' || !!f.trebuet
 
 // короткие карусели (пары и одно начало): свой разбор ответа, перепись только плохого, не на тяжелых темах
-export const KARUSELI_PAR = new Set(['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe', 'karusel_perevod', 'karusel_krug'])
+export const KARUSELI_PAR = new Set(['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe', 'karusel_perevod', 'karusel_krug', 'karusel_tipy', 'karusel_mysl'])
 export const formatPo = (kod: string): Format13 | undefined => FORMATY.find(f => f.kod === kod)
 export const KODY = FORMATY.map(f => f.kod)
 
@@ -333,6 +341,8 @@ const EKRAN: Record<string, { imya?: string; korotko?: string }> = {
   karusel_tozhe: { imya: 'Это и это тоже' },
   karusel_perevod: { imya: 'Перевожу на человеческий' },
   karusel_krug: { imya: 'Замкнутый круг' },
+  karusel_tipy: { imya: 'Пять типов' },
+  karusel_mysl: { imya: 'Одна мысль' },
   p_priznanie: { imya: 'Признание' },
   p_razoblachenie: { imya: 'Разбор расхожей фразы' },
   p_paradoks: { imya: 'Парадокс' },

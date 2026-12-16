@@ -8,9 +8,9 @@ export type TemplateStyle =
   | 't_tetrad' | 't_perepiska' | 't_plakat' | 't_mono'
   | 't_zametki' | 't_stikery' | 't_citata' | 't_slovar' | 't_doska' | 't_vozduh'
   | 't_galochka' | 't_soobshchenie' | 't_poloviny' | 't_bloknot' | 't_yarlyk' | 't_kartochka'
-  | 't_pyatna' | 't_volna' | 't_ramka' | 't_foto' | 't_festony' | 't_plashka' | 't_perevod' | 't_podborka' | 't_kadr' | 't_cvet'
+  | 't_pyatna' | 't_volna' | 't_ramka' | 't_foto' | 't_festony' | 't_plashka' | 't_perevod' | 't_podborka' | 't_kadr' | 't_cvet' | 't_bumaga'
 export const TEMPLATE_STYLES: TemplateStyle[] = [
-  't_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka', 't_foto', 't_festony', 't_plashka', 't_kadr', 't_cvet', 't_perevod', 't_podborka',
+  't_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka', 't_foto', 't_festony', 't_plashka', 't_kadr', 't_cvet', 't_bumaga', 't_perevod', 't_podborka',
   't_redakciya', 't_perepiska', 't_zametki', 't_plakat',
   't_tetrad', 't_stikery', 't_citata', 't_slovar',
   't_premium', 't_mono', 't_doska', 't_vozduh',
@@ -35,9 +35,9 @@ export type StyleMeta = {
 }
 
 // Что предлагаем выбрать (решение Арины 15.12): остальные были почти двойниками. Из кода их не убираем: на них сохранены карусели
-export const VYBOR_STILEY: TemplateStyle[] = ['t_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka', 't_foto', 't_festony', 't_plashka', 't_kadr', 't_cvet', 't_perevod', 't_podborka', 't_perepiska', 't_zametki', 't_stikery', 't_plakat', 't_premium']
+export const VYBOR_STILEY: TemplateStyle[] = ['t_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka', 't_foto', 't_festony', 't_plashka', 't_kadr', 't_cvet', 't_bumaga', 't_perevod', 't_podborka', 't_perepiska', 't_zametki', 't_stikery', 't_plakat', 't_premium']
 // Семейство «Фраза и ответ» (kartinka.tsx): своя геометрия, место под свое фото на любом слайде, две колонки
-export const FRAZA_STILI: TemplateStyle[] = ['t_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka', 't_foto', 't_festony', 't_plashka', 't_kadr', 't_cvet', 't_perevod', 't_podborka']
+export const FRAZA_STILI: TemplateStyle[] = ['t_galochka', 't_soobshchenie', 't_poloviny', 't_bloknot', 't_yarlyk', 't_kartochka', 't_pyatna', 't_volna', 't_ramka', 't_foto', 't_festony', 't_plashka', 't_kadr', 't_cvet', 't_bumaga', 't_perevod', 't_podborka']
 export const estFraza = (s: string): boolean => (FRAZA_STILI as string[]).includes(s)
 
 export const STYLES: Record<TemplateStyle, StyleMeta> = {
@@ -134,6 +134,13 @@ export const STYLES: Record<TemplateStyle, StyleMeta> = {
     photoRule: 'да, фото автора на весь слайд', photos: 'optional',
     limits: { big: 110, coverBig: 90, small: 300 },
     forIntents: ['uznavanie', 'obyasnenie', 'podderzhka'],
+  },
+  t_bumaga: {
+    id: 't_bumaga', label: 'Записка на фото', hint: 'Рваный листок на скотче поверх твоего фото, текст от руки',
+    palette: { bg: '#EBDDC6', text: '#33261E', accent: '#A5432C' }, bigMaxWords: 14,
+    photoRule: 'да, фото автора на весь слайд', photos: 'optional',
+    limits: { big: 110, coverBig: 90, small: 300 },
+    forIntents: ['uznavanie', 'podderzhka', 'razreshenie'],
   },
   t_cvet: {
     id: 't_cvet', label: 'Цвет и фото', hint: 'Крупно на плотном цвете, рядом полосой твое фото',

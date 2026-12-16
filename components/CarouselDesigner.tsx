@@ -33,7 +33,7 @@ import { kolonkiOf, tozheOf, krugOf, daNetOf } from '@/lib/carousel/para-razbor'
 import { STYLES, TEMPLATE_STYLES, VYBOR_STILEY, estFraza, PALETTES, VARIANTS, DECORS, isSuggestable, type Decor, type TemplateStyle, type Palette } from '@/lib/carousel/styles'
 
 type Slide = { n: number; role: string; big: string; small: string; accent: string | null; photo: boolean; overflow: boolean; pic?: { l?: string | null; r?: string | null } }
-type Options = { mesto?: 'verh' | 'seredina' | 'niz' | null; yazL?: string; yazR?: string; accentKind?: 'color' | 'marker' | 'underline' | 'circle' | 'wave'; bigNumbers?: boolean; rubric?: string; coverPhoto?: boolean; theme?: 'light' | 'dark' }
+type Options = { mesto?: 'verh' | 'seredina' | 'niz' | null; yazL?: string; yazR?: string; accentKind?: 'color' | 'marker' | 'underline' | 'circle' | 'wave' | 'ital'; bigNumbers?: boolean; rubric?: string; coverPhoto?: boolean; theme?: 'light' | 'dark' }
 type DesignView = {
   id: string
   style: TemplateStyle
@@ -80,7 +80,8 @@ const designPosts = new Map<string, Promise<any>>()
 const DEFAULT_SUGGESTED: TemplateStyle[] = ['t_redakciya', 't_stikery', 't_zametki']
 // цвета первым рядом; остальные палитры и пипетка в «Еще настройки»
 const QUICK_PALETTES = ['Бумага', 'Шалфей', 'Пудра', 'Море', 'Сливки', 'Графит']
-const ACCENT_KINDS = [['color', 'Цветом'], ['marker', 'Маркером'], ['underline', 'Подчеркнуть'], ['circle', 'Обвести'], ['wave', 'Волной']] as const
+const TOLKO_FRAZA = new Set<string>(['circle', 'wave', 'ital'])
+const ACCENT_KINDS = [['color', 'Цветом'], ['marker', 'Маркером'], ['underline', 'Подчеркнуть'], ['circle', 'Обвести'], ['wave', 'Волной'], ['ital', 'Курсивом']] as const
 const MESTA = [[null, 'Как есть'], ['verh', 'Сверху'], ['seredina', 'Посередине'], ['niz', 'Снизу']] as const
 
 // Телефон, который умеет отдать картинки в «Сохранить N изображений» (share с файлами)
@@ -461,7 +462,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
   if (!loaded) return null
   if (parsed.slides.length < 2) return null
 
-  const naFoto = !!design && (design.style === 't_foto' || design.style === 't_plashka' || design.style === 't_kadr' || design.style === 't_cvet') // фото на весь слайд
+  const naFoto = !!design && (design.style === 't_foto' || design.style === 't_plashka' || design.style === 't_kadr' || design.style === 't_cvet' || design.style === 't_bumaga') // фото на весь слайд
   const photoStyle = design && (design.style === 't_premium' || design.style === 't_skrapbuk' || naFoto)
   const opening = !design && (busy === 'mine' || (!!mine && !error))
   const hasList = !!design?.slides.some(s => s.role === 'list')
@@ -635,8 +636,8 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
     <div className="space-y-2">
       <p className="text-sm font-semibold text-brand-text">Выделение</p>
       <div className="flex flex-wrap gap-2">
-        {ACCENT_KINDS.filter(([k]) => (k !== 'circle' && k !== 'wave') || fraza).map(([k, label]) => {
-          const vid = design.options.accentKind || 'color', on = ((vid === 'circle' || vid === 'wave') && !fraza ? 'color' : vid) === k
+        {ACCENT_KINDS.filter(([k]) => !TOLKO_FRAZA.has(k) || fraza).map(([k, label]) => {
+          const vid = design.options.accentKind || 'color', on = (TOLKO_FRAZA.has(vid) && !fraza ? 'color' : vid) === k
           return <button key={k} type="button" disabled={!!busy} aria-pressed={on} onClick={() => !on && setOption({ accentKind: k })} className={chip(on)}>{label}</button>
         })}
       </div>
