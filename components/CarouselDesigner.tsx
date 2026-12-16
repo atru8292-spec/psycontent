@@ -203,7 +203,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
       try {
         const [d, p] = await Promise.all([
           fetch(`/api/carousel/design?postId=${encodeURIComponent(postId)}`).then(r => r.json()),
-          fetch('/api/carousel/photos').then(r => r.json()),
+          fetch('/api/carousel/photos').then(r => r.json()).catch(() => ({})), // фото не загрузились: стили и оформление от этого не теряются
         ])
         if (!alive) return
         setDesign(d.design || null)

@@ -16,23 +16,30 @@ export const W = 1080, H = 1440, X = 76, CW = W - X * 2, VERH = 150, NIZ = H - 8
 export type Kartinki = { l?: string | null; r?: string | null }
 export type KartinkaCtx = {
   style: TemplateStyle; fontPair?: number; slide: SlideLayout; total: number; pal: Palette; handle: string; name: string; about?: string; avatar: string | null
-  variant?: number; all?: SlideLayout[]; kartinki?: Kartinki | null; photos?: string[]; opts?: { accentKind?: string; mesto?: string; yazL?: string; yazR?: string }
+  variant?: number; all?: SlideLayout[]; kartinki?: Kartinki | null; photos?: string[]; fs?: TemplateStyle; opts?: { accentKind?: string; mesto?: string; yazL?: string; yazR?: string }
 }
 
 // Шрифт: пара стиля (кнопка «Другой шрифт»). Перенос по словам, короткое слово в конце строки уводим вниз
 export type Sh = { family: string; weight: number }
-export const shrift = (c: KartinkaCtx, zhirnyy: boolean): Sh => { const p = pairOf(c.style, c.fontPair); return zhirnyy ? { family: p.big.family, weight: p.big.weight } : { family: p.small.family, weight: p.small.weight } }
+export const shrift = (c: KartinkaCtx, zhirnyy: boolean): Sh => { const p = pairOf(c.fs || c.style, c.fontPair); return zhirnyy ? { family: p.big.family, weight: p.big.weight } : { family: p.small.family, weight: p.small.weight } }
 export type Nabor = Block & { sh: Sh; pg: number; lh: number }
 // длинный текст живые разбивают на куски по смыслу с пустой строкой (слайды Арины 16.12): по 1-3 фразы, до 120 знаков
 const abzacy = (t: string): string => {
   if (t.length < 170 || /\n/.test(t)) return t
   const out: string[] = []
-  for (const f of t.match(/[^.!?…]+(?:[.!?…]+[»)]*|$)\s*/gu) || [t]) { const k = out.length - 1; if (k >= 0 && out[k].length + f.length <= 120) out[k] += f; else out.push(f) }
+  for (const f of t.split(/(?<=[.!?…][»)]?[.,]?)\s+/u)) { const k = out.length - 1; if (k >= 0 && out[k].length + f.length < 120) out[k] += ` ${f}`; else out.push(f) }
   return out.map(x => x.trim()).filter(Boolean).join('\n')
 }
 const LH = 1.14
 export function nabor(t0: string, sh: Sh, w: number, h: number, min: number, max: number): Nabor {
-  const t = abzacy(t0), pg = t === t0 ? 0.35 : 0.75, lh = t !== t0 && sh.weight < 600 ? 1.34 : LH, f = { ...sh, lh, paraGap: pg }
+  // с абзацами просторнее, но текст не должен от этого мельчать или вылезать за край (ревью 16.12): тогда набираем плотно, как раньше
+  const t = abzacy(t0), a = naborT(t, t !== t0, sh, w, h, min, max)
+  if (t === t0 || (a.height <= h && a.size >= 40)) return a
+  const p = naborT(t0, false, sh, w, h, min, max)
+  return a.height <= h && p.size < a.size * 1.12 ? a : p
+}
+function naborT(t: string, prostorno: boolean, sh: Sh, w: number, h: number, min: number, max: number): Nabor {
+  const pg = prostorno ? 0.75 : 0.35, lh = prostorno && sh.weight < 600 ? 1.34 : LH, f = { ...sh, lh, paraGap: pg }
   const ws = paragraphs(t).map(p => p.split(/\s+/))
   const korotkoe = (x: string) => /^[«(]?[а-яёa-z]{1,3}$/iu.test(x)
   // обрубок: строка посередине короче 40% ширины. Если кегль чуть меньше (до 15%) дает их меньше, берем его
@@ -260,10 +267,14 @@ function ParaSlide(c: KartinkaCtx, sovet: string, otvet: string, krupnee = 0): R
     ]
   }
   if (foto) {
-    const yf = P.y + 235, hf = Math.round(P.h * 0.5), yt = yf + hf + 46, ob = nabor(otvet, otvet.length > 200 ? T : G, P.w, P.y + P.h - yt, 24, 66)
+    const yf = P.y + 235, nab = (hf: number) => nabor(otvet, otvet.length > 200 ? T : G, P.w, P.y + P.h - yf - hf - 46, 24, 66)
+    // длинный ответ: уступает снимок, а не буквы
+    let hf = Math.round(P.h * 0.5), ob = nab(hf)
+    while ((ob.size < 44 || ob.height > P.y + P.h - yf - hf - 46) && hf > 260) { hf -= 40; ob = nab(hf) }
+    const yt = yf + hf + 46
     return <List c={c} k={k} shapka={naBg}>{[...verh, <Foto key="f" src={foto} x={P.x} y={yf} w={P.w} h={hf} r={20} />, <Tekst key="o" b={ob} x={P.x} w={P.w} centr={centr} y={yt} color={k.ink} slovo={slovoOf(c, k, otvet)} />]}</List>
   }
-  const o = nabor(otvet, G, P.w, P.h - hs - (c.style === 't_volna' ? 200 : 80) - (foto ? 400 : 0), 48, foto ? 78 : 116 + krupnee), yo = P.y + P.h - o.height, yf = P.y + hs + 40
+  const o = nabor(otvet, G, P.w, P.h - hs - (c.style === 't_volna' ? 200 : 80) - (foto ? 400 : 0), 28, foto ? 78 : 116 + krupnee), yo = P.y + P.h - o.height, yf = P.y + hs + 40
   return <List c={c} k={k} shapka={naBg} yv={prosvet(Math.max(P.y + hs, yo - 240), yo)}>{[
     ...verh,
     foto ? <Foto key="f" src={foto} x={P.x} y={yf} w={P.w} h={Math.max(200, yo - 40 - yf)} r={24} /> : null,
@@ -330,7 +341,7 @@ function TekstSlide(c: KartinkaCtx): ReactElement {
   // длинный рассказ: заголовок скромнее, тексту больше места, и читать его удобно только от левого края
   const dolgo = !cover && small.length > 300, centr = centrOf(c) && !dolgo, b = nabor(big, G, yarlyk ? P.w - 110 : P.w, (small ? (cover ? 620 : dolgo ? 180 : 400) : P.h) * (foto ? 0.55 : 1) * (yarlyk ? 0.78 : 1), 50, cover || !small ? 148 : dolgo ? 72 : 112)
   const hb = b.height + (yarlyk ? b.lines * Math.round(b.size * 0.26) : 0)
-  const m = small ? nabor(small, T, P.w, P.h - hb - 60 - (foto ? 420 : 0), 36, cover ? 66 : 74) : null
+  const m = small ? nabor(small, T, P.w, P.h - hb - 60 - (foto ? 420 : 0), 26, cover ? 66 : 74) : null
   // заголовок сверху, текст снизу: слайд занят целиком, а не прижат к верхнему краю
   const ym = m ? (big || foto ? P.y + P.h - m.height : P.y + Math.max(0, (P.h - m.height) / 2)) : 0
   const yb = !small && !foto ? P.y + Math.max(0, (P.h - hb) / 2 - 40) : P.y

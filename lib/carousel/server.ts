@@ -225,7 +225,7 @@ export function designView(d: Design, b: Branding) {
     // «Слайд длинноват» по настоящему замеру: не влез даже на минимуме или заметно длиннее соседей (кнопка «Разделить на два слайда»)
     slides: (() => {
       const fits = fitCarousel(d.style, d.layout, { variant: normVariant(d.variant), long: isLongCarousel(d.layout), hasPhotos: b.photoPaths.length > 0, hasAvatar: !!b.avatarPath, fontPair: normPair(d.font_pair), opts: normOptions(d.options) })
-      return d.layout.map((s, i) => ({ ...s, overflow: !!fits[i]?.tooLong }))
+      return d.layout.map((s, i) => ({ ...s, overflow: !!fits[i]?.tooLong || (estFraza(d.style) && `${s.big} ${s.small}`.length > 420) })) // у «Фразы и ответа» замер приблизительный: длиннее 420 знаков на телефоне мелко
     })(),
   }
 }

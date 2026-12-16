@@ -225,7 +225,7 @@ const measureSlovo = (t: string) => t.length * 32
 export function Novaya(c0: KartinkaCtx): ReactElement | null {
   if (!posledniy(c0)) {
     // на «Плашке», «Переводчике» и «Подборке» схема рисуется на чистом листе в их цветах
-    const c = c0.style === 't_plashka' || c0.style === 't_kadr' || c0.style === 't_cvet' || c0.style === 't_perevod' || c0.style === 't_podborka' ? { ...c0, style: 't_galochka' as const } : c0
+    const c = c0.style === 't_plashka' || c0.style === 't_kadr' || c0.style === 't_cvet' || c0.style === 't_perevod' || c0.style === 't_podborka' ? { ...c0, style: 't_galochka' as const, fs: c0.style } : c0
     const kr = krugOf(c.slide), dn = daNetOf(c.slide)
     if (kr) return Krug(c, kr)
     if (dn) return DaNet(c, dn)
