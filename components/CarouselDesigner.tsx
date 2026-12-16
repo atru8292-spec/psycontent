@@ -636,7 +636,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
     <div className="space-y-2">
       <p className="text-sm font-semibold text-brand-text">Выделение</p>
       <div className="flex flex-wrap gap-2">
-        {ACCENT_KINDS.filter(([k]) => !TOLKO_FRAZA.has(k) || fraza).map(([k, label]) => {
+        {ACCENT_KINDS.filter(([k]) => (!TOLKO_FRAZA.has(k) || fraza) && !(k === 'ital' && /рук|Прописью/.test(design.fontPairs[design.fontPair] || ''))).map(([k, label]) => {
           const vid = design.options.accentKind || 'color', on = (TOLKO_FRAZA.has(vid) && !fraza ? 'color' : vid) === k
           return <button key={k} type="button" disabled={!!busy} aria-pressed={on} onClick={() => !on && setOption({ accentKind: k })} className={chip(on)}>{label}</button>
         })}

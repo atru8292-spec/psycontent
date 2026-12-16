@@ -349,7 +349,9 @@ export function paryNaSlaydy(t: string, metki?: [string, string], kod = ''): str
     const rovno = (x: string) => x.replace(/\s+\/(?=\s|$)|\s*\n\s*/gu, ' ').replace(/\s+/g, ' ').trim()
     // имя типа отдельной строкой и с точкой: после правки слайда раскладка снова найдет его первой фразой
     return gotovo.map((b, i) => {
-      const m = i > 0 && i < gotovo.length - 1 ? b.replace(/^\s*\d{1,2}[.)]\s+/, '').match(/^([^\n]{2,60}?)\s*(?:\s\/(?=\s|$)|\n|(?<=[.!?…»])\s)\s*([\s\S]+)$/u) : null
+      const t = b.replace(/^\s*\d{1,2}[.)]\s+/, '')
+      // сначала «/» или новая строка, и только без них конец фразы: в имени бывают кавычки («Королева «я сама» с сумками»)
+      const m = i > 0 && i < gotovo.length - 1 ? t.match(/^([^\n]{2,80}?)\s*(?:\s\/(?=\s|$)|\n)\s*([\s\S]+)$/u) || t.match(/^([^\n]{2,60}?[.!?…]»?)\s+([\s\S]+)$/u) : null
       const imya = m ? rovno(m[1]).replace(/[:,;]$/u, '') : ''
       return `Слайд ${i + 1}: ${m ? `${/[.!?…]»?$/u.test(imya) ? imya : `${imya}.`}\n${rovno(m[2])}` : i === 0 ? rovno(b).replace(/[.]$/u, '') : rovno(b)}`
     }).join('\n')

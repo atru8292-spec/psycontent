@@ -39,11 +39,13 @@ function Plashka(c: KartinkaCtx): ReactElement {
       : p ? [{ t: p.sovet }, { t: p.otvet }] : c.slide.small && c.slide.big && (cover || c.slide.big.length <= 70) ? [{ t: c.slide.big, zhir: true }, { t: c.slide.small }] : [{ t: vs, zhir: cover || odnaFraza(vs) }]
   const list = c.pal.bg, ink = contrast(c.pal.text, list) >= 4.5 ? c.pal.text : naCvete(list, c.pal.text)
   const bezF = mix(c.pal.accent, '#FFFFFF', 0.35), k: Cveta = { ...cveta({ ...c, style: 't_galochka' }, 'svetlyy'), bg: foto ? '#262321' : bezF, list, ink, akc: contrast(c.pal.accent, list) >= 3 ? c.pal.accent : mix(c.pal.accent, '#000000', 0.45), mark: mix(list, c.pal.accent, 0.36) }
-  const px = 36, py = 26, maxW = v ? 620 : 800, mest = (NIZ - VERH - 60 - (fin ? 130 : 0)) / kuski.length - 24 - py * 2
+  const px = 36, py = 26, maxW = v ? 620 : 800, vsego = NIZ - VERH - 60 - (fin ? 130 : 0) - kuski.length * (24 + py * 2), dl = kuski.reduce((n, q) => n + q.t.length + 60, 0)
+  // место делим по длине: короткому имени мало, длинному тексту больше
+  const mestoDlya = (t: string) => Math.floor(vsego * (t.length + 60) / dl)
   // предлог в конце строки на узкой плашке виден сразу: чуть сужаем или расширяем ее, пока он не уйдет
   const visit = (x: Nabor) => x.paras.flat().slice(0, -1).some(l => /^[«(]?[а-яё]{1,3}$/iu.test(l[l.length - 1]))
   const b = kuski.map(q => {
-    const n = (d: number) => nabor(q.t, q.zhir ? G : T, maxW + d - px * 2, Math.min(mest, 900), 32, q.t.length < 60 ? 62 : q.t.length < 140 ? 54 : 48)
+    const n = (d: number) => nabor(q.t, q.zhir ? G : T, (v && q.t.length > 90 ? 800 : maxW) + d - px * 2, Math.min(mestoDlya(q.t), 900), 32, q.t.length < 60 ? 64 : q.t.length < 190 ? 58 : 52)
     const vs = [0, -40, 40, -80, -120, 80].map(n)
     return vs.find(x => !visit(x)) || vs[0]
   })
@@ -70,7 +72,9 @@ function Plashka(c: KartinkaCtx): ReactElement {
   if (ros) {
     deti.length = 0
     const sdvig = [0.04, 0.78, 0.22, 0.96, 0.4, 0.7], m2 = c.slide.small ? nabor(c.slide.small, T, 700, 200, 34, 48) : null
-    const niz = NIZ - 40 - (m2 ? m2.height + 90 : 0), size = Math.min(92, Math.floor((CW - 80) / Math.max(...ros.map(x => x.length)) / 0.6)), hp = Math.round(size * 1.16) + py * 2
+    const niz = NIZ - 40 - (m2 ? m2.height + 106 : 0)
+    let size = Math.min(92, Math.floor((CW - 80) / Math.max(...ros.map(x => x.length)) / 0.6)), hp = 0
+    for (;; size -= 4) { hp = Math.round(size * 1.16) + py * 2; if (size <= 40 || (niz - verh - 40 - hp) / (ros.length - 1) >= hp + 10) break }
     const shag = Math.min(hp + 70, (niz - verh - 40 - hp) / (ros.length - 1)), y0 = Math.round(verh + 20 + Math.max(0, (niz - verh - 40 - hp - shag * (ros.length - 1)) * (c.opts?.mesto === 'verh' ? 0 : c.opts?.mesto === 'niz' ? 1 : 0.6)))
     ros.forEach((x, i) => {
       const n = nabor(x, G, CW - px * 2, hp, 32, size), w = Math.round(n.width + px * 2), l = Math.round(X + (CW - w) * sdvig[i]), yy = Math.round(y0 + i * shag)

@@ -112,18 +112,21 @@ export function fallbackSlide(text: string, i: number, total: number, style: Tem
 const NESKOLKO = /[.!?…]»?\s+\S/u
 const rvetCitatu = (t: string) => (t.match(/«/g) || []).length > (t.match(/»/g) || []).length
 // Рассказ без заголовков (16.12, «Одна мысль»): первое предложение это не заголовок, отрывать его от остального нельзя.
-// Смотрим всю карусель: если хотя бы на одном слайде «заголовок» вышел длинным, рваным или длиннее текста, держим одним блоком все
+// Одним блоком держим все такие слайды, если порвалась цитата или длинных «заголовков» не меньше половины. По одному длинному
+// не судим: у обычной карусели с ним вместе пропадали и хорошие короткие заголовки (ревью 16.12)
 export function rasskaz(layout: SlideLayout[], slides: string[], style: TemplateStyle): SlideLayout[] {
   if (!estFraza(style)) return layout
   const mozhno = (s: SlideLayout, i: number) => i > 0 && i < layout.length - 1 && s.role === 'text' && !/\n/.test(slides[i].trim()) && !!s.big && !!s.small
   const ploho = (s: SlideLayout) => rvetCitatu(s.big) || words(s.big).length > 8 || s.small.length < s.big.length
   // цитату, которую рвать нельзя, раскладка уже оставила целым блоком: соседние слайды держим так же
-  const tselyy = (s: SlideLayout, i: number) => i > 0 && i < layout.length - 1 && s.role === 'text' && !s.big && NESKOLKO.test(s.small) && !/\n/.test(s.small)
-  if (!layout.some((s, i) => (mozhno(s, i) && ploho(s)) || tselyy(s, i))) return layout
+  const cel = (t: string) => rvetCitatu(t.match(/^[\s\S]*?[.!?…]/u)?.[0] || '')
+  const tselyy = (s: SlideLayout, i: number) => i > 0 && i < layout.length - 1 && s.role === 'text' && !s.big && NESKOLKO.test(s.small) && !/\n/.test(s.small) && cel(s.small)
+  const est = layout.filter(mozhno)
+  if (!layout.some((s, i) => tselyy(s, i) || (mozhno(s, i) && rvetCitatu(s.big))) && est.filter(ploho).length < Math.max(1, est.length / 2)) return layout
   return layout.map((s, i) => (mozhno(s, i) ? { ...s, big: '', small: slides[i].trim() } : s))
 }
 export function fallbackLayout(slides: string[], style: TemplateStyle): SlideLayout[] {
-  return withRhythm(rasskaz(slides.map((t, i) => fallbackSlide(t, i, slides.length, style)), slides, style))
+  return withRhythm(rasskaz(slides.map((t, i) => fallbackSlide(t, i, slides.length, style)), slides, style), style)
 }
 
 // Ритм: одна короткая сильная фраза (до 12 слов) в середине карусели становится стоп-слайдом, крупно и на акцентном фоне.
@@ -149,11 +152,11 @@ export function splitCover(s: SlideLayout): SlideLayout {
   return s
 }
 
-export function withRhythm(layout: SlideLayout[]): SlideLayout[] {
+export function withRhythm(layout: SlideLayout[], style?: TemplateStyle): SlideLayout[] {
   const out = layout.map(s => splitCover({ ...s }))
   const total = out.length
   // в рассказе (есть слайд из нескольких фраз без заголовка) на цвет выносим только одну фразу, а не короткую сцену
-  const istoriya = out.some(s => s.n !== 1 && s.n !== total && s.role === 'text' && !s.big && NESKOLKO.test(s.small) && words(s.small).length > STOP_MAX_WORDS)
+  const istoriya = !!style && estFraza(style) && out.some(s => s.n !== 1 && s.n !== total && s.role === 'text' && !s.big && NESKOLKO.test(s.small) && words(s.small).length > STOP_MAX_WORDS)
   const isShort = (s: SlideLayout) => !(istoriya && NESKOLKO.test(`${s.big} ${s.small}`.trim())) && s.n !== 1 && s.n !== total && (s.role === 'text' || s.role === 'stop') &&
     words(`${s.big} ${s.small}`).length <= STOP_MAX_WORDS && !/\n/.test(`${s.big}\n${s.small}`.trim().replace(/^\n|\n$/g, ''))
   // не второй слайд (сразу после обложки рано), из подходящих ближе к 2/3 карусели
@@ -208,7 +211,7 @@ export function checkLayout(slides: string[], raw: any, style: TemplateStyle): {
     const photo = meta.photos !== 'none' && r.photo === true
     return { n: i + 1, role: i === 0 ? 'cover' : role, big, small, accent, photo }
   })
-  return { layout: withRhythm(rasskaz(layout, slides, style)), fixed }
+  return { layout: withRhythm(rasskaz(layout, slides, style), style), fixed }
 }
 
 export async function layoutWithModel(args: {

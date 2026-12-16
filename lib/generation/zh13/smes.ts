@@ -27,9 +27,9 @@ export const POVOD = /(?<![а-яё])(?:(?:у)?видел[аи]?(?![а-яё])|п�
 // у своей мысли проверяем только прямые слова: «как психолог часто слышу» и «в разгоре ссоры» не тяжелые (ревью 15.12)
 const NE_SOVET_TEMA = /утрат|горе(?![а-яё])|насили|абьюз|нарцисс|притянула|уйти и не вернуться|депресси|апати|детство|трудной семье|переедани|терапи|психолог/iu
 const NE_SOVET_MYSL = /(?<![а-яё])горе(?![а-яё])|абьюз|депресси|булими|анорекси|(?<![а-яё])рпп(?![а-яё])|рвот/iu
-// «Простой и проработанный»: человек с паникой или диагнозом не может быть «простым», над которым улыбаются (ревью 15.12)
+// «Простой и проработанный»: человек с паникой или диагнозом не может быть «простым» или «типом», над которым улыбаются (ревью 15.12, 16.12)
 const NE_PRORAB = /панич|расстройств|(?<![а-яё])окр(?![а-яё])|биполяр|шизофр|зависимост[ьи]\s+от\s+(?:алкогол|наркот)/iu
-export const neProrab = (kod: string, tekst: string): boolean => kod === 'karusel_prorab' && NE_PRORAB.test(tekst)
+export const neProrab = (kod: string, tekst: string): boolean => (kod === 'karusel_prorab' || kod === 'karusel_tipy') && NE_PRORAB.test(tekst)
 export const neSovet = (tema: string, mysl = false, tyazhelo = false): boolean => tyazhelo || (mysl ? NE_SOVET_MYSL : NE_SOVET_TEMA).test(tema)
 export const dostupen = (f: Format13, u: Uslovie) => (f.trebuet !== 'fakty' || u.fakty) && (f.trebuet !== 'scena' || u.scena)
   && (f.trebuet !== 'mysl' || !!u.mysl)

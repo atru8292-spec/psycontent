@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { getSessionUser } from '@/lib/auth'
 import { getSupabaseAdmin } from '@/lib/generation/db'
 import { parseCarouselText, carouselToText } from '@/lib/carousel/parse'
-import { layoutWithModel, paryPodStil, isHeavy, norm, fallbackSlide, withRhythm, slideTextOf, type SlideLayout } from '@/lib/carousel/layout'
+import { layoutWithModel, paryPodStil, isHeavy, norm, fallbackSlide, withRhythm, rasskaz, slideTextOf, type SlideLayout } from '@/lib/carousel/layout'
 import { STYLES, isTemplateStyle, parsePalette } from '@/lib/carousel/styles'
 import { splitSlideText } from '@/lib/carousel/spec'
 import { parseDialog } from '@/lib/carousel/dialog'
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
   // Текст тот же: раскладку не пересчитываем, только места для фото под новый стиль
   let layout = existing && norm(existing.source_text) === norm(text) && existing.layout.length === slides.length ? existing.layout : null
   if (layout) {
-    if (existing!.style !== style) layout = paryPodStil(layout, style)
+    if (existing!.style !== style) layout = rasskaz(paryPodStil(layout, style), slides, style)
     layout = layout.map(s => ({ ...s, photo: meta.photos !== 'none' && (s.photo || s.n === 1) }))
   } else {
     const r = await layoutWithModel({ slides, style, heavy: isHeavy(post.plan?.risks), userId: user.id, knownNames: [branding.name].filter(Boolean) })
@@ -138,7 +138,7 @@ function splitLayout(d: Design, n: number): SlideLayout[] | null {
       out.push({ ...x, n: k + 1, role: k === total - 1 && x.role === 'final' ? 'final' : x.role }); k++
     }
   }
-  return withRhythm(out)
+  return withRhythm(rasskaz(out, out.map(slideTextOf), d.style), d.style)
 }
 
 // Правка одного слайда. У диалога одно поле: реплики «А: …» и «Б: …» построчно.
@@ -155,7 +155,7 @@ function editLayout(d: Design, n: number, big: string, small: string): SlideLayo
     if (x.role === 'dialog') return { ...fallbackSlide(whole, n - 1, d.layout.length, d.style), photo: x.photo }
     const accent = x.accent && (big.includes(x.accent) || small.includes(x.accent)) ? x.accent : null
     return { ...x, big, small, accent }
-  }))
+  }), d.style)
 }
 
 async function updateProfile(db: SupabaseClient, userId: string, patch: Record<string, any>) {
