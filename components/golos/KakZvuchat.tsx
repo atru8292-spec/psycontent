@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { Check, Loader2 } from 'lucide-react'
 import { GOLOS_T } from '@/lib/golos-teksty'
 import { CARD, FIELD, FOCUS, H2, NOTE } from './ui'
-import type { Heard, Insta, Sostoyanie } from './tipy'
+import type { Heard, Sostoyanie } from './tipy'
 
 const T = GOLOS_T.a
 const PILL = `min-h-11 px-4 rounded-full border text-[15px] text-brand-text hover:border-brand-text cursor-pointer ${FOCUS}`
@@ -15,13 +15,12 @@ const PILL_OFF = `${PILL} border-brand-border bg-white font-medium`
 const BTN_S = `min-h-11 px-4 rounded-xl border border-brand-border bg-brand-card text-[15px] font-semibold text-brand-text hover:bg-brand-soft-2 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${FOCUS}`
 
 
-export default function KakZvuchat({ heard, heardErr, onReload, sostoyanie, flash, insta }: {
+export default function KakZvuchat({ heard, heardErr, onReload, sostoyanie, flash }: {
   heard: Heard | null
   heardErr: boolean
   onReload: () => void
   sostoyanie: Sostoyanie
   flash: boolean       // описание только что обновилось: рамка «Что поменялось» на 2 секунды
-  insta: Insta | null  // null: /api/skan не ответил, строк Instagram нет
 }) {
   const [celikom, setCelikom] = useState(false)
   const [verdict, setVerdict] = useState<'ok' | 'fix' | 'sent' | null>(null)
@@ -30,8 +29,6 @@ export default function KakZvuchat({ heard, heardErr, onReload, sostoyanie, flas
   const [err, setErr] = useState(false)
 
   const summary = heard?.summary || ''
-  const instaUchten = !!insta?.vklyuchen && insta.uchten
-  const instaIdet = !!insta?.vklyuchen && insta.idet && !insta.gotov
   const sobiraetsya = sostoyanie === 'sobiraetsya' || sostoyanie === 'sobiraetsyaInsta'
 
   const otpravit = async (ok: boolean) => {
@@ -81,11 +78,6 @@ export default function KakZvuchat({ heard, heardErr, onReload, sostoyanie, flas
             )}
             {(heard?.samplesCount || 0) < 2 && <p className="mt-2 text-[14px] leading-5 text-brand-muted">{T.malo}</p>}
           </div>
-        ) : !heardErr && !sobiraetsya ? (
-          <>
-            <p className="text-[15px] leading-6 text-brand-text-secondary">{instaUchten ? T.pustoInsta : T.pusto}</p>
-            {instaIdet && <p className="mt-2 text-[15px] leading-6 text-brand-text-secondary">{T.instaIdetPusto}</p>}
-          </>
         ) : null}
       </div>
 

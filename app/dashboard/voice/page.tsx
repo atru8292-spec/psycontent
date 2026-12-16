@@ -185,7 +185,7 @@ export default function VoicePage() {
         <>
           <div className="mt-5 lg:mt-7 space-y-6">
             {(heard?.summary || heardErr || sostoyanie !== 'idle') && (
-              <KakZvuchat heard={heard} heardErr={heardErr} onReload={() => { void loadHeard() }} sostoyanie={sostoyanie} flash={flash} insta={insta} />
+              <KakZvuchat heard={heard} heardErr={heardErr} onReload={() => { void loadHeard() }} sostoyanie={sostoyanie} flash={flash} />
             )}
             <KakPisat userId={userId} start={pisat} svernut={!!heard?.summary && from !== 'tekst'} />
             <EshcheSposoby s={s} insta={insta} heard={heard} onPereSobrano={pereSobrano} />
