@@ -24,18 +24,6 @@ export type FaktyStart = {
   character: string
 }
 
-// Звездочки в мате и кодовое слово: колонки onboarding_profiles.mat_zvezdy и kodovoe_slovo, до миграции в habits.
-// Кодовое слово на экране больше не правится (решение Арины 09.12, запись ведет в «Профиль в Instagram»), читаем только звездочки.
-const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
-
-// чтение: колонка, иначе habits
-export function readExtra(p: Record<string, any>): { kod: string; zvezdy: boolean | null } {
-  const h = asObj(p.habits)
-  const kod = typeof p.kodovoe_slovo === 'string' && p.kodovoe_slovo ? p.kodovoe_slovo : typeof h.kodovoe_slovo === 'string' ? h.kodovoe_slovo : ''
-  const zvezdy = typeof p.mat_zvezdy === 'boolean' ? p.mat_zvezdy : typeof h.mat_zvezdy === 'boolean' ? h.mat_zvezdy : null
-  return { kod, zvezdy }
-}
-
 const snimok = (f: FaktyStart) => JSON.stringify({
   d: f.disclosure, s: f.stories.filter(s => s.text.trim()).map(s => [s.text.trim(), s.level]),
   p: f.position.trim(), c: f.character.trim(),

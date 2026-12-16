@@ -1236,7 +1236,7 @@ function MakeContent() {
                               <span className="text-brand-border">|</span>
                               <button type="button" onClick={() => setNotLikeOpen(!notLikeOpen)} className="text-brand-text-secondary hover:text-brand-accent cursor-pointer">Не похоже на меня</button>
                               <span className="text-brand-border">|</span>
-                              <Link href="/dashboard/voice" className="text-brand-text-secondary hover:text-brand-accent">Мат, эмоции, мой голос</Link>
+                              <Link href="/dashboard/voice" className="text-brand-text-secondary hover:text-brand-accent">Мат, тон, мой голос</Link>
                             </div>
                             {notLikeOpen && (
                               <div className="space-y-2">

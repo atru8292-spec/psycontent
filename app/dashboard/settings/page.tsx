@@ -25,7 +25,6 @@ import { STYLES, VYBOR_STILEY, type TemplateStyle } from '@/lib/carousel/styles'
 const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 
 const PROFANITY_RU: Record<string, string> = { no: 'без мата', light: 'иногда', free: 'как в жизни' }
-const INTENSITY_RU: Record<string, string> = { calm: 'спокойно', live: 'живо', hot: 'на эмоциях' }
 // стили для мини-обложек без узоров и мрамора (решение 17.11); рисуются с decor=none
 const CALM_STYLES: TemplateStyle[] = ['t_galochka', 't_poloviny', 't_bloknot', 't_kartochka']
 const MINI_COVER = 'Почему самое важное откладывается'
@@ -111,7 +110,6 @@ export default function SettingsPage() {
   const materials = isMaterials(summary?.materials) ? summary.materials : null
   const voiceParts = [
     profile?.profanity && PROFANITY_RU[profile.profanity] ? `Мат: ${PROFANITY_RU[profile.profanity]}` : '',
-    profile?.intensity && INTENSITY_RU[profile.intensity] ? `Эмоции: ${INTENSITY_RU[profile.intensity]}` : '',
     profile?.author_gender ? `Пишешь о себе в ${profile.author_gender === 'male' ? 'мужском' : 'женском'} роде` : '',
   ].filter(Boolean)
   const voiceStatus = voiceParts.length ? voiceParts.join(' · ') : 'Подстраивается сам по правкам и диктовке'

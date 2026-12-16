@@ -4,23 +4,25 @@
 // Пример не висит на экране, а всплывает под нажатой ручкой: что это значит и фраза; сам пропадает или по нажатию мимо.
 // Ползунки пишут tone_* и манеру вместе (lib/polzunki.ts). Если голос уже описан, блок свернут в одну строку.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { track } from '@/lib/track'
-import { izPolozheniya, type Os, type Polozhenie } from '@/lib/polzunki'
-import { GOLOS_T } from '@/lib/golos-teksty'
-import { CARD, Chip, FOCUS, H2, HeadMark, MarkLine, useMark } from './ui'
+import { polozhenieIz, sdvinut, type Os, type Ton } from '@/lib/polzunki'
+import { frazaM, GOLOS_T } from '@/lib/golos-teksty'
+import Accent from '@/components/landing/Accent'
+import { CARD, Chip, FOCUS, H2, HeadMark, useMark } from './ui'
 
 const T = GOLOS_T.v
 type Prof = 'no' | 'light' | 'free'
 type Address = 'ty' | 'vy' | 'vy_devochki'
 type Gender = 'female' | 'male'
-export type KakPisatStart = { polozhenie: Polozhenie; profanity: Prof | null; address: Address | null; gender: Gender | null }
+export type KakPisatStart = { ton: Ton; profanity: Prof | null; address: Address | null; gender: Gender | null }
 type Primer = { gde: string; znachit: string; fraza: string; x: number }
-const PRIMER_MS = 5000
+const PRIMER_MS = 6000
 
 export default function KakPisat({ userId, start, svernut: svernutProp }: { userId: string; start: KakPisatStart; svernut: boolean }) {
-  const [x, setX] = useState(start.polozhenie)
+  const [ton, setTon] = useState(start.ton)
+  const x = polozhenieIz(ton)
   const [profanity, setProfanity] = useState(start.profanity)
   const [address, setAddress] = useState(start.address)
   const [gender, setGender] = useState(start.gender)
@@ -54,41 +56,50 @@ export default function KakPisat({ userId, start, svernut: svernutProp }: { user
   const tracked = useRef(new Set<string>())
   const nastroyka = (pole: string) => { if (!tracked.current.has(pole)) { tracked.current.add(pole); track('golos_nastroyka', { pole }) } }
 
-  // записи одной ручки идут по очереди, итог показывает только последнее нажатие; не сохранилось: выбор откатывается
+  // Записи одной ручки идут по очереди, итог показывает только последнее нажатие. Не сохранилось: возвращаем то, что точно
+  // лежит в базе (vBaze обновляется после каждой удачной записи, даже если за ней уже нажали еще раз)
+  const vBaze = useRef({ ton: start.ton, profanity: start.profanity, address: start.address, gender: start.gender })
   const ochered = useRef<Record<string, Promise<unknown>>>({})
   const nomer = useRef<Record<string, number>>({})
-  const sohranit = (patch: Record<string, unknown>, mark: (m: { kind: 'ok' | 'err'; text: string } | null) => void, otkat: () => void, pole: string) => {
+  const sohranit = (pole: string, patch: Record<string, unknown>, legla: Partial<typeof vBaze.current>, mark: (m: { kind: 'ok' | 'err'; text: string } | null) => void) => {
     const n = (nomer.current[pole] || 0) + 1
     nomer.current[pole] = n
     mark(null)
     ochered.current[pole] = (ochered.current[pole] || Promise.resolve()).then(async () => {
       const { error } = await supabase.from('onboarding_profiles').update(patch).eq('user_id', userId)
+      if (!error) vBaze.current = { ...vBaze.current, ...legla }
       if (nomer.current[pole] !== n) return
-      if (error) { otkat(); mark({ kind: 'err', text: T.neSohranilos }); return }
+      if (error) {
+        const b = vBaze.current
+        if ('ton' in legla) setTon(b.ton)
+        if ('profanity' in legla) setProfanity(b.profanity)
+        if ('address' in legla) setAddress(b.address)
+        if ('gender' in legla) setGender(b.gender)
+        mark({ kind: 'err', text: T.neSohranilos }); return
+      }
       mark({ kind: 'ok', text: T.sohraneno })
       nastroyka(pole)
     }).catch(() => {})
   }
-  // к чему откатывать: последнее, что точно легло в базу (а не промежуточное положение ползунка)
-  const vBaze = useRef(start.polozhenie)
   const dvinut = (os: Os, v: 0 | 1 | 2, p: { znachit: string; fraza: string }) => {
-    const next = { ...x, [os]: v }
-    setX(next)
-    pokazat({ gde: os, ...p, x: v })
-    const bylo = vBaze.current
-    sohranit(izPolozheniya(next), m => { if (m?.kind === 'ok') vBaze.current = next; setMTon(m) }, () => setX(bylo), 'ton')
+    const next = sdvinut(ton, os, v)
+    setTon(next)
+    pokazat({ gde: os, znachit: p.znachit, fraza: gender === 'male' ? frazaM(p.fraza) : p.fraza, x: v })
+    // «Эмоции» с экрана убраны: старый выбор сбрасываем, иначе невидимая настройка спорит с ползунком
+    sohranit('ton', { ...next, intensity: null }, { ton: next }, setMTon)
   }
 
-  const vybor = <V extends string>(id: string, sejchas: V | null, opts: readonly { v: V; label: string; znachit: string; fraza: string }[], label: string, onPick: (v: V) => void) => (
+  const vybor = <V extends string>(id: string, sejchas: V | null, opts: readonly { v: V; label: string; znachit: string; fraza: string }[], label: string, onPick: (v: V) => void, vsegda = false) => (
     <div className="mt-2.5 relative" data-ruchka>
       <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
-        {opts.map((o, i) => <Chip key={o.v} on={sejchas === o.v} onClick={() => { pokazat({ gde: id, znachit: o.znachit, fraza: o.fraza, x: i }); if (sejchas !== o.v) onPick(o.v) }}>{o.label}</Chip>)}
+        {opts.map((o, i) => <Chip key={o.v} on={sejchas === o.v} onClick={() => { pokazat({ gde: id, znachit: o.znachit, fraza: id === 'mat' && gender === 'male' ? frazaM(o.fraza) : o.fraza, x: i }); if (vsegda || sejchas !== o.v) onPick(o.v) }}>{o.label}</Chip>)}
       </div>
-      {primer?.gde === id && <Podskazka p={primer} />}
+      {primer?.gde === id && <Podskazka p={primer} zakryt={() => setPrimer(null)} />}
     </div>
   )
 
-  const slova = T.osi.map(o => T.slova[o.os][x[o.os]]).filter(Boolean)
+  const levo = (o: (typeof T.osi)[number]) => ('leftM' in o && gender === 'male' ? o.leftM : o.left)
+  const slova = T.osi.map(o => (o.os === 'spec' && x.spec === 0 && gender === 'male' ? T.slovoM : T.slova[o.os][x[o.os]])).filter(Boolean)
   const kratko = [...(slova.length ? slova : [T.rovno]), address === 'ty' ? T.naTy : address ? T.naVy : '', T.matKratko[profanity || 'no']].filter(Boolean).join(', ')
 
   return (
@@ -96,7 +107,7 @@ export default function KakPisat({ userId, start, svernut: svernutProp }: { user
       <div className="flex items-start justify-between gap-3">
         <h2 id="golos-v-h" className={`${H2} min-w-0`}>{T.zag}</h2>
         {svernut && (
-          <button type="button" aria-expanded={open} aria-controls="golos-v-b" onClick={() => { setPrimer(null); setOtkryt(!open) }}
+          <button type="button" aria-expanded={open} aria-controls={open ? 'golos-v-b' : undefined} onClick={() => { setPrimer(null); setOtkryt(!open) }}
             className={`shrink-0 -my-2 -mr-2 px-2 min-h-11 rounded-xl text-[15px] font-semibold text-brand-accent hover:bg-brand-soft-2 cursor-pointer ${FOCUS}`}>{open ? T.svernut : T.izmenit}</button>
         )}
       </div>
@@ -106,12 +117,12 @@ export default function KakPisat({ userId, start, svernut: svernutProp }: { user
         <div id="golos-v-b" className="mt-4 space-y-5">
           <div>
             <HeadMark mark={mRod}>{T.rod}</HeadMark>
-            {vybor('rod', gender, T.rodVarianty, T.rod, v => { const b = gender; setGender(v); sohranit({ author_gender: v }, setMRod, () => setGender(b), 'rod') })}
+            {vybor('rod', gender, T.rodVarianty, T.rod, v => { setGender(v); sohranit('rod', { author_gender: v }, { gender: v }, setMRod) })}
           </div>
           <div>
             <HeadMark mark={mAddr}>{T.obrashchenie}</HeadMark>
             {/* «На вы, иногда «девочки»» больше не предлагаем, у кого выбрано, остается как есть */}
-            {vybor('obrashchenie', address === 'vy_devochki' ? 'vy' : address, T.obrashchenieVarianty, T.obrashchenie, v => { const b = address; setAddress(v); sohranit({ reader_address: v }, setMAddr, () => setAddress(b), 'obrashchenie') })}
+            {vybor('obrashchenie', address === 'vy_devochki' ? 'vy' : address, T.obrashchenieVarianty, T.obrashchenie, v => { setAddress(v); sohranit('obrashchenie', { reader_address: v }, { address: v }, setMAddr) })}
           </div>
           <div>
             <HeadMark mark={mTon}>{T.ton}</HeadMark>
@@ -119,36 +130,50 @@ export default function KakPisat({ userId, start, svernut: svernutProp }: { user
               {T.osi.map(o => (
                 <div key={o.os} className="relative" data-ruchka>
                   <div className="flex justify-between gap-3 text-[15px]">
-                    <span className={x[o.os] === 0 ? 'font-semibold text-brand-text' : 'text-brand-text-secondary'}>{o.left}</span>
+                    <span className={x[o.os] === 0 ? 'font-semibold text-brand-text' : 'text-brand-text-secondary'}>{levo(o)}</span>
                     <span className={x[o.os] === 2 ? 'font-semibold text-brand-text' : 'text-brand-text-secondary'}>{o.right}</span>
                   </div>
-                  <input type="range" min={0} max={2} step={1} value={x[o.os]} aria-label={`${o.left} или ${o.right}`} aria-valuetext={o.primery[x[o.os]].znachit}
+                  <input type="range" min={0} max={2} step={1} value={x[o.os]} aria-label={`${levo(o)} или ${o.right}`} aria-valuetext={o.primery[x[o.os]].znachit}
                     onChange={e => { const v = Number(e.target.value) as 0 | 1 | 2; dvinut(o.os, v, o.primery[v]) }}
-                    onClick={() => pokazat({ gde: o.os, ...o.primery[x[o.os]], x: x[o.os] })}
+                    onClick={() => pokazat({ gde: o.os, znachit: o.primery[x[o.os]].znachit, fraza: gender === 'male' ? frazaM(o.primery[x[o.os]].fraza) : o.primery[x[o.os]].fraza, x: x[o.os] })}
                     className="block w-full h-11 cursor-pointer" style={{ accentColor: 'var(--color-brand-accent)' }} />
-                  {primer?.gde === o.os && <Podskazka p={primer} polzunok />}
+                  {primer?.gde === o.os && <Podskazka p={primer} polzunok zakryt={() => setPrimer(null)} />}
                 </div>
               ))}
             </div>
           </div>
           <div>
             <HeadMark mark={mMat}>{T.mat}</HeadMark>
-            {vybor('mat', profanity, T.matVarianty, T.mat, v => { const b = profanity; setProfanity(v); sohranit({ profanity: v, mat_zvezdy: v === 'light' ? true : v === 'free' ? false : null }, setMMat, () => setProfanity(b), 'mat') })}
+            {/* звездочки задает сам выбор; пишем и по нажатию на выбранное: у старых профилей звездочки могли стоять иначе */}
+            {vybor('mat', profanity, T.matVarianty, T.mat, v => { setProfanity(v); sohranit('mat', { profanity: v, mat_zvezdy: v === 'light' ? true : v === 'free' ? false : null }, { profanity: v }, setMMat) }, true)}
           </div>
         </div>
       )}
-      {!open && <MarkLine mark={mTon} />}
+      <p role="status" aria-live="polite" className="sr-only">{primer ? `${primer.znachit}. ${primer.fraza.replace(/[[\]]/g, '')}` : ''}</p>
     </section>
   )
 }
 
-// Подсказка под ручкой: темная, чтобы отличалась от карточек. У ползунка встает к тому краю, где бегунок
-function Podskazka({ p, polzunok }: { p: Primer; polzunok?: boolean }) {
-  const mesto = polzunok ? (p.x === 0 ? 'left-0' : p.x === 2 ? 'right-0' : 'left-1/2 -translate-x-1/2') : 'left-0'
+// Подсказка под ручкой: одна и та же фраза «я устала», измененное место под маркером, ниже коротко, что это значит.
+// Хвостик смотрит на бегунок или нажатую кнопку. Нажатие закрывает ее, а не уходит насквозь на соседний ползунок.
+// Вслух ее читает постоянная строка в блоке
+const SHIRINA = 340, BEGUNOK = 8 // половина бегунка: у краев он не доходит до конца полосы
+function Podskazka({ p, polzunok, zakryt }: { p: Primer; polzunok?: boolean; zakryt: () => void }) {
+  const ref = useRef<HTMLDivElement>(null), hvost = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current, r = el?.parentElement
+    if (!el || !r) return
+    const W = r.clientWidth, w = Math.min(SHIRINA, W), kn = r.querySelectorAll('button')[p.x] as HTMLElement | undefined
+    const gde = polzunok ? BEGUNOK + (W - 2 * BEGUNOK) * p.x / 2 : kn ? kn.offsetLeft + kn.offsetWidth / 2 : w / 2
+    const left = Math.max(0, Math.min(W - w, gde - w / 2))
+    el.style.width = `${w}px`; el.style.left = `${left}px`
+    if (hvost.current) hvost.current.style.left = `${Math.max(18, Math.min(w - 18, gde - left))}px`
+  }, [p, polzunok])
   return (
-    <div role="status" aria-live="polite" className={`absolute z-30 top-full ${polzunok ? '-mt-1' : 'mt-2'} ${mesto} w-max max-w-[min(300px,100%)] rounded-2xl bg-brand-text px-4 py-3 text-white shadow-lg pointer-events-none`}>
-      <p className="text-[15px] leading-5 font-semibold">{p.znachit}</p>
-      <p className="mt-1 text-[15px] leading-[21px] text-brand-on-dark">«{p.fraza}»</p>
+    <div ref={ref} aria-hidden="true" onClick={zakryt} className={`absolute z-30 top-full ${polzunok ? '-mt-1' : 'mt-3'} rounded-2xl border border-brand-text bg-white px-4 py-3 shadow-lg cursor-pointer`}>
+      <span ref={hvost} className="absolute -top-[7px] -ml-[6px] h-3 w-3 rotate-45 border-l border-t border-brand-text bg-white" />
+      <p className="text-[18px] leading-[26px] font-semibold text-brand-text">{p.fraza.split(/[[\]]/).map((k, i) => (i % 2 ? <Accent key={i} on="cream">{k}</Accent> : k))}</p>
+      <p className="mt-1 text-[14px] leading-5 text-brand-text-secondary">{p.znachit}</p>
     </div>
   )
 }

@@ -8,7 +8,8 @@ import dannye from './dannye.json'
 import { callModel } from '../ai'
 import { g15, g15Obrazcy, g15KusokPosta, g15Privychka, g16, g16SMneniem, g16Ekspertom, g16Sfera, g16PodpisSVoprosom, g16Predstavlenie, g19Podpis, g17, g17Situacii, g18, G18_FORMATY, g18Chistka, g18Dosmotr } from './g15'
 import { buildAuthorSettings, emotionText, istoriiOSebe } from '../settings'
-import { toneText } from '../tone'
+import { toneStep } from '../tone'
+import { tonDlyaZadaniya } from '../../polzunki'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
 import { FORMATY, KARUSELI_PAR, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
@@ -179,7 +180,7 @@ export async function sleduyushchayaTema(db: SupabaseClient, userId: string, pro
 }
 
 export function avtorIz(profile: any): Avtor13 {
-  const s = buildAuthorSettings(profile)
+  const s = buildAuthorSettings(profile), tz = tonDlyaZadaniya(profile)
   const k = parseKlienty(profile?.klienty)
   const gruppy = k.groups.map(c => GRUPPY.find(g => g.kod === c)?.imya.replace(/\s*\(.*\)$/, '')).filter((x): x is string => !!x)
   // поправка автора к описанию голоса («Не совсем» на экране «Голос», voice_corrections): к описанию (09.12)
@@ -190,13 +191,13 @@ export function avtorIz(profile: any): Avtor13 {
   const golos = s.voiceCorrections ? `${golosBez}; автор поправил это описание так: ${s.voiceCorrections.replace(/\n+/g, ' ')}` : golosBez
   return {
     ...(emotionText(profile) ? { emocii: emotionText(profile) } : {}),
-    ...(toneText(profile) ? { ton: toneText(profile) } : {}),
+    ...(tz.ton ? { ton: tz.ton } : {}),
     rod: profile?.author_gender === 'male' ? 'm' : 'f',
     vy: /на вы/.test(s.address),
     golos,
     mat: profile?.profanity === 'free' ? 'mozhno' : profile?.profanity === 'light' ? 'tochechno' : profile?.profanity === 'no' ? 'strogo' : 'net',
     zvezdy: typeof profile?.mat_zvezdy === 'boolean' ? profile.mat_zvezdy : typeof profile?.habits?.mat_zvezdy === 'boolean' ? profile.habits.mat_zvezdy : undefined,
-    manera: manera(profile?.manera),
+    manera: manera(tz.manera),
     oSebe: ({ 1: 'lichnoe', 2: 'rabota', 3: 'nichego' } as const)[Number(profile?.disclosure) as 1 | 2 | 3] ?? null,
     gruppy: gruppy.length ? gruppy : (nishaProfilya(profile) ? [nishaProfilya(profile)] : []),
     age: k.age, gender: k.gender, format: k.format,
@@ -539,7 +540,9 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     const rp = await db.from('voice_events').select('after_text').eq('user_id', userId).eq('kind', 'repeat_phrases').order('created_at', { ascending: false }).limit(3).abortSignal(AbortSignal.timeout(3000))
     frazy = [...new Set((rp.data || []).flatMap((r: any) => String(r.after_text || '').split(/[\n;]+/)).map((x: string) => x.replace(/[«»"]/g, '').trim()).filter((x: string) => x.split(/\s+/).length >= 2 && x.length <= 120))].slice(0, 3)
   }
-  const { emocii: _e, ton: _t, ...avtorBezTona } = avtor0
+  const { emocii: _e, ton: _t, ...bezTona } = avtor0
+  // на тяжелом: без эмоций, юмора и резкости из ползунков, иронию из манеры тоже убираем, а бережность оставляем
+  const avtorBezTona: Avtor13 = { ...bezTona, manera: (bezTona.manera || []).filter(m => m !== 'ironiya'), ...(toneStep(profile?.tone_cautious) > 0 && !bezTona.manera?.includes('berezhno') ? { ton: 'бережно, мягкие формулировки' } : {}) }
   // тяжелая тема (утрата, насилие, болезнь): шутки и мат психолога сюда не несем (ревью 16.12)
   const tyazhko = smert || tyazhelo19({ tema, mysl, primery, smert })
   const rech = tyazhko || opyt('bezgolosa') ? null : svoeIz(profile, n + sdvig)

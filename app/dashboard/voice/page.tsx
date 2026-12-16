@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useFeatureOpen } from '@/lib/analytics/hooks'
-import { polozhenieIz } from '@/lib/polzunki'
+import { tonIz } from '@/lib/polzunki'
 import { GOLOS_T } from '@/lib/golos-teksty'
 import KakZvuchat from '@/components/golos/KakZvuchat'
 import KakPisat, { type KakPisatStart } from '@/components/golos/KakPisat'
@@ -81,7 +81,7 @@ export default function VoicePage() {
     if (error) { console.warn('voice profile:', error.code || 'read'); setStatus('error'); return }
     if (!p) { router.replace('/onboarding/express'); return }
     setPisat({
-      polozhenie: polozhenieIz(p),
+      ton: tonIz(p),
       profanity: p.profanity ?? null,
       address: p.reader_address ?? null,
       gender: p.author_gender === 'male' || p.author_gender === 'female' ? p.author_gender : null,
@@ -137,8 +137,13 @@ export default function VoicePage() {
     setSostoyanie('idle')
     const d = await loadHeard()
     if (d) podsvetit()
-    document.getElementById('golos-a')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' })
+    setKOpisaniyu(x => x + 1)
   }, [loadHeard])
+  // блок описания появляется только вместе с описанием: крутим к нему, когда он уже на странице
+  const [kOpisaniyu, setKOpisaniyu] = useState(0)
+  useEffect(() => {
+    if (kOpisaniyu) document.getElementById('golos-a')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' })
+  }, [kOpisaniyu])
 
   // Разбор Instagram учтен, а описания нет (primenitGolos пишет слепок, но не описание, баг 2): один раз за сессию
   // пересобираем голос из накопленного, на это время А пишет «собирается по разбору Instagram»
