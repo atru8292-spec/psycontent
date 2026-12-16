@@ -739,7 +739,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
                     onBlur={e => { const v = e.target.value.trim(); if (v !== (design.options[k] || '')) setOption({ [k]: v }) }} />
                 ))}
               </div>
-              <p className="text-xs text-brand-muted">Например, «Мамин» и «Русский»</p>
+              <p className="text-xs text-brand-muted">Например, «С маминого» и «На русский». Если пусто, возьмем с обложки</p>
             </div>
           )}
 

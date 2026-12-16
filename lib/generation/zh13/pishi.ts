@@ -328,6 +328,8 @@ export function paryNaSlaydy(t: string, metki?: [string, string], kod = ''): str
   // обложка одной строкой; если модель сама дописала вторую, берем только первую
   const oblozhka = (b: string) => { const v = odnoy(b), p = b.split(/\s+\/(?=\s|$)|\n/u)[0].trim(); return `${(v.split(' ').length > 9 && p ? p : v).replace(/[.]$/u, '')}\n${O_CHEM[metki![0]]}` }
   const slayd = (b: string, i: number) => {
+    // у «Перевожу» первый слайд заголовок, а последний вопрос: в две строки их нельзя принять за фразу и перевод
+    if (kod === 'karusel_perevod' && (i === 0 || i === gotovo.length - 1)) return odnoy(b).replace(/^«([^»]*)»$/u, '$1').replace(i ? /$^/ : /[.]$/u, '')
     if (!metki) return para(b) || b
     const kray = i === 0 || i === gotovo.length - 1
     return kolonki(b, metki, kray) || (i === 0 ? oblozhka(b) : kray ? odnoy(b) : b)
@@ -769,7 +771,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const pred = g19 || g19f ? !!oSebe19 : g15() && !g16() ? false : dobavitPredstavlenie(rez)
 
   const proverka = proverit({
-    f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [...obrazcy.map(x => x.tekst), ...(g19f && f.kod === 'perevod' ? ZHIVYE_PEREVODY : g19f && f.kod === 'karusel_sovet' ? PRIMERY_SOVET : [])], kusok: kusok.tekst,
+    f, syroe, tekst: rez.tekst, glavnoe: rez.glavnoe, podpis: podpisDoPred, nadpis: rez.nadpis, obrazcy: [...obrazcy.map(x => x.tekst), ...(g19f && (f.kod === 'perevod' || f.kod === 'karusel_perevod') ? ZHIVYE_PEREVODY : g19f && f.kod === 'karusel_sovet' ? PRIMERY_SOVET : [])], kusok: kusok.tekst,
     opora, poslednyayaOpora: posledOpory[0] || null, auditoriyaZhenshiny: /женщин/i.test(avtor.gender || '') || rodPoTeme, mysl, proshlyy, smert,
   })
   if (scenaF) {

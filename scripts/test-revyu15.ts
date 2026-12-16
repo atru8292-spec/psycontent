@@ -10,7 +10,7 @@ import { dostupen } from '../lib/generation/zh13/smes'
 import { spisokOpytov } from '../lib/generation/zh13/opyt'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
 import { fallbackLayout, paryPodStil, slideTextOf } from '../lib/carousel/layout'
-import { kolonkiOf, tozheOf, krugOf, daNetOf, chastiKartochki } from '../lib/carousel/para-razbor'
+import { kolonkiOf, tozheOf, krugOf, daNetOf, chastiKartochki, paraOf } from '../lib/carousel/para-razbor'
 import { parseCarouselText } from '../lib/carousel/parse'
 import { PEREVOD_PRAVIM, paryNaSlaydy, prostayaPodpis } from '../lib/generation/zh13/pishi'
 import { YA_DELAYU } from '../lib/generation/zh13/perepis'
@@ -119,7 +119,7 @@ assert.ok(!TYAZHELO.test('Режу себе салат')); assert.ok(!TYAZHELO.t
 assert.ok(paryNaSlaydy('Слайд 1: Когда он молчит\nСлайд 2: А / б / в\nСлайд 3: Г / д / е\nСлайд 4: Ж / з / и\nСлайд 5: К / л / м', KM).endsWith('Слайд 5: Узнаешь себя?'))
 for (const m of ['Муж избивает, а я терплю', 'Клиентка режет себя', 'Дочка режет руки', 'Резала себя в юности', 'Порезала вены', 'РПП и вызывает рвоту', 'Сын в коме']) for (const k of ['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo']) assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: m, mysl: true, tyazhelo: tyazhelo19({ mysl: m }) }), false, `${k}: ${m}`)
 assert.equal(dostupen(formatPo('karusel_prorab')!, { fakty: false, scena: false, tema: 'Панические атаки' }), false); assert.equal(dostupen(formatPo('karusel_sovet')!, { fakty: false, scena: false, tema: 'Он режет правду в глаза', mysl: true }), true)
-for (const k of ['karusel_nachalo', 'karusel_tozhe']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && !/undefined|—|ё/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
+for (const k of ['karusel_nachalo', 'karusel_tozhe', 'karusel_perevod']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && !/undefined|—|ё/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
 for (const k of ['karusel_prorab', 'karusel_chuvstvo']) { const p = prompt19f(a, z(k, { primery: ['живая строка'] })).user; assert.ok(p.includes('живая строка') && p.includes('без «я тоже»') && !/undefined|—/.test(p), k); assert.equal(dostupen(formatPo(k)!, { fakty: false, scena: false, tema: 'Утрата и горе' }), false) }
 
 // на сайте пустой список почт не включает опыт никому
@@ -137,5 +137,8 @@ const shS = parseCarouselText('Слайд 1: Почему ты устаешь\n�
 for (const st of ['t_volna', 't_plashka', 't_podborka', 't_perevod', 't_perepiska'] as const) { const L = fallbackLayout(shS, st); assert.ok(krugOf(L[1]) && daNetOf(L[2]), st); L.forEach((s, i) => assert.equal(slideTextOf(s), shS[i], st)) }
 assert.deepEqual(normOptions({ mesto: 'verh', yazL: '  Мамин ', yazR: 5, accentKind: 'circle', chuzhoe: 1 }), { accentKind: 'circle', mesto: 'verh', yazL: 'Мамин' })
 assert.deepEqual(normOptions({ mesto: null, yazL: '', accentKind: 'x' }), {})
+const pk = parseCarouselText(paryNaSlaydy('Слайд 1: Перевожу с маминого\nна человеческий.\nСлайд 2: «Делай как знаешь.» / Я против.\nСлайд 3: «Я же волнуюсь»\nМне страшно.\nСлайд 4: «Ничего страшного» / Запомню навсегда.\nПоследний слайд: А что говорит\nтвоя?', undefined, 'karusel_perevod')).slides
+assert.deepEqual([pk[0], pk.length, pk[4]], ['Перевожу с маминого на человеческий', 5, 'А что говорит твоя?'])
+assert.deepEqual(fallbackLayout(pk, 't_perevod').map(s => !!paraOf(s)), [false, true, true, true, false])
 assert.equal(suggestStyles('Слайд 1: Перевожу мамины фразы\nСлайд 2: «А»\n\nБ.\nСлайд 3: «В»\n\nГ.\nСлайд 4: Все.')[0], 't_perevod'); assert.equal(suggestStyles('Слайд 1: Советы от тоски\nСлайд 2: «А»\n\nБ.\nСлайд 3: «В»\n\nГ.\nСлайд 4: Все.')[0], 't_galochka')
 console.log('ревью 15.12: все проверки прошли')

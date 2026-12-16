@@ -151,7 +151,7 @@ export function proverit(o: {
 
   // вопрос подписчикам: подпись с вопросом; конец текста вопросом, кроме неудобных вопросов и диалогов
   const voprosPodpis = podpisVoprosPloho(o.podpis)
-  const voprosTekst = f.kod !== 'voprosy' && !['sessiya', 'scenka'].includes(f.vyvod) && /\?\s*$/.test(konec)
+  const voprosTekst = !['voprosy', 'karusel_nachalo', 'karusel_perevod'].includes(f.kod) && !['sessiya', 'scenka'].includes(f.vyvod) && /\?\s*$/.test(konec)
   if (voprosPodpis || voprosTekst) { problemy.push('vopros_konec'); detali.vopros = voprosPodpis ? o.podpis : konec }
 
   if (/^[«"\s]*подожди/iu.test(F[0] || o.glavnoe)) problemy.push('podozhdi')

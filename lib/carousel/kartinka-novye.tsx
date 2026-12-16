@@ -85,8 +85,9 @@ function Perevod(c: KartinkaCtx): ReactElement {
   const T = shrift(c, false), G = shrift(c, true), k = cveta({ ...c, style: 't_galochka' }, 'svetlyy'), kol = kolonkiOf(c.slide), tz = tozheOf(c.slide), fin = posledniy(c), about = (c.about || '').trim()
   const svet = mix(c.pal.bg, '#FFFFFF', 0.95), verhInk = contrast(c.pal.text, svet) >= 4.5 ? c.pal.text : naCvete(svet, '#20242C'), niz = ton(svet, c.pal.accent, 0.14, verhInk), iz = tiho(verhInk, svet)
   const akc = contrast(c.pal.accent, svet) >= 4.5 ? c.pal.accent : verhInk
-  // языки: свои слова психолога («Мамин» и «Русский»), у колонок их имена
-  const yaz = kol ? [kol.l, kol.r] : [c.opts?.yazL || 'Фраза', c.opts?.yazR || 'Перевод']
+  // языки: свои слова психолога, иначе с обложки «Перевожу с маминого на человеческий», у колонок их имена
+  const ob = (c.all?.[0] ? [c.all[0].big, c.all[0].small].filter(Boolean).join(' ') : c.slide.n === 1 ? cel(c) : '').match(/^Перевожу (со? [^:.!?]{3,22}?) (на [а-яё]{4,16})[.!]?$/iu), zagl = (t: string) => t[0].toUpperCase() + t.slice(1)
+  const yaz = kol ? [kol.l, kol.r] : [c.opts?.yazL || (ob ? zagl(ob[1]) : 'Фраза'), c.opts?.yazR || (ob ? zagl(ob[2]) : 'Перевод')]
   const a = fin ? cel(c) : kol ? kol.tl : tz ? `${tz.l}: ${tz.tl}` : c.slide.big || c.slide.small, b = fin ? '' : kol ? kol.tr : tz ? `${tz.r}: ${tz.tr}` : c.slide.big ? c.slide.small : ''
   const sit = kol?.sit || '', yP = 148, hP = 96, y0 = yP + hP + 26, pad = 50, w = CW - pad * 2, hI = 96, vsego = NIZ - y0 - 26
   const s = sit ? nabor(sit, T, w - 60, 110, 30, 42) : null, hs = s ? s.height + 20 : 0

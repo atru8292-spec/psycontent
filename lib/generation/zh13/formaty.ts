@@ -179,6 +179,10 @@ export const FORMATY: Format13[] = ([
   { kod: 'karusel_tozhe', vid: 'carousel', imya: 'Карусель: это и это тоже', korotko: 'Сверху то, что все знают, снизу то же самое, но так, что себя не узнаешь', cel: 'uznavanie', huki: ['net'],
     kak: '5 слайдов, на каждом одно чувство: «Это ...:» три признака, которые все знают, с новой строки «И это тоже ...:» три мелкие сцены, в которых человек это чувство не узнает. Без болезней и диагнозов. Последний слайд одна теплая фраза',
     podachi: ['список признаков', 'сравнение', 'парадокс'], vyvod: 'carousel', bazaFormat: 'carousel' },
+  // 16.12, по карусели с экраном переводчика, которую прислала Арина («да давай»): рилс «Перевожу» в слайдах, шаблон t_perevod
+  { kod: 'karusel_perevod', vid: 'carousel', imya: 'Карусель: перевожу на человеческий', korotko: 'Сверху фраза, которую говорят, снизу что она значит на самом деле', cel: 'uznavanie', huki: ['net'],
+    kak: 'Обложка «Перевожу с ... на человеческий», язык придумай по теме. Дальше 6 слайдов, на каждом фраза, которую говорит этот человек, в кавычках, и с новой строки ее перевод: зачем он это на самом деле сказал. Последний слайд короткий вопрос читателю',
+    podachi: ['перевод «говорит / на самом деле»', 'разоблачение', 'парадокс'], vyvod: 'carousel', bazaFormat: 'carousel' },
 
   { kod: 'p_priznanie', vid: 'post', imya: 'Пост: признание', korotko: 'Честно о том, что психологу неловко сказать вслух',
     kak: 'признание: честно говоришь то, что психологу неловко сказать вслух (о профессии или о своем взгляде, без фактов своей жизни)', podachi: ['признание', 'парадокс'], vyvod: 'post', bazaFormat: 'post' },
@@ -238,14 +242,14 @@ const CHASTOTA: Record<string, Chastota> = {
   voprosy: 'redko', ozhidanie: 'redko', pov_assoc: 'redko', pov_scenka: 'redko', dve_zhizni: 'redko', slyshit: 'redko',
   film_bez: 'redko', film_lico: 'redko', istoriya: 'redko', sebe20: 'redko', p_paradoks: 'redko', p_antisovet: 'redko', p_voprosy: 'redko',
   // 16.12: в прежних 42 живых каруселях одно начало только у двух, в новых у четырех авторов: пока лишь по выбору
-  karusel_nachalo: 'redko', karusel_tozhe: 'redko',
+  karusel_nachalo: 'redko', karusel_tozhe: 'redko', karusel_perevod: 'redko',
 }
 for (const f of FORMATY) f.chastota = CHASTOTA[f.kod] || 'inogda'
 // «Подбери сам» сам дает формат «редко», только если тот держится на сцене или фактах и они есть (иначе только по выбору)
 export const vAvto = (f: Format13) => f.chastota !== 'redko' || !!f.trebuet
 
 // короткие карусели (пары и одно начало): свой разбор ответа, перепись только плохого, не на тяжелых темах
-export const KARUSELI_PAR = new Set(['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe'])
+export const KARUSELI_PAR = new Set(['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe', 'karusel_perevod'])
 export const formatPo = (kod: string): Format13 | undefined => FORMATY.find(f => f.kod === kod)
 export const KODY = FORMATY.map(f => f.kod)
 
@@ -322,6 +326,7 @@ const EKRAN: Record<string, { imya?: string; korotko?: string }> = {
   karusel_chuvstvo: { imya: 'Как говорю и что чувствую' },
   karusel_nachalo: { imya: 'Одно начало' },
   karusel_tozhe: { imya: 'Это и это тоже' },
+  karusel_perevod: { imya: 'Перевожу на человеческий' },
   p_priznanie: { imya: 'Признание' },
   p_razoblachenie: { imya: 'Разбор расхожей фразы' },
   p_paradoks: { imya: 'Парадокс' },
