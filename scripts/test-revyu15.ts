@@ -1,3 +1,4 @@
+import { normOptions } from '../lib/carousel/server'
 // Находки ревью 15.12 перед выкаткой нового генератора: npx tsx scripts/test-revyu15.ts. Без базы и без модели.
 import { svoyaKartinka, tipKartinki } from '../lib/carousel/svoya'
 import { suggestStyles } from '../lib/carousel/suggest'
@@ -9,7 +10,7 @@ import { dostupen } from '../lib/generation/zh13/smes'
 import { spisokOpytov } from '../lib/generation/zh13/opyt'
 import { ochistit13 } from '../lib/generation/zh13/tekst'
 import { fallbackLayout, paryPodStil, slideTextOf } from '../lib/carousel/layout'
-import { kolonkiOf, tozheOf } from '../lib/carousel/para-razbor'
+import { kolonkiOf, tozheOf, krugOf, daNetOf, chastiKartochki } from '../lib/carousel/para-razbor'
 import { parseCarouselText } from '../lib/carousel/parse'
 import { PEREVOD_PRAVIM, paryNaSlaydy, prostayaPodpis } from '../lib/generation/zh13/pishi'
 import { YA_DELAYU } from '../lib/generation/zh13/perepis'
@@ -124,4 +125,17 @@ for (const k of ['karusel_prorab', 'karusel_chuvstvo']) { const p = prompt19f(a,
 // на сайте пустой список почт не включает опыт никому
 const env = process.env as Record<string, string | undefined>, bylo = env.NODE_ENV
 env.NODE_ENV = 'production'; assert.equal(spisokOpytov(), ''); env.NODE_ENV = bylo; assert.ok(spisokOpytov())
+// 16.12: схемы, карточка подборки, настройки «Где текст», обводка и языки
+assert.deepEqual(krugOf({ big: 'Ты и отдыхаешь так же', small: 'Круг: Помогла → Сил нет → Злюсь' }), { sverhu: 'Ты и отдыхаешь так же', shagi: ['Помогла', 'Сил нет', 'Злюсь'] })
+assert.deepEqual(krugOf({ big: 'Круг: А → Б → В → Г', small: '' })!.shagi.length, 4)
+for (const x of ['Круг: А → Б', 'Замкнутый круг: я злюсь и молчу', 'Круг общения сузился', 'А → Б → В']) assert.equal(krugOf({ big: x, small: '' }), null, x)
+assert.deepEqual(daNetOf({ big: 'Он не перезвонил?', small: 'Да: Обиделся\nНет: Занят' }), { vopros: 'Он не перезвонил?', da: 'Обиделся', net: 'Занят' })
+for (const x of ['Ты устала? Да. Нет.', 'Да: поеду Нет: останусь', 'Устала? Нет: держусь Да: падаю']) assert.equal(daNetOf({ big: x, small: '' }), null, x)
+for (const t of ['О чем: Почему стыдно. Бывает.\nЗачем читать: Там фразы.', 'О чем: Почему стыдно. Бывает. Зачем читать: Там фразы.']) assert.deepEqual(chastiKartochki(`Ирвин Ялом\n${t}`), { tiho: 'Ирвин Ялом', chasti: [{ metka: 'О чем', t: 'Почему стыдно. Бывает.' }, { metka: 'Зачем читать', t: 'Там фразы.' }] })
+assert.deepEqual(chastiKartochki('Просто текст. Без меток.'), { tiho: '', chasti: [{ metka: '', t: 'Просто текст. Без меток.' }] })
+const shS = parseCarouselText('Слайд 1: Почему ты устаешь\nСлайд 2: Ты и отдыхаешь так же\nКруг: Помогла → Сил нет → Злюсь\nСлайд 3: Он не перезвонил?\nДа: Обиделся\nНет: Занят\nСлайд 4: Лечение от любви\nИрвин Ялом\nО чем: Истории из кабинета.\nСлайд 5: А ты?').slides
+for (const st of ['t_volna', 't_plashka', 't_podborka', 't_perevod', 't_perepiska'] as const) { const L = fallbackLayout(shS, st); assert.ok(krugOf(L[1]) && daNetOf(L[2]), st); L.forEach((s, i) => assert.equal(slideTextOf(s), shS[i], st)) }
+assert.deepEqual(normOptions({ mesto: 'verh', yazL: '  Мамин ', yazR: 5, accentKind: 'circle', chuzhoe: 1 }), { accentKind: 'circle', mesto: 'verh', yazL: 'Мамин' })
+assert.deepEqual(normOptions({ mesto: null, yazL: '', accentKind: 'x' }), {})
+assert.equal(suggestStyles('Слайд 1: Перевожу мамины фразы\nСлайд 2: «А»\n\nБ.\nСлайд 3: «В»\n\nГ.\nСлайд 4: Все.')[0], 't_perevod'); assert.equal(suggestStyles('Слайд 1: Советы от тоски\nСлайд 2: «А»\n\nБ.\nСлайд 3: «В»\n\nГ.\nСлайд 4: Все.')[0], 't_galochka')
 console.log('ревью 15.12: все проверки прошли')

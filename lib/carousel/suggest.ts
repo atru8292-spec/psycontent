@@ -29,6 +29,9 @@ export function suggestStyles(text: string, tone: ToneHints = {}): TemplateStyle
   // две колонки: половины показывают разницу сильнее всего
   if (body.some(b => /^(?:Простой|Как говорю):/m.test(b))) add('t_poloviny', 't_soobshchenie', 't_kartochka')
   if (body.some(b => /^Это [^:\n]{2,40}:/.test(b))) add('t_poloviny', 't_volna', 't_kartochka')
+  // «Переводчик» только там, где ответ и правда перевод: у совета и ответа подпись «Перевод» была бы неправдой
+  if (pairs >= 2 && /перев(?:ож|од|ест)|на самом деле|что (?:это |он[аи]? )?(?:значит|имел)/iu.test(slides[0] || '')) add('t_perevod')
+  if (body.filter(b => /^(?:О чем|Зачем читать|Как делать):/m.test(b)).length >= 2) add('t_podborka')
   if (pairs >= 2) add('t_galochka', 't_poloviny', 't_soobshchenie')
   if (quoteCover) add('t_perepiska')
   if (lists >= 1) add('t_zametki')

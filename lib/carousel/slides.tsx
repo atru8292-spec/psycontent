@@ -11,6 +11,7 @@ import { lineText, layoutBlock, measure, type Block } from './fit'
 import { specFor, fitCarousel, fitOne, rubricRect, fitDialogs, dialogHasFigures, finalSizes, shellInset, PILL_MIN_W, PHOTO_GAP, PP, ST, ZM, isPara, isStil5, type SlideFit, type TextStyle, type DesignOptions } from './spec'
 import { parseDialog, slidePoses, peepUrl } from './dialog'
 import { Kartinka, type Kartinki } from './kartinka'
+import { Novaya } from './kartinka-novye'
 
 export const W = 1080
 export const H = 1440
@@ -1334,7 +1335,7 @@ export function renderSlide(c: SlideCtx): ReactElement {
 }
 function renderBase(c: SlideCtx): ReactElement {
   if (c.opts?.coverPhoto && !estFraza(c.style) && c.photos.length && (c.slide.n === 1 || c.slide.role === 'stop')) return PhotoStrips(c)
-  if (estFraza(c.style) && c.slide.role !== 'dialog') return Kartinka(c)
+  if (estFraza(c.style) && c.slide.role !== 'dialog') return Novaya(c) || Kartinka(c)
   if (c.slide.role === 'stop') return StopSlide(c)
   if (c.slide.role === 'final' && c.slide.n === c.total && c.total > 1) return FinalSlide(c)
   if (c.slide.role === 'dialog') return DialogSlide(c)
@@ -1352,7 +1353,10 @@ function renderStyle(c: SlideCtx): ReactElement {
     case 't_volna':
     case 't_ramka':
     case 't_foto':
-    case 't_festony': return Kartinka(c)
+    case 't_festony':
+    case 't_plashka':
+    case 't_perevod':
+    case 't_podborka': return Novaya(c) || Kartinka(c)
     case 't_redakciya': return Redakciya(c)
     case 't_perepiska': return Perepiska(c)
     case 't_tetrad': return Tetrad(c)

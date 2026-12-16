@@ -6,7 +6,7 @@ import { fill } from '@/lib/generation/prompts'
 import { STYLES, type TemplateStyle } from './styles'
 import { isDialogText, isPose, POSES, POSE_RU, type Pose } from './dialog'
 import { errTag } from '@/lib/safe-error'
-import { PARA_RE, estPara } from './para-razbor'
+import { PARA_RE, estPara, krugOf } from './para-razbor'
 
 export type SlideRole = 'cover' | 'text' | 'list' | 'pair' | 'final' | 'stop' | 'dialog'
 export type SlideLayout = {
@@ -159,7 +159,7 @@ export function slideTextOf(s: SlideLayout): string {
   if (s.role === 'dialog' || s.role === 'list') return [s.big, s.small].filter(Boolean).join('\n')
   // обложка-пара («совет» и ответ) тоже через пустую строку, иначе после правки соседнего слайда пара на обложке пропадала
   const para = s.role === 'pair' || (s.role === 'cover' && estPara(s))
-  return [s.big, s.small].filter(Boolean).join(para ? '\n\n' : s.role === 'cover' ? '\n' : ' ') // обложка: заголовок и подзаголовок с новой строки, пробел их склеивал
+  return [s.big, s.small].filter(Boolean).join(para ? '\n\n' : s.role === 'cover' || /\n/.test(s.small) || krugOf(s) ? '\n' : ' ') // обложка: заголовок и подзаголовок с новой строки, пробел их склеивал
 }
 
 // Проверка ответа П7: слова те же, accent из текста, соседние акценты разные.

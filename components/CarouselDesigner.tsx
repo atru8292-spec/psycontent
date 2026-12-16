@@ -29,11 +29,11 @@ import { parseCarouselText } from '@/lib/carousel/parse'
 import { shrink } from '@/lib/image-shrink'
 import VoiceTextarea from '@/components/VoiceTextarea'
 import BottomSheet from '@/components/make/BottomSheet'
-import { kolonkiOf, tozheOf } from '@/lib/carousel/para-razbor'
+import { kolonkiOf, tozheOf, krugOf, daNetOf } from '@/lib/carousel/para-razbor'
 import { STYLES, TEMPLATE_STYLES, VYBOR_STILEY, estFraza, PALETTES, VARIANTS, DECORS, isSuggestable, type Decor, type TemplateStyle, type Palette } from '@/lib/carousel/styles'
 
 type Slide = { n: number; role: string; big: string; small: string; accent: string | null; photo: boolean; overflow: boolean; pic?: { l?: string | null; r?: string | null } }
-type Options = { accentKind?: 'color' | 'marker' | 'underline'; bigNumbers?: boolean; rubric?: string; coverPhoto?: boolean; theme?: 'light' | 'dark' }
+type Options = { mesto?: 'verh' | 'seredina' | 'niz' | null; yazL?: string; yazR?: string; accentKind?: 'color' | 'marker' | 'underline' | 'circle'; bigNumbers?: boolean; rubric?: string; coverPhoto?: boolean; theme?: 'light' | 'dark' }
 type DesignView = {
   id: string
   style: TemplateStyle
@@ -80,7 +80,8 @@ const designPosts = new Map<string, Promise<any>>()
 const DEFAULT_SUGGESTED: TemplateStyle[] = ['t_redakciya', 't_stikery', 't_zametki']
 // цвета первым рядом; остальные палитры и пипетка в «Еще настройки»
 const QUICK_PALETTES = ['Бумага', 'Шалфей', 'Пудра', 'Море', 'Сливки', 'Графит']
-const ACCENT_KINDS = [['color', 'Цветом'], ['marker', 'Маркером'], ['underline', 'Подчеркнуть']] as const
+const ACCENT_KINDS = [['color', 'Цветом'], ['marker', 'Маркером'], ['underline', 'Подчеркнуть'], ['circle', 'Обвести']] as const
+const MESTA = [[null, 'Как есть'], ['verh', 'Сверху'], ['seredina', 'Посередине'], ['niz', 'Снизу']] as const
 
 // Телефон, который умеет отдать картинки в «Сохранить N изображений» (share с файлами)
 function canShareFiles(): boolean {
@@ -460,7 +461,8 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
   if (!loaded) return null
   if (parsed.slides.length < 2) return null
 
-  const photoStyle = design && (design.style === 't_premium' || design.style === 't_skrapbuk' || design.style === 't_foto')
+  const naFoto = !!design && (design.style === 't_foto' || design.style === 't_plashka') // фото на весь слайд
+  const photoStyle = design && (design.style === 't_premium' || design.style === 't_skrapbuk' || naFoto)
   const opening = !design && (busy === 'mine' || (!!mine && !error))
   const hasList = !!design?.slides.some(s => s.role === 'list')
   const choosing = !!busy && TEMPLATE_STYLES.includes(busy as TemplateStyle)
@@ -628,13 +630,13 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
   // «Выделение»: как отмечено главное слово на всех слайдах
   // у шаблонов «Фраза и ответ» рубрика и фото на обложку не рисуются: мертвых кнопок не показываем (ревью 15.12)
   const fraza = !!design && estFraza(design.style)
-  const sledVariant = !design ? 0 : !fraza || design.style === 't_foto' ? (design.variant + 1) % VARIANTS : design.style === 't_ramka' ? (design.variant === 2 ? 0 : 2) : design.variant === 1 ? 0 : 1
+  const sledVariant = !design ? 0 : !fraza || naFoto ? (design.variant + 1) % VARIANTS : design.style === 't_ramka' ? (design.variant === 2 ? 0 : 2) : design.variant === 1 ? 0 : 1
   const accentChoice = design?.tunable && (
     <div className="space-y-2">
       <p className="text-sm font-semibold text-brand-text">Выделение</p>
       <div className="flex flex-wrap gap-2">
-        {ACCENT_KINDS.map(([k, label]) => {
-          const on = (design.options.accentKind || 'color') === k
+        {ACCENT_KINDS.filter(([k]) => k !== 'circle' || fraza).map(([k, label]) => {
+          const vid = design.options.accentKind || 'color', on = (vid === 'circle' && !fraza ? 'color' : vid) === k
           return <button key={k} type="button" disabled={!!busy} aria-pressed={on} onClick={() => !on && setOption({ accentKind: k })} className={chip(on)}>{label}</button>
         })}
       </div>
@@ -679,7 +681,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
           )}
 
           <div className="flex flex-wrap gap-2">
-            {design.style !== 't_galochka' && design.style !== 't_soobshchenie' && <button type="button" disabled={!!busy} onClick={() => { setSaved(false); call('variant', 'PATCH', { designId: design.id, variant: sledVariant }) }} className={chip(false)}>
+            {!['t_galochka', 't_soobshchenie', 't_perevod', 't_podborka'].includes(design.style) && <button type="button" disabled={!!busy} onClick={() => { setSaved(false); call('variant', 'PATCH', { designId: design.id, variant: sledVariant }) }} className={chip(false)}>
               {busy === 'variant' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shuffle className="w-4 h-4" />} Другая компоновка
             </button>}
             {design.tunable && (
@@ -715,6 +717,32 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
             </div>
           )}
 
+          {design.tunable && naFoto && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-brand-text">Где текст</p>
+              <div className="flex flex-wrap gap-2">
+                {MESTA.map(([k, label]) => {
+                  const on = (design.options.mesto || null) === k
+                  return <button key={label} type="button" disabled={!!busy} aria-pressed={on} onClick={() => !on && setOption({ mesto: k })} className={chip(on)}>{label}</button>
+                })}
+              </div>
+              <p className="text-xs text-brand-muted">Выбери так, чтобы текст не закрывал лицо</p>
+            </div>
+          )}
+
+          {design.tunable && design.style === 't_perevod' && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-brand-text">С какого языка на какой</p>
+              <div className="grid grid-cols-2 gap-2">
+                {([['yazL', 'Фраза', 'С какого языка'], ['yazR', 'Перевод', 'На какой язык']] as const).map(([k, ph, imya]) => (
+                  <input key={k} aria-label={imya} defaultValue={design.options[k] || ''} maxLength={18} placeholder={ph} className={field}
+                    onBlur={e => { const v = e.target.value.trim(); if (v !== (design.options[k] || '')) setOption({ [k]: v }) }} />
+                ))}
+              </div>
+              <p className="text-xs text-brand-muted">Например, «Мамин» и «Русский»</p>
+            </div>
+          )}
+
           {/* на компьютере «Выделение» стоит в правке слайда справа */}
           {!focusOn && accentChoice}
 
@@ -733,7 +761,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
             </div>
           )}
 
-          {(photoStyle || design.tunable) && (!fraza || design.style === 't_foto') && photoStrip}
+          {(photoStyle || design.tunable) && (!fraza || naFoto) && photoStrip}
           {avatarRow('Добавить фото для последнего слайда')}
 
           <div className="space-y-1">
@@ -796,8 +824,8 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
     } catch (e: any) { setError(e?.message || 'Не получилось загрузить картинку') } finally { setBusy(null) }
   }
   const picRow = (s: Slide) => {
-    if (!design || !estFraza(design.style) || s.role === 'dialog' || (tozheOf(s) && design.style !== 't_foto')) return null
-    const k = design.style === 't_foto' ? null : kolonkiOf(s), mesta: ['l' | 'r', string][] = k ? [['l', k.l], ['r', k.r]] : [['l', '']]
+    if (!design || !estFraza(design.style) || design.style === 't_perevod' || s.role === 'dialog' || ((tozheOf(s) || krugOf(s) || daNetOf(s)) && !naFoto)) return null
+    const k = naFoto ? null : kolonkiOf(s), mesta: ['l' | 'r', string][] = k ? [['l', k.l], ['r', k.r]] : [['l', '']]
     return (
       <div className="space-y-2">
         <p className="text-sm font-medium text-brand-text">Фото на слайде</p>
@@ -859,7 +887,7 @@ export default function CarouselDesigner({ postId, text, onTextChange, focus, on
       {picRow(editing)}
     </div>
   )
-  const splitBtn = (s: Slide, cls: string) => s.n !== 1 && s.n !== total && !kolonkiOf(s) && !tozheOf(s) && (
+  const splitBtn = (s: Slide, cls: string) => s.n !== 1 && s.n !== total && !kolonkiOf(s) && !tozheOf(s) && !krugOf(s) && !daNetOf(s) && (
     <button type="button" disabled={!!busy} onClick={() => split(s.n)} className={cls}>
       {busy === 'split' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Scissors className="w-4 h-4" aria-hidden="true" />} Разделить на два
     </button>
