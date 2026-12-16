@@ -509,8 +509,8 @@ export const KAR_OPISANIE = (kod: string): string => `После слайдов 
 export const FORMATY19 = new Set([...Object.keys(DELO19), 'karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe', 'karusel_perevod', 'karusel_krug', 'karusel_tipy', 'karusel_mysl'])
 export function prompt19f(a: Avtor13, z: Zadanie13): { system: string; user: string } {
   const p0 = prompt19b(a, z), svoe = SVOIM.has(z.f.kod) ? svoeBlok(a) : ''
-  const p = svoe ? { ...p0, user: p0.user.replace('Ответ в таком виде', `${svoe}\n\nОтвет в таком виде`) } : p0
-  return z.f.vid === 'carousel' ? { ...p, user: `${p.user.replace('больше ничего не пиши:', 'кроме слайдов и описания ничего не пиши:')}\n\n${KAR_OPISANIE(z.f.kod)}${!svoe && a.svoe?.kratko ? ` В описании говоришь ты сам, вот твоя речь: ${a.svoe.kratko.replace(/\n+/g, ' ')}` : ''}` } : p
+  const p = svoe ? { ...p0, user: p0.user.replace('больше ничего не пиши:', 'кроме слайдов и описания ничего не пиши:').replace('Ответ в таком виде', () => `${svoe}\n\nОтвет в таком виде`) } : p0
+  return z.f.vid === 'carousel' ? { ...p, user: `${(svoe ? p.user : p.user.replace('больше ничего не пиши:', 'кроме слайдов и описания ничего не пиши:'))}\n\n${KAR_OPISANIE(z.f.kod)}${!svoe && a.svoe?.kratko ? ` В описании говоришь ты ${a.rod === 'm' ? 'сам' : 'сама'}, вот твоя речь: ${a.svoe.kratko.replace(/\n+/g, ' ')}` : ''}` } : p
 }
 function prompt19b(a: Avtor13, z: Zadanie13): { system: string; user: string } {
   if (z.f.kod === 'karusel_mysl') return { system: 'Ты психолог и ведешь свой блог в Instagram.', user: promptOdnaMysl(a, z) }

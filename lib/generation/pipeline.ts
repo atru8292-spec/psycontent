@@ -498,7 +498,7 @@ export function postFields(ctx: GenContext, plan: Plan, req: GenRequest, text: s
 // ---------- П0: слепок голоса ----------
 export type VoiceCoreResult = { voiceCore: string; signatures: string[]; fit: (boolean | null)[]; cleaned: string[]; keptIndex: number[] }
 
-export async function buildVoiceCore(userId: string, rawSamples: string[], knownNames: string[]): Promise<VoiceCoreResult> {
+export async function buildVoiceCore(userId: string, rawSamples: string[], knownNames: string[], srok = Date.now() + 95000): Promise<VoiceCoreResult> {
   const prepared = rawSamples.map((s, i) => ({ i, text: cleanSample(String(s || '')).trim() })).filter(x => x.text.length >= 60).slice(0, 8)
   if (!prepared.length) throw new Error('Нужен хотя бы один текст длиннее пары строк')
   const cleaned = prepared.map(x => x.text)
@@ -508,10 +508,11 @@ export async function buildVoiceCore(userId: string, rawSamples: string[], known
     userId, operation: 'voice_core', knownNames,
   })
   // четыре длинных поста не укладывались в 55 с, и человек видел «посты не учлись» (16.12): вторая попытка быстрее.
-  // Вместе меньше 120 с, это предел nginx
-  const voiceCore = await slepok('medium', 60000).catch(e => {
-    if (!/timeout|abort/i.test(String(e?.message || e?.code || e))) throw e
-    return slepok('low', 35000)
+  // srok это общий предел запроса: у nginx 120 с, и после слепка нужно время на описание для экрана (learning.ts)
+  const voiceCore = await slepok('medium', Math.max(20000, Math.min(60000, srok - Date.now() - 30000))).catch(e => {
+    const ost = srok - Date.now()
+    if (!/timeout|abort/i.test(String(e?.message || e?.code || e)) || ost < 12000) throw e
+    return slepok('low', Math.min(35000, ost))
   })
   return { voiceCore, signatures: parseSignatures(voiceCore), fit: parseSampleFit(voiceCore, cleaned.length), cleaned, keptIndex }
 }

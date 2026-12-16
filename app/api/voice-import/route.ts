@@ -24,6 +24,7 @@ function htmlToText(html: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  const srok = Date.now() + 110000
   try {
     const user = await getSessionUser()
     if (!user) return NextResponse.json({ error: 'Не авторизован' }, { status: 401 })
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
     await db.from('onboarding_profiles').update({ tg_channel: name }).eq('user_id', user.id)
 
     const { data: profile } = await db.from('onboarding_profiles').select('*').eq('user_id', user.id).single()
-    const r = await rebuildVoice(db, user.id, profile)
+    const r = await rebuildVoice(db, user.id, profile, srok)
     return NextResponse.json({ ok: true, added, ...r })
   } catch (e: any) {
     console.error('voice-import error:', errTag(e))

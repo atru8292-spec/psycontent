@@ -146,9 +146,13 @@ assert.equal(fallbackLayout(obych, 't_volna')[1].big, 'Детство бывае
   const g = svoeIz(pr, 0)!
   assert.ok(g.kusok.startsWith('Не, ну такое') && !/😳|https/.test(g.kusok) && g.kratko.includes('язвительно') && !g.bezPriveta); assert.equal(svoeIz(pr, 1)!.bezPriveta, true)
   assert.equal(svoeIz({ full_name: 'Анна', tone_verbal: 'Смотри, давай честно.' }, 0), null, 'нет своих текстов: как раньше')
+  assert.ok(svoeIz({ voice_samples: [{ text: 'Реакция на отказ у всех разная, и это нормально. Кто-то молчит сутки, кто-то пишет простыню, а кто-то делает вид, что ничего не было. Я тоже так умею.' }] }, 0), 'слово «реакция» не реклама')
+  assert.equal(svoeIz({ voice_corrections: 'Не пишу «дорогие»' }, 0), null)
+  assert.ok(svoeIz({ voice_samples: [{ text: 'слово '.repeat(300) }] }, 0)!.kusok.endsWith('слово'))
+  assert.ok(prompt19f({ ...a, svoe: { kratko: '', kusok: 'Стоит 100$& и $` еще' } }, z('karusel_mysl')).user.includes('100$& и $` еще'))
   const a1 = { ...a, svoe: g }
   for (const k of ['karusel_mysl', 'karusel_tipy', 'karusel_krug', 'karusel_tozhe']) { const u = prompt19f(a1, z(k)).user; assert.ok(u.includes('Не, ну такое') && u.indexOf('Не, ну такое') < u.indexOf('Ответ в таком виде'), k) }
-  for (const k of ['karusel_perevod', 'karusel_prorab']) { const u = prompt19f(a1, z(k)).user; assert.ok(!u.includes('Не, ну такое') && u.includes('В описании говоришь ты сам'), k) }
+  for (const k of ['karusel_perevod', 'karusel_prorab']) { const u = prompt19f(a1, z(k)).user; assert.ok(!u.includes('Не, ну такое') && /В описании говоришь ты сама?,/.test(u), k) }
   for (const k of ['scenka', 'perevod', 'karusel_mysl']) assert.ok(!/Как говоришь именно ты|В описании говоришь ты сам/.test(prompt19f(k === 'karusel_mysl' ? a : a1, z(k)).user), k)
 }
 // рассказ без заголовков: одним блоком, цитата не рвется, на цвет сцену не выносим; у «Пяти типов» имя остается заголовком

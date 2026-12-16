@@ -156,11 +156,12 @@ export async function collectVoiceSources(db: SupabaseClient, userId: string, pr
 
 export type RebuildResult = { summary: string; signatures: string[]; changeLine: string; fitCount: number; needMoreSamples: boolean }
 
-export async function rebuildVoice(db: SupabaseClient, userId: string, profile: any): Promise<RebuildResult> {
+// srok: до какого момента надо ответить (nginx рвет запрос на 120 с, а сервер голос при этом дособирает, и человек зря видит сбой)
+export async function rebuildVoice(db: SupabaseClient, userId: string, profile: any, srok = Date.now() + 110000): Promise<RebuildResult> {
   const sources = await collectVoiceSources(db, userId, profile)
   if (!sources.length) throw new Error('Пока нет твоих текстов, из которых можно услышать голос')
   const names = profile?.full_name ? [String(profile.full_name)] : []
-  const core = await buildVoiceCore(userId, sources.map(s => s.text), names)
+  const core = await buildVoiceCore(userId, sources.map(s => s.text), names, srok - 14000)
 
   // П0б: как я тебя слышу + пол, обращение, мат по образцам
   let brief: any = {}
@@ -169,6 +170,8 @@ export async function rebuildVoice(db: SupabaseClient, userId: string, profile: 
       system: P0B_SYSTEM,
       user: fill(P0B_USER, { voice_core: core.voiceCore, prev_summary: profile?.voice_summary }),
       effort: 'low', verbosity: 'low', maxTokens: 2000, userId, operation: 'voice_core_brief', knownNames: names,
+      // вызов может повториться при битом JSON, поэтому на один не больше половины остатка
+      timeoutMs: Math.max(5000, Math.min(20000, Math.floor((srok - Date.now()) / 2))),
     })
   } catch (e: any) {
     console.warn('voice brief failed:', errTag(e))
