@@ -172,11 +172,6 @@ export function sobratShapku(f: Fakty, t: TekstyModeli, zapis?: Zapis, pervaya?:
   if (neVoshlo) bio = [perv, zap].filter(Boolean).join('\n')
   return { imya, bio: poSlovu(bio, 150), ...(neVoshlo && fakt ? { neVoshlo } : {}) }
 }
-// шапку правили руками, а строку выбрали другую: меняем только первую; null: вместе не влезает в 150
-export function zamenitPervuyu(bio: string, pervaya: string): string | null {
-  const v = [pervaya, ...bio.split('\n').slice(1)].join('\n')
-  return v.length <= 150 ? v : null
-}
 // обрезка по последнему пробелу, а не посреди слова (ревью 02.12)
 function poSlovu(t: string, n: number): string {
   if (t.length <= n) return t

@@ -109,12 +109,6 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
         <Link href="/dashboard/osnova/profil" aria-label={UPAK_T.nazad} className="-ml-2 inline-flex w-11 h-11 items-center justify-center rounded-xl text-brand-text-secondary hover:bg-brand-soft-2"><ArrowLeft className="w-5 h-5" /></Link>
         <h1 className="mt-1 text-[26px] leading-8 font-semibold tracking-[-0.3px] text-brand-text">{UPAK_T.krugi[krug]}</h1>
 
-        <div role="radiogroup" aria-label={UPAK_T.stil} className="mt-3 flex flex-wrap gap-2">
-          {UPAK_T.stili.map(x => (
-            <button key={x.v} type="button" role="radio" aria-checked={stil === x.v} onClick={() => smenitStil(x.v)}
-              className={`min-h-11 px-4 rounded-full border-[1.5px] text-[15px] font-semibold text-brand-text cursor-pointer ${stil === x.v ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border'}`}>{x.imya}</button>
-          ))}
-        </div>
         {/* лента миниатюр и обложка */}
         <div className="mt-4 flex gap-2 overflow-x-auto snap-x snap-mandatory pb-2 min-w-0" role="tablist" aria-label={UPAK_T.krugi[krug]}>
           {st.map((_, n) => (
@@ -135,7 +129,6 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
           <img key={`${i}-${v}`} src={pngUrl(krug, i + 1, v)} alt={`Сторис ${i + 1}: ${s.zag || ''}`} width={1080} height={1920} className="h-[40dvh] lg:h-[52dvh] aspect-[9/16] w-auto max-w-full object-contain rounded-2xl border border-brand-border bg-brand-soft-2" />
           <div className="mt-2 flex flex-wrap justify-center gap-x-3">
             <button type="button" onClick={() => { setPravka({ ...s }); setOsh(false) }} className={TIHO}>{UPAK_T.pravit}</button>
-            <Link href={`/dashboard/osnova/profil?shag=${krug}`} className={TIHO}>{UPAK_T.otvetyKruga}</Link>
             {st.length > 2 && i > 0 && <button type="button" disabled={busy} onClick={() => deystvie('ubrat')} className={TIHO}>{UPAK_T.ubrat}</button>}
             {pravleny.has(i) && <button type="button" disabled={busy} onClick={() => { deystvie('zanovo'); setPravleny(p => { const n = new Set(p); n.delete(i); return n }) }} className={TIHO}>{UPAK_T.vernut}</button>}
           </div>
@@ -143,7 +136,18 @@ export default function KrugEkran({ krug }: { krug: 'terapiya' | 'obomne' }) {
           {osh && <p role="status" className="text-[14px] text-brand-text">{UPAK_T.neVyshlo}</p>}
         </div>
 
+        <div className="mt-6">
+          <p className="text-[15px] font-semibold text-brand-text">{UPAK_T.stil}</p>
+          <div role="radiogroup" aria-label={UPAK_T.stil} className="mt-2 flex flex-wrap gap-2">
+            {UPAK_T.stili.map(x => (
+              <button key={x.v} type="button" role="radio" aria-checked={stil === x.v} onClick={() => smenitStil(x.v)}
+                className={`min-h-11 px-4 rounded-full border-[1.5px] text-[15px] font-semibold text-brand-text cursor-pointer ${stil === x.v ? 'bg-brand-soft border-brand-accent' : 'bg-brand-card border-brand-border'}`}>{x.imya}</button>
+            ))}
+          </div>
+        </div>
+
         <div className="mt-5">
+          <Link href={`/dashboard/osnova/profil?shag=${krug}`} className={`${TIHO} w-fit`}>{UPAK_T.otvetyKruga}</Link>
           <button type="button" onClick={() => setKak(x => !x)} aria-expanded={kak} className={TIHO}>{UPAK_T.kakZag}<ChevronDown className={`w-4 h-4 transition ${kak ? 'rotate-180' : ''}`} /></button>
           {kak && <ol className="mt-1 space-y-2 list-decimal pl-5 text-[15px] leading-[22px] text-brand-text-secondary">{UPAK_T.kak.map(x => <li key={x}>{x}</li>)}</ol>}
         </div>

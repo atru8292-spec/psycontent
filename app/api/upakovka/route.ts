@@ -9,7 +9,7 @@ import { izmenitPlan, planV2 } from '@/lib/kontent-plan/db'
 import { hranimoeIz, type Hranimoe } from '@/lib/kontent-plan/plan'
 import { loadBranding } from '@/lib/carousel/server'
 import { isTemplateStyle } from '@/lib/carousel/styles'
-import { SHAGI, sobratObomne, sobratShapku, pervyeStroki, sobratTerapiyu, storisKakBylo, upakovkaIz, zamenitPervuyu, type Krug, type Upakovka } from '@/lib/upakovka/sborka'
+import { SHAGI, sobratObomne, sobratShapku, pervyeStroki, sobratTerapiyu, storisKakBylo, upakovkaIz, type Krug, type Upakovka } from '@/lib/upakovka/sborka'
 import { neVlezaet } from '@/lib/stories/render'
 import { napisatUpakovku } from '@/lib/upakovka/upakovka-ai'
 import { stilDlya, versiyaOformleniya } from '@/lib/upakovka/server'
@@ -139,20 +139,14 @@ export async function POST(req: NextRequest) {
     if (body?.action === 'sprosheno' && KRUGI.includes(body?.krug)) {
       return NextResponse.json({ ok: await izmenit(uid, u => ({ ...u, sprosheno: { ...(u.sprosheno || {}), [body.krug as Krug]: true } })) })
     }
-    // выбор первой строки: номер варианта с сервера, чужой текст не принимаем
+    // выбор первой строки: номер варианта с сервера, чужой текст не принимаем. Шапку, поправленную руками, экран меняет через shapka
     if (body?.action === 'pervaya' && Number.isInteger(body?.n)) {
-      let dlinno = false, est = false
+      let est = false
       const ok = await izmenit(uid, (u, h) => {
-        dlinno = est = false
-        const v = u.teksty ? pervyeStroki(h.osnova?.bol || '', u.teksty)[body.n] : undefined
-        if (!v || !u.shapka) return u
-        est = true
-        if (!u.shapkaRuchnaya) return { ...u, pervaya: v, shapka: shapkaZanovo({ ...u, pervaya: v }, h) }
-        const bio = zamenitPervuyu(u.shapka.bio, v)
-        if (!bio) { dlinno = true; return u }
-        return { ...u, pervaya: v, shapka: { ...u.shapka, bio } }
+        const v = u.teksty && u.shapka && !u.shapkaRuchnaya ? pervyeStroki(h.osnova?.bol || '', u.teksty)[body.n] : undefined
+        est = !!v
+        return v ? { ...u, pervaya: v, shapka: shapkaZanovo({ ...u, pervaya: v }, h) } : u
       })
-      if (dlinno) return NextResponse.json({ error: 'dlinno' }, { status: 409 })
       if (!ok || !est) return NextResponse.json({ error: 'server_error' }, { status: 500 })
       serverTrack(uid, 'pack_line_pick', { n: body.n })
       return NextResponse.json((await sostoyanie(uid)).view)
@@ -199,7 +193,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok })
     }
     if (body?.action === 'shapka' && typeof body?.imya === 'string' && typeof body?.bio === 'string') {
-      return NextResponse.json({ ok: await izmenit(uid, u => ({ ...u, shapka: upakovkaIz({ shapka: { imya: body.imya, bio: body.bio } }).shapka, shapkaRuchnaya: true })) })
+      return NextResponse.json({ ok: await izmenit(uid, (u, h) => {
+        const sh = upakovkaIz({ shapka: { imya: body.imya, bio: body.bio } }).shapka, perv = sh?.bio.split('\n')[0] || ''
+        // первой стоит один из вариантов: помним его, чтобы «Обновить по ответам» не вернула прошлый выбор
+        const v = u.teksty ? pervyeStroki(h.osnova?.bol || '', u.teksty) : []
+        return { ...u, shapka: sh, shapkaRuchnaya: true, ...(v.includes(perv) ? { pervaya: perv } : {}) }
+      }) })
     }
     if (body?.action === 'stil' && isTemplateStyle(body?.style)) {
       const ok = await izmenit(uid, u => ({ ...u, stil: { style: body.style }, versiya: (u.versiya || 0) + 1 }))
