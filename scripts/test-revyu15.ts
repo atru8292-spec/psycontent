@@ -139,6 +139,7 @@ assert.deepEqual(normOptions({ mesto: 'verh', yazL: '  Мамин ', yazR: 5, ac
 assert.deepEqual(normOptions({ mesto: null, yazL: '', accentKind: 'x' }), {})
 const pk = parseCarouselText(paryNaSlaydy('Слайд 1: Перевожу с маминого\nна человеческий.\nСлайд 2: «Делай как знаешь.» / Я против.\nСлайд 3: «Я же волнуюсь»\nМне страшно.\nСлайд 4: «Ничего страшного» / Запомню навсегда.\nПоследний слайд: А что говорит\nтвоя?', undefined, 'karusel_perevod')).slides
 assert.deepEqual([pk[0], pk.length, pk[4]], ['Перевожу с маминого на человеческий', 5, 'А что говорит твоя?'])
+for (const x of ['«Я не обижаюсь». Что мама хочет сказать / Перевожу с маминого на человеческий', '«Я не обижаюсь». Что мама хочет сказать\nПеревожу с маминого на человеческий.', '«Я не обижаюсь». Что мама хочет сказать. «Перевожу с маминого на человеческий»']) assert.equal(parseCarouselText(paryNaSlaydy(`Слайд 1: ${x}\nСлайд 2: «А» / Б.\nСлайд 3: «В» / Г.\nПоследний слайд: А у тебя?`, undefined, 'karusel_perevod')).slides[0], '«Я не обижаюсь». Что мама хочет сказать\nПеревожу с маминого на человеческий', x)
 assert.deepEqual(fallbackLayout(pk, 't_perevod').map(s => !!paraOf(s)), [false, true, true, true, false])
 assert.equal(suggestStyles('Слайд 1: Перевожу мамины фразы\nСлайд 2: «А»\n\nБ.\nСлайд 3: «В»\n\nГ.\nСлайд 4: Все.')[0], 't_perevod'); assert.equal(suggestStyles('Слайд 1: Советы от тоски\nСлайд 2: «А»\n\nБ.\nСлайд 3: «В»\n\nГ.\nСлайд 4: Все.')[0], 't_galochka')
 console.log('ревью 15.12: все проверки прошли')

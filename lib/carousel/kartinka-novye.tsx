@@ -81,13 +81,29 @@ const ikonka = (vid: string, x: number, y: number, col: string) => {
   }
   return <svg key={`${vid}${x}${y}`} width={52} height={52} viewBox="0 0 48 48" style={{ position: 'absolute', left: x, top: y }}><path d={d[vid]} fill="none" stroke={col} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" /></svg>
 }
+// Обложка (Арина 16.12: «не переводчиком, а хуком»): крупная фраза на цвете, от переводчика только строка языков внизу
+function OblozhkaPerevoda(c: KartinkaCtx, yaz: string[] | null, vTekste: boolean): ReactElement {
+  const G = shrift(c, true), T = shrift(c, false), c2 = { ...c, style: 't_galochka' as const }, k = cveta(c2, 'akcent')
+  const bezYaz = (t: string) => (vTekste ? t.replace(/(?:^|\s)Перевожу со? [^:.!?]{3,22}? на [а-яё]{4,16}[.!]?$/iu, '').trim() : t)
+  // одна строка «Перевожу с ... на ...» без хука сама остается крупной
+  const big = bezYaz(c.slide.big) || c.slide.big || c.slide.small, small = big === c.slide.small ? '' : bezYaz(c.slide.small), hY = yaz ? 104 : 0
+  const b = nabor(big, G, CW, small ? 640 : 860, 56, 136), m = small ? nabor(small, T, CW, 220, 38, 62) : null, hT = b.height + (m ? m.height + 40 : 0)
+  const yN = NIZ - hY, y = Math.max(VERH + 30, Math.round((VERH + yN - 40 - hT) / 2)), fon = k.ink, tx = contrast(k.bg, fon) >= 4.5 ? k.bg : naCvete(fon, '#20242C'), kg = yaz ? Math.min(42, Math.floor(360 / Math.max(...yaz.map(t => t.length)) / 0.58)) : 0
+  const yazyk = (t: string, x: number, key: string) => <div key={key} style={{ position: 'absolute', left: x, top: yN, width: CW / 2 - 56, height: hY, borderRadius: 26, background: fon, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: kg, fontWeight: 700, color: tx }}>{t}</div>
+  return <List c={c2} k={k} shapka={tiho(k.ink, k.bg)}>{[
+    <Tekst key="b" b={b} x={X} y={y} color={k.ink} slovo={slovoOf(c2, k, big)} />, m ? <Tekst key="m" b={m} x={X} y={y + b.height + 40} color={k.ink} /> : null,
+    yaz ? yazyk(yaz[0], X, 'l') : null, yaz ? yazyk(yaz[1], X + CW / 2 + 56, 'r') : null,
+    yaz ? <svg key="s" width={64} height={40} viewBox="0 0 64 40" style={{ position: 'absolute', left: W / 2 - 32, top: yN + hY / 2 - 20 }}><path d="M8 20 H54 M42 8 L55 20 L42 32" fill="none" stroke={k.ink} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" /></svg> : null,
+  ]}</List>
+}
 function Perevod(c: KartinkaCtx): ReactElement {
   const T = shrift(c, false), G = shrift(c, true), k = cveta({ ...c, style: 't_galochka' }, 'svetlyy'), kol = kolonkiOf(c.slide), tz = tozheOf(c.slide), fin = posledniy(c), about = (c.about || '').trim()
   const svet = mix(c.pal.bg, '#FFFFFF', 0.95), verhInk = contrast(c.pal.text, svet) >= 4.5 ? c.pal.text : naCvete(svet, '#20242C'), niz = ton(svet, c.pal.accent, 0.14, verhInk), iz = tiho(verhInk, svet)
   const akc = contrast(c.pal.accent, svet) >= 4.5 ? c.pal.accent : verhInk
   // языки: свои слова психолога, иначе с обложки «Перевожу с маминого на человеческий», у колонок их имена
-  const ob = (c.all?.[0] ? [c.all[0].big, c.all[0].small].filter(Boolean).join(' ') : c.slide.n === 1 ? cel(c) : '').match(/^Перевожу (со? [^:.!?]{3,22}?) (на [а-яё]{4,16})[.!]?$/iu), zagl = (t: string) => t[0].toUpperCase() + t.slice(1)
+  const ob = (c.all?.[0] ? [c.all[0].big, c.all[0].small].filter(Boolean).join(' ') : c.slide.n === 1 ? cel(c) : '').match(/(?:^|\s)Перевожу (со? [^:.!?]{3,22}?) (на [а-яё]{4,16})[.!]?$/iu), zagl = (t: string) => t[0].toUpperCase() + t.slice(1)
   const yaz = kol ? [kol.l, kol.r] : [c.opts?.yazL || (ob ? zagl(ob[1]) : 'Фраза'), c.opts?.yazR || (ob ? zagl(ob[2]) : 'Перевод')]
+  if (c.slide.n === 1 && c.total > 1) return OblozhkaPerevoda(c, yaz[0] === 'Фраза' && yaz[1] === 'Перевод' ? null : yaz, !!ob)
   const a = fin ? cel(c) : kol ? kol.tl : tz ? `${tz.l}: ${tz.tl}` : c.slide.big || c.slide.small, b = fin ? '' : kol ? kol.tr : tz ? `${tz.r}: ${tz.tr}` : c.slide.big ? c.slide.small : ''
   const sit = kol?.sit || '', yP = 148, hP = 96, y0 = yP + hP + 26, pad = 50, w = CW - pad * 2, hI = 96, vsego = NIZ - y0 - 26
   const s = sit ? nabor(sit, T, w - 60, 110, 30, 42) : null, hs = s ? s.height + 20 : 0

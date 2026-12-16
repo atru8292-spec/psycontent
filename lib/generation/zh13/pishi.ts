@@ -329,6 +329,10 @@ export function paryNaSlaydy(t: string, metki?: [string, string], kod = ''): str
   const oblozhka = (b: string) => { const v = odnoy(b), p = b.split(/\s+\/(?=\s|$)|\n/u)[0].trim(); return `${(v.split(' ').length > 9 && p ? p : v).replace(/[.]$/u, '')}\n${O_CHEM[metki![0]]}` }
   const slayd = (b: string, i: number) => {
     // у «Перевожу» первый слайд заголовок, а последний вопрос: в две строки их нельзя принять за фразу и перевод
+    if (kod === 'karusel_perevod' && i === 0) {
+      const m = odnoy(b).match(/^(.*\S)\s+[«"]?(Перевожу со? .+?)[»".]*$/iu)
+      if (m) return `${m[1].replace(/[.,:]$/u, '')}\n${m[2]}`
+    }
     if (kod === 'karusel_perevod' && (i === 0 || i === gotovo.length - 1)) return odnoy(b).replace(/^«([^»]*)»$/u, '$1').replace(i ? /$^/ : /[.]$/u, '')
     if (!metki) return para(b) || b
     const kray = i === 0 || i === gotovo.length - 1
