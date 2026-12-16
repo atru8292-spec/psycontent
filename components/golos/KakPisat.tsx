@@ -9,7 +9,6 @@ import { supabase } from '@/lib/supabase'
 import { track } from '@/lib/track'
 import { polozhenieIz, sdvinut, type Os, type Ton } from '@/lib/polzunki'
 import { frazaM, GOLOS_T } from '@/lib/golos-teksty'
-import Accent from '@/components/landing/Accent'
 import { CARD, Chip, FOCUS, H2, HeadMark, useMark } from './ui'
 
 const T = GOLOS_T.v
@@ -149,31 +148,32 @@ export default function KakPisat({ userId, start, svernut: svernutProp }: { user
           </div>
         </div>
       )}
-      <p role="status" aria-live="polite" className="sr-only">{primer ? `${primer.znachit}. ${primer.fraza.replace(/[[\]]/g, '')}` : ''}</p>
+      <p role="status" aria-live="polite" className="sr-only">{primer ? `${primer.znachit}. ${primer.fraza}` : ''}</p>
     </section>
   )
 }
 
-// Подсказка под ручкой: одна и та же фраза «я устала», измененное место под маркером, ниже коротко, что это значит.
+// Подсказка под ручкой: одна и та же фраза «я устала», ниже коротко, что это значит. Небольшая, бледно-сиреневая, без выделений (Арина 16.12).
 // Хвостик смотрит на бегунок или нажатую кнопку. Нажатие закрывает ее, а не уходит насквозь на соседний ползунок.
 // Вслух ее читает постоянная строка в блоке
-const SHIRINA = 340, BEGUNOK = 8 // половина бегунка: у краев он не доходит до конца полосы
+const SHIRINA = 270, BEGUNOK = 8 // половина бегунка: у краев он не доходит до конца полосы
 function Podskazka({ p, polzunok, zakryt }: { p: Primer; polzunok?: boolean; zakryt: () => void }) {
   const ref = useRef<HTMLDivElement>(null), hvost = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const el = ref.current, r = el?.parentElement
     if (!el || !r) return
-    const W = r.clientWidth, w = Math.min(SHIRINA, W), kn = r.querySelectorAll('button')[p.x] as HTMLElement | undefined
+    el.style.left = '0px'; el.style.maxWidth = `${Math.min(SHIRINA, r.clientWidth)}px`
+    const W = r.clientWidth, w = el.offsetWidth, kn = r.querySelectorAll('button')[p.x] as HTMLElement | undefined
     const gde = polzunok ? BEGUNOK + (W - 2 * BEGUNOK) * p.x / 2 : kn ? kn.offsetLeft + kn.offsetWidth / 2 : w / 2
     const left = Math.max(0, Math.min(W - w, gde - w / 2))
-    el.style.width = `${w}px`; el.style.left = `${left}px`
-    if (hvost.current) hvost.current.style.left = `${Math.max(27, Math.min(w - 27, gde - left))}px`
+    el.style.left = `${left}px`
+    if (hvost.current) hvost.current.style.left = `${Math.max(20, Math.min(w - 20, gde - left))}px`
   }, [p, polzunok])
   return (
-    <div ref={ref} aria-hidden="true" onClick={zakryt} className={`absolute z-30 top-full ${polzunok ? '-mt-1' : 'mt-3'} rounded-2xl border border-brand-text bg-white px-4 py-3 shadow-lg cursor-pointer`}>
-      <span ref={hvost} className="absolute -top-[7px] -ml-[6px] h-3 w-3 rotate-45 border-l border-t border-brand-text bg-white" />
-      <p className="text-[18px] leading-[26px] font-semibold text-brand-text">{p.fraza.split(/[[\]]/).map((k, i) => (i % 2 ? <Accent key={i} on="cream">{k}</Accent> : k))}</p>
-      <p className="mt-1 text-[14px] leading-5 text-brand-text-secondary">{p.znachit}</p>
+    <div ref={ref} aria-hidden="true" onClick={zakryt} className={`absolute z-30 top-full ${polzunok ? '-mt-1' : 'mt-3'} w-max rounded-xl border border-brand-border-soft bg-brand-soft px-3 py-2 shadow-md cursor-pointer`}>
+      <span ref={hvost} className="absolute -top-[6px] -ml-[5px] h-2.5 w-2.5 rotate-45 border-l border-t border-brand-border-soft bg-brand-soft" />
+      <p className="text-[15px] leading-5 text-brand-text">{p.fraza}</p>
+      <p className="mt-0.5 text-[13px] leading-[18px] text-brand-text-secondary">{p.znachit}</p>
     </div>
   )
 }
