@@ -24,9 +24,14 @@ const osnova = (w: string) => w.toLowerCase().replace(/ё/g, 'е').replace(/(?:�
 // уменьшительные: в словаре обезличивания их нет, а близких зовут именно так
 const MALYE = new Set(('Саша Маша Даша Паша Миша Гриша Леша Алеша Антоша Наташа Ксюша Кирюша Илюша Тимоша Гоша Глаша Оля Коля Толя Поля Юля Галя Валя Уля Леля Катя Митя Петя Витя Настя Костя Мотя ' +
   'Ваня Таня Аня Маня Саня Даня Сеня Женя Соня Тоня Сережа Лена Гена Дима Тима Вова Рома Тема Слава Юра Лера Вика Ира Кира Ника Лиза Света Рита Надя Федя Люба Люда Лида Зина Нина Тома Вася Ася Тася Варя Боря Жора Степа Влад Макс Ден Стас Данил Данила Лева Сева Лиля Аля Эля Мила Нюра Шура').split(' ').map(osnova))
+// обычные слова, которые с заглавной буквы похожи на имена: «Жена ушла», «День был длинный»
+const SLOVA = new Set(('вера веры веру верой надежда надежды надежду любовь любви марк лев роман романа слава славы тема темы тему темой мила мил рома света свет свете мая май ' +
+  'вас люди лень лени мак жена жены жену женой день дня дню днем дне горе горя горю горем гора горы гору горой поля поле полю полем данные дана дано мама маме папа папе лида яна сон сонь стена').split(' '))
 const imyaLi = (w: string): boolean => {
   if (!/^[А-ЯЁ]/u.test(w)) return false
+  if (SLOVA.has(w.toLowerCase())) return false
   const o = osnova(w)
+  if (o.length < 2) return false // «Ой», «Ей»
   if (MALYE.has(o)) return true
   const k = o[0].toUpperCase() + o.slice(1)
   return o.length >= 3 && ['', 'а', 'я', 'й', 'ь', 'ей'].some(x => estImyaVSlovare(k + x))
@@ -44,21 +49,20 @@ function padezh(imya: string, zhen: boolean, predlog: string): number {
   return /[ая]$/u.test(w) ? 1 : /[ую]$/u.test(w) ? 2 : /е$/u.test(w) ? 5 : 0
 }
 
-const FORMY = [...PO_FORME.keys()].sort((a, b) => b.length - a.length).join('|')
+// без флага i: он снял бы требование заглавной и у имени, и у фамилии, и вырезались обычные слова («Оля никогда не спорит», ревью 17.12)
+const FORMY = [...PO_FORME.keys()].sort((a, b) => b.length - a.length).map(w => `[${w[0].toUpperCase()}${w[0]}]${w.slice(1)}`).join('|')
 const FAM = '(?:\\s+[А-ЯЁ][а-яё]+(?:ов|ев|ин|ский|ской|ова|ева|ина|ая|ко|ич|вна|на)[а-яё]{0,3})?' // «муж Саша Иванов»
-const PARA = new RegExp(`(?<![а-яё])(${FORMY})(,?\\s+)(${IMYA})${FAM}(?![а-яё])`, 'giu')
+const PARA = new RegExp(`(?<![а-яёА-ЯЁ])(${FORMY})(,?\\s+)(${IMYA})${FAM}(?![а-яё])`, 'gu')
 // «мужа зовут Саша», «сестра моя Оля», «Саша, мой муж,»
-const ZOVUT = new RegExp(`(?<![а-яё])(${FORMY})(\\s+зовут\\s+)(${IMYA})(?![а-яё])`, 'giu')
-const MOYA = new RegExp(`(?<![а-яё])(${FORMY})(\\s+мо[а-яё]{1,3})\\s+(${IMYA})${FAM}(?![а-яё])`, 'giu')
-const OBRATNO = new RegExp(`(?<![а-яёА-ЯЁ])(${IMYA}),\\s+(мо[а-яё]{1,3}\\s+)(${FORMY})(?![а-яё])`, 'giu')
+const ZOVUT = new RegExp(`(?<![а-яёА-ЯЁ])(${FORMY})(\\s+зовут\\s+)(${IMYA})(?![а-яё])`, 'gu')
+const MOYA = new RegExp(`(?<![а-яёА-ЯЁ])(${FORMY})(\\s+[Мм]о[а-яё]{1,3})\\s+(${IMYA})${FAM}(?![а-яё])`, 'gu')
+const OBRATNO = new RegExp(`(?<![а-яёА-ЯЁ])(${IMYA}),\\s+([Мм]о[а-яё]{1,3}\\s+)(${FORMY})(?![а-яё])`, 'gu')
 
 // имена, которые остались в истории после замены: экран просит вписать роль самой, кто это, знает только психолог
 export function imenaOstalis(tekst: string): string[] {
   const t = bezImenBlizkih(tekst)
-  return [...new Set([...t.matchAll(new RegExp(`(?<![а-яёА-ЯЁ])${IMYA}(?![а-яё])`, 'gu'))].map(m => m[0]).filter(w => imyaLi(w) && !SLOVA.has(w.toLowerCase())))].slice(0, 3)
+  return [...new Set([...t.matchAll(new RegExp(`(?<![а-яёА-ЯЁ])${IMYA}(?![а-яё])`, 'gu'))].map(m => m[0]).filter(imyaLi))].slice(0, 3)
 }
-// слова с заглавной в начале фразы, похожие на имена: о них не предупреждаем
-const SLOVA = new Set('вера веры веру верой надежда надежды надежду любовь любви марк лев роман романа слава славы тема темы тему темой мила мил рома света свет свете мая май'.split(' '))
 
 export function bezImenBlizkih(tekst: string): string {
   const imena = new Map<string, string[]>() // основа имени → роль
@@ -77,7 +81,9 @@ export function bezImenBlizkih(tekst: string): string {
     return /(?:^|[.!?…«"\n]\s*)$/u.test(t.slice(0, gde)) ? v[0].toUpperCase() + v.slice(1) : v
   })
   // «мужа зовут Саша» само по себе ничего не рассказывает: запоминаем, кто это, а фразу вырезаем
-  t = t.replace(new RegExp(`(?:(?:^|(?<=[.!?…\\n]))\\s*(?:мо[а-яё]{1,3}\\s+)?)${ZOVUT.source}\\s*[.!,]?\\s*`, 'giu'), (vse, rol: string, _z: string, imya: string) => (imyaLi(imya) ? (zapomnit(rol, imya), ' ') : vse)).trimStart()
+  t = t.replace(new RegExp(`(?:(?:^|(?<=[.!?…\\n]))\\s*(?:[Мм]о[а-яё]{1,3}\\s+)?)${ZOVUT.source}\\s*[.!,]?\\s*`, 'gu'), (vse, rol: string, _z: string, imya: string) => (imyaLi(imya) ? (zapomnit(rol, imya), ' ') : vse))
+  // в начале вырезали фразу: остаток снова с заглавной
+  if (/^\s/u.test(t) && !/^\s/u.test(tekst)) t = t.replace(/^[\s,]+(?:и\s+)?/u, '').replace(/^[а-яё]/u, c => c.toUpperCase())
   if (!imena.size) return t
   t = t.replace(new RegExp(`(?:(?<![а-яё])([а-яё]+)\\s+)?(?<![а-яёА-ЯЁ])(${IMYA})(?![а-яё])`, 'gu'), (vse, pered: string | undefined, imya: string, gde: number) => {
     const r = imena.get(osnova(imya))

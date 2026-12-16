@@ -114,8 +114,10 @@ export default function ProfilUpakovka() {
     if (!j) setSbor(r && r.status === 409 ? 'netBoli' : 'osh')
     return j
   }
+  // сервер не дал стереть правки в сторис: переспрашиваем
+  const estPravki = async (r: Response | null) => !!r && r.status === 409 && (await r.clone().json().catch(() => null))?.error === 'pravki'
   // шапка: первый раз и «Собрать заново» с моделью, после новых ответов без нее
-  const sobratShapku = async (zanovo = false) => {
+  const sobratShapku = async (zanovo = false, soglasna = false) => {
     if (sbor === 'idet') return
     setTochno(null); setSbor('idet')
     if (zapis?.kak === 'tg' && !(await sohranitZapis('tg', tg.trim()))) { setSbor(''); zapisRef.current?.scrollIntoView({ block: 'center' }); return }
@@ -123,7 +125,9 @@ export default function ProfilUpakovka() {
     if (!r1 || !r1.ok) { setSbor('osh'); return }
     // шапку правили руками: новые ответы ее не трогают (решает сервер), обновить можно кнопкой под ней
     const bezModeli = d?.sobrano && !zanovo
-    const j = await otvet(await post({ action: bezModeli ? 'peresobrat' : 'sobrat' }))
+    const r = await post(bezModeli ? { action: 'peresobrat' } : { action: 'sobrat', tochno: soglasna })
+    if (await estPravki(r)) { setSbor(''); setEkran('profil'); setTochno('vse'); return }
+    const j = await otvet(r)
     if (!j) return
     setPosle(!bezModeli ? '' : j.shapkaRuchnaya ? 'shapka' : j.pravleny.terapiya || j.pravleny.obomne ? 'storis' : '')
     prinyat(j); setSkop({}); otkryt('profil')
@@ -142,7 +146,7 @@ export default function ProfilUpakovka() {
     const r1 = await post({ action: 'fakty', fakty: f })
     if (!r1 || !r1.ok) { setSbor('osh'); return }
     const r = await post({ action: 'peresobrat', krug: k, tochno: soglasna })
-    if (r && r.status === 409 && (await r.clone().json().catch(() => null))?.error === 'pravki') { setSbor(''); setTochno(k); return }
+    if (await estPravki(r)) { setSbor(''); setTochno(k); return }
     if (await otvet(r)) router.push(`/dashboard/osnova/profil/krug?k=${k}`)
   }
   const propustit = (k: Krug) => { void post({ action: 'sprosheno', krug: k }); router.push(`/dashboard/osnova/profil/krug?k=${k}`) }
@@ -399,7 +403,7 @@ export default function ProfilUpakovka() {
         <div role="alertdialog" aria-label={UPAK_T.zanovoTochno} className="mt-2 rounded-2xl border border-brand-border bg-brand-card p-4">
           <p className="text-[15px] text-brand-text">{UPAK_T.zanovoTochno}</p>
           <div className="mt-2 flex flex-wrap gap-x-4">
-            <button type="button" onClick={() => sobratShapku(true)} className="h-11 font-semibold text-brand-accent cursor-pointer">{UPAK_T.zanovoDa}</button>
+            <button type="button" onClick={() => sobratShapku(true, true)} className="h-11 font-semibold text-brand-accent cursor-pointer">{UPAK_T.zanovoDa}</button>
             <button type="button" onClick={() => setTochno(null)} className={TIHO}>{UPAK_T.otmena2}</button>
           </div>
         </div>

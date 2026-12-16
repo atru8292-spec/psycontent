@@ -105,6 +105,8 @@ export async function POST(req: NextRequest) {
       const s = await sostoyanie(uid)
       const bol = s.h.osnova?.bol, grani = s.h.osnova?.grani || []
       if (!bol || !grani.length) return NextResponse.json({ error: 'net_boli' }, { status: 409 })
+      // сторис правили руками: старая вкладка не должна стереть их без согласия
+      if (body.tochno !== true && s.u.teksty && (pravlen(s.u, 'terapiya') || pravlen(s.u, 'obomne'))) return NextResponse.json({ error: 'pravki' }, { status: 409 })
       if (!mozhno(uid)) return NextResponse.json({ error: 'slishkom_chasto' }, { status: 429 })
       const prof = await getSupabaseAdmin().from('onboarding_profiles').select('klienty, reader_address, author_gender, full_name').eq('user_id', uid).maybeSingle()
       if (prof.error) throw new Error(`upakovka_profile ${errTag(prof.error)}`)
