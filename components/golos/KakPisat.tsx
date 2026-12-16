@@ -167,7 +167,7 @@ function Podskazka({ p, polzunok, zakryt }: { p: Primer; polzunok?: boolean; zak
     const gde = polzunok ? BEGUNOK + (W - 2 * BEGUNOK) * p.x / 2 : kn ? kn.offsetLeft + kn.offsetWidth / 2 : w / 2
     const left = Math.max(0, Math.min(W - w, gde - w / 2))
     el.style.width = `${w}px`; el.style.left = `${left}px`
-    if (hvost.current) hvost.current.style.left = `${Math.max(18, Math.min(w - 18, gde - left))}px`
+    if (hvost.current) hvost.current.style.left = `${Math.max(27, Math.min(w - 27, gde - left))}px`
   }, [p, polzunok])
   return (
     <div ref={ref} aria-hidden="true" onClick={zakryt} className={`absolute z-30 top-full ${polzunok ? '-mt-1' : 'mt-3'} rounded-2xl border border-brand-text bg-white px-4 py-3 shadow-lg cursor-pointer`}>
