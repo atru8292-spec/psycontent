@@ -14,7 +14,7 @@ assert.equal(strokaOSebe({ ...p, o_sebe_net: true }, [], sey), ''); assert.equal
 for (const x of ['Места в терапию есть', 'Запись в директ', 'Пишите в личку', 'записаться по ссылке']) assert.ok(zovet(x), x)
 for (const x of ['Пишу для тех, кто устал', 'Мои записки о тревоге', 'Аня, психолог', 'Говорю о местах, где тесно']) assert.ok(!zovet(x), x)
 
-assert.equal(neBeruStroka({}), ''); assert.match(neBeruStroka({ ne_beru: ' с детьми до 12,\n«с зависимостями». ' }), /не работаешь: с детьми до 12, с зависимостями\. Не/)
+assert.equal(neBeruStroka({}), ''); assert.match(neBeruStroka({ ne_beru: ' с детьми до 12,\n«с зависимостями». ' }), /запросами: с детьми до 12, с зависимостями\. Не/)
 for (const x of ['Ко мне пришла женщина', 'Клиентка сказала', 'На сессии он молчал', 'обратилась ко мне мама']) assert.ok(pohozheNaKlienta(x), x)
 for (const x of ['Я сама была клиенткой пять лет', 'Мой психолог на сессии сказал: «поплачь»', 'Провалила экзамен и ревела']) assert.ok(!pohozheNaKlienta(x), x)
 

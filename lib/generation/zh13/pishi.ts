@@ -687,7 +687,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     // поправки по «Не совсем» и в карусели (ревью 26.11: иначе «учтем» было бы неправдой для каруселей)
     // строки жизни в карусель zh6 не передаются, поэтому повод для правила только тема и мысль автора (ревью 28.11)
     const smertK = estSmertVhod(mysl, tema, z.stroka || '')
-    const pz = [podachaStroka(avtor.manera, 'avtor'), popravkiIz(feedback, 'avtor'), smertK ? PRAVILO_SMERT : ''].filter(Boolean).join(' ')
+    const pz = [podachaStroka(avtor.manera, 'avtor'), popravkiIz(feedback, 'avtor'), neBeruStroka(profile, 'avtor'), smertK ? PRAVILO_SMERT : ''].filter(Boolean).join(' ')
     if (pz) ctx.settings.popravki = pz
     if (smertK) ctx.settings.baseSettings = ctx.settings.baseSettings.split('\n').filter(l => !/^(Эмоции|Тон):/.test(l)).join('\n') // спорят с PRAVILO_SMERT (ревью 13.12)
     // вид карусели (30.11, разбор каруселей): два раза из трех из тех, что залетают сильнее, третий из остальных рабочих;

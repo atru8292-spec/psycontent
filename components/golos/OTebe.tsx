@@ -54,7 +54,8 @@ function Pole({ id, value, onChange, placeholder, max, rows = 3, label }: { id: 
         {ostalos <= 40 && <span className="absolute left-4 bottom-4 text-[13px] leading-5 tabular-nums text-brand-muted">{T.ostalos(ostalos)}</span>}
         <div className="absolute right-3 bottom-3"><VoiceButton rec={rec} /></div>
       </div>
-      <VoiceStatus rec={rec} />
+      {/* в покое строка статуса держала бы пустоту под каждым полем */}
+      {rec.state !== 'idle' && <VoiceStatus rec={rec} />}
     </div>
   )
 }
@@ -144,7 +145,7 @@ export default function OTebe({ userId, start, s }: { userId: string; start: OTe
   )
 
   return (
-    <section ref={sekciya} id="o-tebe" aria-labelledby="golos-d-h" className="scroll-mt-4">
+    <section ref={sekciya} id="o-tebe" aria-labelledby="golos-d-h" className="scroll-mt-16 lg:scroll-mt-6">
       <h2 id="golos-d-h" className={`${H2} px-1`}>{T.zag}</h2>
       <p className={`mt-1 px-1 ${HINT}`}>{T.podzag}</p>
       <div className={`mt-3 ${CARD} px-5 sm:px-6 divide-y divide-brand-border`}>
@@ -209,7 +210,7 @@ export default function OTebe({ userId, start, s }: { userId: string; start: OTe
           </div>
         ))}
 
-        {ryad('frazy', GOLOS_T.g.povtor.zag, s.sdelano.includes('povtor') ? GOLOS_T.b.sdelano : '', (
+        {ryad('frazy', GOLOS_T.g.povtor.zag, s.sdelano.includes('povtor') ? T.est : '', (
           <>
             <p className={`mb-3 ${HINT}`}>{GOLOS_T.g.povtor.dast}</p>
             <ShagBody id="povtor" s={s} glavnaya={false} />
