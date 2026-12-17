@@ -68,7 +68,7 @@ export default function SobratVideo({ postId, tekst, onVzyato, panel, onMore }: 
     <section id="gotovoe-video" aria-labelledby="gv-h" className="mt-3 scroll-mt-16 rounded-[20px] bg-brand-card shadow-[0_1px_2px_rgba(59,42,34,.05)] p-5 lg:px-8 lg:py-7 min-w-0">
       <h2 id="gv-h" className="text-[17px] font-semibold text-brand-text">{T.zag}</h2>
       <p className="mt-0.5 text-[15px] leading-[22px] text-brand-text-secondary">{T.pod}</p>
-      <div role="radiogroup" aria-label={T.fon} className="mt-3 -mx-5 px-5 lg:mx-0 lg:px-0 flex gap-2.5 overflow-x-auto pb-1 snap-x">
+      <div role="radiogroup" aria-label={T.fon} className="mt-3 -mx-5 px-5 lg:mx-0 lg:px-0 flex gap-2.5 overflow-x-auto pb-1 snap-x scroll-px-5">
         {FONY.filter(f => fony.includes(f.kod)).map(f => (
           <button key={f.kod} type="button" role="radio" aria-checked={fon === f.kod} aria-label={f.imya} onClick={() => setFon(f.kod)} disabled={idet}
             className="shrink-0 snap-start w-[92px] text-left rounded-xl cursor-pointer disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent">

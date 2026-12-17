@@ -26,7 +26,8 @@ export function razobratKadry(tekst: string, kakSnyat: string[] = [], kod = ''):
   const out = kuski.map(({ n, t: t0 }): Kadr => {
     const t = S_REAKCIEY.has(kod) ? t0.replace(SKOBKA, '*$1*') : t0
     const deystviya = [...t.matchAll(DEYSTVIE)].map(m => m[1].trim())
-    const nadpis = t.replace(DEYSTVIE, ' ')
+    // «[ассоциации]» это пометка формата, а не надпись
+    const nadpis = t.replace(DEYSTVIE, ' ').replace(/\s*\[ассоциации\]/giu, '')
       // «УЖИН / Включаю чужие разговоры»: слово и строка под ним; «он / она» не рвем
       .replace(/^(\s*[А-ЯЁ][А-ЯЁ\s-]+)\s+\/\s+/u, '$1\n').replace(/[^\S\n]+/gu, ' ').split('\n').map(x => x.trim()).filter(Boolean).join('\n')
       // двоеточие стояло перед действием: на экране после него пусто
