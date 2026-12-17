@@ -281,7 +281,7 @@ export default function ProfilUpakovka() {
                 onClick={() => (!krug ? sobratShapku() : d.pravleny?.[krug] ? setTochno(krug) : sobratKrug(krug))}>
                 {idet ? <><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />{UPAK_T.sobiraem}</> : krug ? UPAK_T.sobratKrug : d.sobrano ? UPAK_T.sohranit : UPAK_T.sobrat}
               </button>
-              {krug && !estOtvety(krug) && <button type="button" disabled={idet} onClick={() => propustit(krug)} className={`${TIHO} justify-center lg:ml-3`}>{UPAK_T.propustit}</button>}
+              {krug && !estOtvety(krug) && <button type="button" disabled={idet} onClick={() => propustit(krug)} className={`${TIHO} justify-center lg:ml-3`}>{UPAK_T.propustit[krug]}</button>}
             </div>
           )}
         </div>

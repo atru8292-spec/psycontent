@@ -34,7 +34,7 @@ export default function CaptionBlock({ caption, title = 'Описание', mark
         </button>
       </div>
       {/* куда его вставлять (02.12, Арина: не было понятно, что это подпись под публикацией) */}
-      <p className="-mt-1 text-[13px] leading-[18px] text-brand-muted">Вставь под публикацию в Instagram</p>
+      <p className="-mt-1 text-[13px] leading-[18px] text-brand-muted">Вставь в описание, когда выкладываешь в Instagram</p>
       <p className="text-[15px] leading-relaxed text-brand-text-secondary whitespace-pre-wrap break-words">{mark ? mark(caption) : caption}</p>
       {pod}
     </div>

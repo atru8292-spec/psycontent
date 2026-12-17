@@ -154,6 +154,10 @@ function deystvie(postId: string, action: 'copy' | 'copy_podpis' | 'edit') {
 // реплики ролей («Психолог:», «Клиентка:») и надписи по кадрам: метка жирным, текст обычным
 function Glavnoe({ text }: { text: string }) {
   const blocks = text.split(/\n{2,}/)
+  // метка роли или кадра, а не начало обычной фразы («Вопрос такой: ...»): роль в тексте повторяется
+  const metki = new Map<string, number>()
+  for (const l of text.split('\n')) { const m = l.match(/^\s*([А-ЯЁA-Z][А-Яа-яЁёA-Za-z\s\d-]{0,24}):\s+/u); if (m) metki.set(m[1], (metki.get(m[1]) || 0) + 1) }
+  const metka = (x: string) => /^(?:Кадр|Слайд|Экран)\s*\d|^(?:Психолог|Клиент|Клиентка|Я)$/u.test(x) || (metki.get(x) || 0) > 1
   return (
     <div className="space-y-3">
       {blocks.map((b, i) => (
@@ -162,7 +166,7 @@ function Glavnoe({ text }: { text: string }) {
             const m = l.match(/^\s*([А-ЯЁA-Z][А-Яа-яЁёA-Za-z\s\d-]{0,24}):\s+(.*)$/u)
             return (
               <p key={j} className="text-[16px] leading-[26px] lg:text-[17px] lg:leading-[28px] text-brand-text whitespace-pre-wrap break-words">
-                {m ? <><span className="font-semibold">{m[1]}:</span> {m[2]}</> : l}
+                {m && metka(m[1]) ? <><span className="font-semibold">{m[1]}:</span> {m[2]}</> : l}
               </p>
             )
           })}
@@ -1149,7 +1153,7 @@ export default function Zh13Flow() {
             <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-brand-card border-t border-brand-border px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
               <div className="flex items-center gap-2">
                 {/* у ролика без голоса надписи нужны по одной, поэтому главная кнопка ведет к инструкции (17.12) */}
-                {kadry ? <button type="button" onClick={kInstrukcii} className={`flex-1 min-w-0 whitespace-nowrap max-[359px]:px-2 max-[359px]:text-[15px] ${BTN_P}`}>Как снять и смонтировать</button>
+                {kadry ? <button type="button" onClick={kakOpen ? () => setKakOpen(false) : kInstrukcii} className={`flex-1 min-w-0 whitespace-nowrap max-[359px]:px-2 max-[359px]:text-[15px] ${kakOpen ? BTN_S : BTN_P}`}>{kakOpen ? 'Свернуть инструкцию' : 'Как снять и смонтировать'}</button>
                   : <button type="button" onClick={copyText} className={`flex-1 min-w-0 whitespace-nowrap max-[359px]:px-2 max-[359px]:text-[15px] ${BTN_P}`}><Copy className="w-5 h-5 shrink-0" />{copied ? 'Скопировано' : 'Скопировать текст'}</button>}
                 <button type="button" onClick={() => setMoreOpen(true)} aria-label="Еще" className="w-12 h-12 shrink-0 rounded-xl border border-brand-border bg-brand-card flex items-center justify-center cursor-pointer"><MoreHorizontal className="w-5 h-5" /></button>
               </div>

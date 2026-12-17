@@ -8,7 +8,7 @@ import { montazh, nadpisiRilsa, prostymiSlovami } from '@/lib/montazh'
 import type { Kadr } from '@/lib/kadry'
 
 type V = { vid: string; kod: string; nadpis: string; podpis: string; kakSnyat: string[] }
-const T = { zag: 'Как снять и смонтировать', snimi: 'Сними', nadpis: 'Надпись на видео', nadpisi: 'Надписи на видео', smontiruy: (gde: string) => `Смонтируй в ${gde}` }
+const T = { zag: 'Как снять и смонтировать', snimi: 'Сними', nadpis: 'Надпись на видео', nadpisi: 'Надписи на видео', smontiruy: (gde: string) => `Смонтируй в ${gde}`, knopki: 'Кнопки CapCut внизу экрана. Если нужной не видно, нажми на пустое место рядом с полосками', okna: 'Хочу два окна на экране' }
 const H = 'text-[15px] font-semibold text-brand-text'
 
 function Shagi({ shagi }: { shagi: string[] }) {
@@ -46,6 +46,7 @@ function SpisokNadpisey({ xs }: { xs: string[] }) {
 }
 
 export default function KakSnyat({ v, kadry, open, onToggle, aside }: { v: V; kadry: Kadr[] | null; open: boolean; onToggle: () => void; aside?: boolean }) {
+  const [okna, setOkna] = useState(false)
   // «Что это» (27.11): суть ролика видна и в свернутом блоке
   const sut = SUT[v.kod]
   if (v.vid !== 'reels' || (!v.kakSnyat.length && !sut)) return null
@@ -60,8 +61,18 @@ export default function KakSnyat({ v, kadry, open, onToggle, aside }: { v: V; ka
           {m.snyat.length > 0 && <><h3 className={H}>{T.snimi}</h3><Shagi shagi={m.snyat} /></>}
           {nadpisi.length > 0 && <SpisokNadpisey xs={nadpisi} />}
           <h3 className={`mt-5 ${H}`}>{T.smontiruy(m.gde)}</h3>
+          {/* простой путь стоит до шагов: в конце его не находили (проход 17.12) */}
+          {m.proshche && <p className="mt-1.5 text-[14px] leading-5 text-brand-text-secondary">{m.proshche}</p>}
+          {m.gde === 'CapCut' && <p className="mt-1.5 text-[14px] leading-5 text-brand-text-secondary">{T.knopki}</p>}
           <Shagi shagi={m.shagi} />
-          {m.proshche && <p className="mt-3 text-[14px] leading-5 text-brand-text-secondary">{m.proshche}</p>}
+          {m.okna && (
+            <div className="mt-3">
+              <button type="button" onClick={() => setOkna(x => !x)} aria-expanded={okna} className="min-h-11 inline-flex items-center gap-1.5 text-[15px] font-semibold text-brand-accent rounded-xl cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-accent">
+                {T.okna}<ChevronDown className={`w-4 h-4 transition-transform ${okna ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {okna && <><h3 className={`mt-1 ${H}`}>{T.snimi}</h3><Shagi shagi={m.okna.snyat} /><h3 className={`mt-4 ${H}`}>{T.smontiruy('CapCut')}</h3><Shagi shagi={m.okna.shagi} /></>}
+            </div>
+          )}
         </>
       ) : (
         <><Shagi shagi={v.kakSnyat.map(prostymiSlovami)} />{nadpisi.length > 0 && <SpisokNadpisey xs={nadpisi} />}</>
