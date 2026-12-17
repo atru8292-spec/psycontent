@@ -3,7 +3,7 @@
 // надписи по кадрам, у карусели слайды, у поста текст. Подпись отдельно. «Как снять» и «Подойдет еще» модель пишет
 // в конце ответа, тут они вырезаются из текста и разбираются в поля. В базу (generated_posts.content) идет текст
 // в прежнем виде (метки «В кадре», «Текст на экране», «Речь», «Подпись»), чтобы старые экраны его читали.
-import { FORMATY, ZAPAS, formatPo, type Format13 } from './formaty'
+import { FORMATY, ZAPAS, formatPo, formatVybor, type Format13 } from './formaty'
 import { ochistit13 } from './tekst'
 
 export type Podoydet = { kod: string; pochemu: string }
@@ -65,7 +65,7 @@ export function razobrat(raw: string, f: Format13): Rezultat13 {
     const m = s.match(/^[«"]?([a-z_]+)[»"]?\s*(?:\([^)]*\))?\s*[:,-]\s*(.+)$/i)
     if (!m) continue
     const kod = m[1].toLowerCase()
-    if (!formatPo(kod) || kod === f.kod || podoydet.some(x => x.kod === kod)) continue
+    if (!formatVybor(kod) || kod === f.kod || podoydet.some(x => x.kod === kod)) continue
     podoydet.push({ kod, pochemu: m[2].trim().replace(/\.$/, '') })
     if (podoydet.length === 3) break
   }

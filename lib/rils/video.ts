@@ -24,11 +24,19 @@ async function png(s: Sloy): Promise<Buffer> {
 
 type Polozhenie = { x: number; y: number }
 export type Sloi = { shapka?: Polozhenie; nik?: Polozhenie; sceny: Polozhenie[] }
-export function argumenty(s: Scenariy, m: Sloi, dir: string): string[] {
-  const faily = ['fon.png', ...(m.shapka ? ['shapka.png'] : []), ...(m.nik ? ['nik.png'] : []), ...s.sceny.map((_, i) => `t${i}.png`)]
+// Фон: цвет (пятна рисуем мелко, растягивает ffmpeg), живой клип из банка (идет по кругу) или фото психолога (медленно плывет).
+// Поверх клипа и фото затемнение, иначе белый текст на светлом кадре не читается
+export type FonFail = { vid: 'cvet' | 'video' | 'foto'; put?: string }
+export function argumenty(s: Scenariy, m: Sloi, dir: string, fon: FonFail = { vid: 'cvet' }): string[] {
+  const faily = [fon.put || 'fon.png', ...(m.shapka ? ['shapka.png'] : []), ...(m.nik ? ['nik.png'] : []), ...s.sceny.map((_, i) => `t${i}.png`)]
   const derzhat = `loop=loop=-1:size=1:start=0,fps=${FPS},setpts=N/${FPS}/TB`
   // зерно кладем один раз на картинку, до повтора: на каждом кадре оно удваивало время
-  const f = [`[0:v]scale=${FW}:${FH}:flags=bicubic,noise=alls=9,format=yuv420p,${derzhat},trim=duration=${s.vsego},crop=${RW}:${RH}:x='60+50*sin(t*0.35)':y='110+80*cos(t*0.27)'[v0]`]
+  const plyvet = `crop=${RW}:${RH}:x='60+50*sin(t*0.35)':y='110+80*cos(t*0.27)'`
+  const temnee = 'eq=saturation=0.9,drawbox=x=0:y=0:w=iw:h=ih:color=black@0.36:t=fill'
+  // клипы банка уже 1080x1920 и затемнены при подготовке (scripts/fony/podgotovit.sh): на лету это удваивало время
+  const f = [fon.vid === 'video' ? `[0:v]scale=${RW}:${RH}:force_original_aspect_ratio=increase,crop=${RW}:${RH},setsar=1,fps=${FPS},trim=duration=${s.vsego},setpts=PTS-STARTPTS,format=yuv420p[v0]`
+    : fon.vid === 'foto' ? `[0:v]scale=${FW}:${FH}:force_original_aspect_ratio=increase,crop=${FW}:${FH},${temnee},format=yuv420p,${derzhat},trim=duration=${s.vsego},${plyvet}[v0]`
+    : `[0:v]scale=${FW}:${FH}:flags=bicubic,noise=alls=9,format=yuv420p,${derzhat},trim=duration=${s.vsego},${plyvet}[v0]`]
   let n = 0, vh = 1
   const polozhit = (p: Polozhenie, ot: number, ischezaet: number | null, vsplyt = false) => {
     const d = (ischezaet ?? s.vsego) - ot
@@ -42,9 +50,9 @@ export function argumenty(s: Scenariy, m: Sloi, dir: string): string[] {
   if (m.nik) polozhit(m.nik, 0, null)
   let t = 0
   s.sceny.forEach((x, i) => { const do_ = Math.round((t + x.sek) * 100) / 100; polozhit(m.sceny[i], t, i === s.sceny.length - 1 ? null : do_, true); t = do_ })
-  return ['-hide_banner', '-loglevel', 'error', '-y', ...faily.flatMap(x => ['-i', path.join(dir, x)]), '-f', 'lavfi', '-t', String(s.vsego), '-i', 'anullsrc=r=44100:cl=stereo',
+  return ['-hide_banner', '-loglevel', 'error', '-y', ...faily.flatMap((x, i) => [...(i === 0 && fon.vid === 'video' ? ['-stream_loop', '-1', '-threads', '1'] : []), '-i', path.isAbsolute(x) ? x : path.join(dir, x)]), '-f', 'lavfi', '-t', String(s.vsego), '-i', 'anullsrc=r=44100:cl=stereo',
     '-filter_complex_threads', '2', '-filter_complex', f.join(';'), '-map', `[v${n}]`, '-map', `${faily.length}:a`,
-    '-t', String(s.vsego), '-r', String(FPS), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-threads', '2',
+    '-t', String(s.vsego), '-r', String(FPS), '-c:v', 'libx264', '-preset', fon.vid === 'video' ? 'superfast' : 'veryfast', '-crf', fon.vid === 'video' ? '23' : '22', '-maxrate', '3500k', '-bufsize', '7000k', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-threads', '2',
     '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', path.join(dir, 'rils.mp4')]
 }
 
@@ -52,13 +60,14 @@ export function argumenty(s: Scenariy, m: Sloi, dir: string): string[] {
 let hvost: Promise<unknown> = Promise.resolve(), vOcheredi = 0
 const sobirayut = new Set<string>()
 export class Zanyato extends Error {}
-export async function sobratVideo(userId: string, s: Scenariy, c: Cveta, nik: string, signal?: AbortSignal): Promise<Buffer> {
+export type Fon2 = { vid: 'cvet' } | { vid: 'video'; klip: string } | { vid: 'foto'; foto: Buffer }
+export async function sobratVideo(userId: string, s: Scenariy, c: Cveta, nik: string, signal?: AbortSignal, fon: Fon2 = { vid: 'cvet' }): Promise<Buffer> {
   if (vOcheredi >= 3 || sobirayut.has(userId)) throw new Zanyato('zanyato')
   vOcheredi++; sobirayut.add(userId)
   const do_ = Date.now() + SROK_MS
   // ушел из очереди: место человека свободно сразу, а не когда закончится чужой ролик
   signal?.addEventListener('abort', () => sobirayut.delete(userId), { once: true })
-  const moy = hvost.catch(() => {}).then(() => sobrat(s, c, nik, do_, signal))
+  const moy = hvost.catch(() => {}).then(() => sobrat(s, c, nik, do_, signal, fon))
   hvost = moy.catch(() => {})
   try { return await moy } finally { vOcheredi--; sobirayut.delete(userId) }
 }
@@ -67,7 +76,7 @@ function zhivo(do_: number, signal?: AbortSignal) {
   // в очереди простояли слишком долго: nginx отдаст ошибку раньше, чем ролик соберется
   if (do_ - Date.now() < 25000) throw new Zanyato('zanyato')
 }
-async function sobrat(s: Scenariy, c: Cveta, nik: string, do_: number, signal?: AbortSignal): Promise<Buffer> {
+async function sobrat(s: Scenariy, c: Cveta, nik: string, do_: number, signal?: AbortSignal, fon: Fon2 = { vid: 'cvet' }): Promise<Buffer> {
   const bin = ffmpegPut()
   if (!bin) throw new CodedError('rils_net_ffmpeg')
   zhivo(do_, signal)
@@ -81,14 +90,16 @@ async function sobrat(s: Scenariy, c: Cveta, nik: string, do_: number, signal?: 
       await new Promise(r => setTimeout(r, 15))
       return { x: l.x, y: l.y }
     }
-    await polozhit('fon.png', fonSloy(c))
+    if (fon.vid === 'cvet') await polozhit('fon.png', fonSloy(c))
+    else if (fon.vid === 'foto') await writeFile(path.join(dir, 'foto.jpg'), fon.foto)
+    const fonFail: FonFail = fon.vid === 'video' ? { vid: 'video', put: fon.klip } : fon.vid === 'foto' ? { vid: 'foto', put: 'foto.jpg' } : { vid: 'cvet' }
     const m: Sloi = { sceny: [] }
     if (s.shapka && s.sceny.length > 1) m.shapka = await polozhit('shapka.png', shapkaSloy(c, s.shapka))
     if (nik) m.nik = await polozhit('nik.png', nikSloy(c, nik))
     for (let i = 0; i < s.sceny.length; i++) m.sceny.push(await polozhit(`t${i}.png`, scenaSloy(c, s.sceny[i], !!m.shapka && i > 0)))
     await new Promise<void>((ok, net) => {
       // nice заменяет себя на ffmpeg, поэтому kill попадает в него самого
-      const p = spawn('nice', ['-n', '10', bin, ...argumenty(s, m, dir)], { stdio: ['ignore', 'ignore', 'ignore'] })
+      const p = spawn('nice', ['-n', '10', bin, ...argumenty(s, m, dir, fonFail)], { stdio: ['ignore', 'ignore', 'ignore'] })
       let prichina = ''
       const ubit = (k: string) => { prichina = k; p.kill('SIGKILL') }
       const stop = setTimeout(() => ubit('rils_ffmpeg_dolgo'), Math.max(5000, do_ - Date.now()))

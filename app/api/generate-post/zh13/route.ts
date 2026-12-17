@@ -16,7 +16,7 @@ import { serverTrack } from '@/lib/track-server'
 import { errTag } from '@/lib/safe-error'
 import { zh13Dlya } from '@/lib/generation/zh13/flag'
 import { napisat, VERSIYA, KodOshibki, sleduyushchayaTema, triTemy } from '@/lib/generation/zh13/pishi'
-import { formatPo } from '@/lib/generation/zh13/formaty'
+import { formatPo, formatVybor } from '@/lib/generation/zh13/formaty'
 import { bezBystroy } from '@/lib/generation/zh13/bystro'
 import { dannyePlana, planV2, proveritSlot, zanyatSlot, osvoboditSlot } from '@/lib/kontent-plan/db'
 import { sobrat, nedelyaPishetsya } from '@/lib/kontent-plan/plan'
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   const slot = planV2(user.email) ? proveritSlot(body?.slot) : null
   // слот пришел, но не прошел проверку (вкладка открыта до выкатки, строка банка переписана): не пишем на случайную тему
   if (body?.slot && !slot) return NextResponse.json({ error: 'slot_stale' }, { status: 409 })
-  const kod = slot ? slot.kod : typeof body?.format === 'string' && formatPo(body.format) ? body.format : null
+  const kod = slot ? slot.kod : typeof body?.format === 'string' && formatVybor(body.format) ? body.format : null
   // номер запуска от экрана (26.11): по нему экран найдет текст, если ответ оборвется (GET ?run=)
   const runId = typeof body?.runId === 'string' && UUID_RE.test(body.runId) ? body.runId : null
   const mysl = clean(body?.mysl, 1500) || null
@@ -220,7 +220,7 @@ function otvet(row: any) {
   return {
     postId: row.id, groupId: row.group_id, kod: m.kod, vid: m.vid, imya: f?.imya || m.kod, opublikovan: !!row.published_at,
     glavnoe: m.glavnoe, podpis: m.podpis || '', nadpis: m.nadpis || '', kakSnyat: m.kakSnyat || [],
-    podoydet: (m.podoydet || []).map((p: any) => ({ ...p, imya: formatPo(p.kod)?.imya || p.kod })),
+    podoydet: (m.podoydet || []).filter((p: any) => formatVybor(String(p?.kod))).map((p: any) => ({ ...p, imya: formatPo(p.kod)?.imya || p.kod })),
     tema: m.tema || null, mysl: m.mysl || null, text: row.content, zamenaS: m.zamenaS || null,
     // сохраненная правка (08.12): экран показывает ее, исходный glavnoe остается для пары «было → стало»
     ...(typeof m.pravka === 'string' && m.pravka !== m.glavnoe ? { edited: m.pravka } : {}),

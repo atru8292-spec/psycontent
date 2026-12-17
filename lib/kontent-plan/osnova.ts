@@ -5,7 +5,7 @@
 // Здесь только чистое: типы, проверка хранимого, рубрики, строка записи. Вызовы модели в osnova-ai.ts (только сервер).
 import { situaciiTemy } from '../anketa'
 import { estNeA } from '../generation/zh13/pometki'
-import { formatPo } from '../generation/zh13/formaty'
+import { formatPo, formatVybor } from '../generation/zh13/formaty'
 
 // как strokiTemy в plan.ts (без цикла импортов: plan.ts берет отсюда osnovaIz)
 const strokiTemy = (tema: string) => situaciiTemy(tema).filter(s => s.trim() && !estNeA(s))
@@ -57,7 +57,7 @@ export function osnovaIz(raw: unknown): Osnova {
   }
   if (o.rubrika === null) out.rubrika = null
   else { const r = rubrikaIz(o.rubrika); if (r) out.rubrika = r }
-  if (Array.isArray(o.rubrikaKrome)) out.rubrikaKrome = o.rubrikaKrome.filter((k: unknown) => typeof k === 'string' && !!formatPo(k)).slice(0, 20)
+  if (Array.isArray(o.rubrikaKrome)) out.rubrikaKrome = o.rubrikaKrome.filter((k: unknown) => typeof k === 'string' && !!formatVybor(k)).slice(0, 20)
   if (typeof o.priglashat === 'boolean') out.priglashat = o.priglashat
   if (Array.isArray(o.priglasheniya)) {
     const p = o.priglasheniya.map((x: unknown) => STROKA(x, 160)).filter((x: string) => x && !zhestkayaReklama(x)).slice(0, 6)
@@ -71,7 +71,7 @@ export function osnovaIz(raw: unknown): Osnova {
 function rubrikaIz(r: any): Rubrika | null {
   if (!r || typeof r !== 'object') return null
   const imya = STROKA(r.imya, 60), kod = STROKA(r.kod, 40)
-  return imya && formatPo(kod) ? { imya, kak: STROKA(r.kak, 160), kod } : null
+  return imya && formatVybor(kod) ? { imya, kak: STROKA(r.kak, 160), kod } : null
 }
 
 // в строке приглашения нельзя: цена, скидка, срочность, гарантии, отзывы, «лучший» (кодекс РПО: без гарантий и превосходства)

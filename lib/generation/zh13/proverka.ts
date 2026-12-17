@@ -99,6 +99,9 @@ export const PROBLEMY: Record<string, string> = {
   povtor_soveta: 'Совет с тем же числом, что в прошлом тексте («на десять минут»)',
   scena_repliki: 'Реплики сцены не совпадают с записью',
   povtor_oborotov: 'Повтор оборотов (4+ слова) в текстах психолога за неделю',
+  ekran_kadry: 'Текст на экране: не два кадра',
+  ekran_golos: 'Текст на экране: голос скачет («я» в одной надписи, «ты» или «вы» в другой)',
+  ekran_obyasnyaet: 'Текст на экране: вторая надпись объясняет, как психолог на приеме',
   // пометки, оставшиеся после переписи (pometki.ts)
   ...Object.fromEntries(Object.entries(POMETKI).map(([k, v]) => [`pometka_${k}`, `Пометка: ${v}`])),
 }
@@ -110,6 +113,26 @@ const dvaSlova = (s: string) => slova(String(s || '').replace(/^[«"(\s]+/, ''))
 const RITM_ZHIVYH = (dannye as any).ritm as Record<'reels' | 'carousel' | 'post', Ritm>
 // порог «ритм далеко»: у одного текста мера шумная (в опыте среднее по варианту 0,29-0,42), флажок только на явный провал
 export const RITM_POROG = 0.8
+
+// «Текст на экране» (17.12, Арина: «тексты не оч»): одна фраза на две надписи, один голос, вторая не объясняет.
+// Первая версия задания давала «Мне стыдно... / Тебе просто важно понимать...» и «...я не могу расслабиться / Вы все еще...»
+const KADR = /^\s*Кадр\s*\d+\s*:\s*(.*)$/gmu
+const LICO = { ya: /(?<!\p{L})(?:я|мне|меня|мной|мой|моя|мое|мои)(?!\p{L})/iu, ty: /(?<!\p{L})(?:ты|тебе|тебя|тобой|твой|твоя|твое|твои)(?!\p{L})/iu, vy: /(?<!\p{L})(?:вы|вам|вас|вами|ваш|ваша|ваше|ваши)(?!\p{L})/iu }
+const OBYASNYAET = /(?<!\p{L})(?:важно|понимать|на самом деле|потому что|это значит|это про|психик\p{L}*|границ\p{L}*|ресурс\p{L}*|травм\p{L}*|защит\p{L}*|механизм\p{L}*)(?!\p{L})/iu
+export function ekranProblemy(glavnoe: string): { problemy: string[]; detali: Record<string, unknown> } {
+  const k = [...glavnoe.matchAll(KADR)].map(m => m[1].trim()).filter(Boolean)
+  const problemy: string[] = [], detali: Record<string, unknown> = {}
+  if (k.length !== 2) { problemy.push('ekran_kadry'); detali.kadrov = k.length; return { problemy, detali } }
+  // чужие слова в кавычках («я занят», «ты мне надоела») голосом автора не считаем
+  const lico = (t: string) => { const bez = t.replace(/«[^»]*»|"[^"]*"/gu, ' '); return (Object.keys(LICO) as (keyof typeof LICO)[]).filter(x => LICO[x].test(bez)) }
+  const [a, b] = k.map(lico)
+  // скачок: в одной надписи «я», в другой «ты»/«вы» без «я», или «ты» в одной и «вы» в другой
+  const skachet = (x: string[], y: string[]) => (x.includes('ya') && !y.includes('ya') && (y.includes('ty') || y.includes('vy'))) || (x.includes('ty') && y.includes('vy') && !y.includes('ty'))
+  if (skachet(a, b) || skachet(b, a)) { problemy.push('ekran_golos'); detali.ekranGolos = k }
+  const ob = k[1].match(OBYASNYAET)
+  if (ob) { problemy.push('ekran_obyasnyaet'); detali.ekranObyasnyaet = ob[0] }
+  return { problemy, detali }
+}
 
 export type Proverka = {
   podpisNachalo: string
@@ -186,6 +209,8 @@ export function proverit(o: {
     const nach = F.filter(x => /\?\s*$/.test(x)).map(x => slova(x.replace(/^\s*\d+[.)]\s*/, '')).slice(0, 2).join(' '))
     if (nach.length >= 4 && new Set(nach).size < 3) { problemy.push('voprosy_odinakovye'); detali.voprosy = [...new Set(nach)] }
   }
+
+  if (f.kod === 'ekran') { const e = ekranProblemy(o.glavnoe); problemy.push(...e.problemy); Object.assign(detali, e.detali) }
 
   let r: Ritm | null = null, b: number | null = null
   // ритм речи меряем только там, где речь есть: у надписей на экране и сцены из фильма без лица мерить нечего

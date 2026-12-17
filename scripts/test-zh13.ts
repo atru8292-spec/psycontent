@@ -2,7 +2,7 @@
 //   npx tsx scripts/test-zh13.ts [путь к rezultaty-zh13.json опыта]   (с файлом: разбор и проверка на сохраненных текстах)
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
-import { FORMATY, formatPo, vybratAuto, KRUG_AUTO, imyaNaEkrane, korotkoNaEkrane } from '../lib/generation/zh13/formaty'
+import { FORMATY, formatPo, formatVybor, vybratAuto, KRUG_AUTO, imyaNaEkrane, korotkoNaEkrane } from '../lib/generation/zh13/formaty'
 import { OPORY, oporyPsihologa, vybratOporu } from '../lib/generation/zh13/opory'
 import { prompt13, SO_SCENOY, BEZ_SYUZHETA } from '../lib/generation/zh13/prompt'
 import { estSmert, estSmertVhod, frazySposob, netPomoshchi, PRAVILO_SMERT, NE_DLYA_SMERTI, vyrezatSposob, estPomosh, pomoshVKonce, FRAZA_POMOSHCHI, estPrizyv, oSmerti } from '../lib/mysli-o-smerti'
@@ -10,7 +10,7 @@ import { parseCarouselText } from '../lib/carousel/parse'
 import { pometitSposob, estNeA } from '../lib/generation/zh13/pometki'
 import { HODY, HOD_FORMATY, vybratHod } from '../lib/generation/zh13/hody'
 import { razobrat } from '../lib/generation/zh13/razbor'
-import { proverit, povtoryOborotov, podpisMoral, podpisVopros, podpisVoprosPloho, podpisPereskaz, dolyaPereskaza } from '../lib/generation/zh13/proverka'
+import { ekranProblemy, proverit, povtoryOborotov, podpisMoral, podpisVopros, podpisVoprosPloho, podpisPereskaz, dolyaPereskaza } from '../lib/generation/zh13/proverka'
 import { podobrat, avtorIz, primeryZhizni } from '../lib/generation/zh13/pishi'
 import { predstavlenie } from '../lib/generation/zh13/predstavlenie'
 import { tipPodpisi, podpisZadanie, podpisBlok, TIPY_PODPISI } from '../lib/generation/zh13/podpis'
@@ -34,8 +34,17 @@ let n = 0
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log('ok', name) }
 
 ok('30 форматов (карусель одна, на zh6), у каждого цель и хук, коды разные, у каждого zh13 есть 2-3 образца', () => {
-  assert.equal(FORMATY.length, 54)
-  assert.equal(new Set(FORMATY.map(f => f.kod)).size, 54)
+  assert.equal(FORMATY.length, 53)
+  assert.equal(new Set(FORMATY.map(f => f.kod)).size, 53)
+  {
+    const e = (t: string) => ekranProblemy(t).problemy.join(',')
+    assert.equal(e('Кадр 1: Ребенок уснул, а я все равно не могу расслабиться.\nКадр 2: Вы все еще прислушиваетесь.'), 'ekran_golos')
+    assert.equal(e('Кадр 1: Мне стыдно просить его писать.\nКадр 2: Тебе просто важно понимать, когда он напишет. Иначе «я занят» звучит как «ты мне надоела».'), 'ekran_golos,ekran_obyasnyaet')
+    assert.equal(e('Кадр 1: Я жду, когда ребенок уснет, чтобы побыть без него,\nКадр 2: а потом сплю все меньше, лишь бы это время не заканчивалось.'), '')
+    assert.equal(e('Кадр 1: Ты стыдишься просить его предупреждать,\nКадр 2: а сама успеваешь поверить, что он тебя разлюбил.'), '')
+    assert.equal(e('Кадр 1: одна надпись'), 'ekran_kadry')
+  }
+  assert.ok(!FORMATY.some(f => f.kod === 'pov_assoc') && formatPo('pov_assoc')?.vid === 'reels' && !formatVybor('pov_assoc') && formatVybor('ekran'), 'ассоциации убраны из выбора 17.12, старые тексты открываются, заново не пишутся')
   for (const f of FORMATY) { assert.ok(['uznavanie', 'polza', 'spor', 'doverie'].includes(f.cel), f.kod); assert.ok(f.huki.length, f.kod) }
   for (const k of ['pov_assoc', 'pov_scenka', 'golos', 'vrednye', 'sebe20', 'slyshit', 'dve_zhizni', 'film_bez', 'film_lico', 'spor', 'pravila', 'istoriya']) assert.ok(formatPo(k), k)
   assert.deepEqual(FORMATY.filter(f => f.vid === 'carousel').map(f => [f.kod, f.zh6]), [['karusel', true], ['karusel_sovet', undefined], ['karusel_prorab', undefined], ['karusel_chuvstvo', undefined], ['karusel_nachalo', undefined], ['karusel_tozhe', undefined], ['karusel_perevod', undefined], ['karusel_mysl', undefined], ['karusel_tipy', undefined], ['karusel_krug', undefined]])

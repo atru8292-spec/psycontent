@@ -3,14 +3,14 @@
 import type { Kadr } from '../kadry'
 
 // форматы, где в кадре ничего не играют; остальные (Вопрос и реакция, POV-сценка) нужно снимать
-export const VIDEO_KODY = new Set(['ekran', 'pov_assoc', 'slyshit'])
+export const VIDEO_KODY = new Set(['ekran', 'slyshit'])
 export const KADROV_MAX = 12, SEK_MAX = 55
 // shapka: держится сверху весь ролик; krupno: слово-удар; metka: мелкая строка над текстом
 export type Scena = { tekst: string; krupno?: string; metka?: string; strelka?: boolean; sek: number }
 export type Scenariy = { shapka: string; sceny: Scena[]; vsego: number }
 
 // Знаки, которых нет в нашем шрифте (эмодзи, стрелки), Satori качает из интернета и может зависнуть: оставляем только свои
-const NE_NASHI = /[^\p{Script=Cyrillic}a-zA-Z0-9\s.,:;!?…«»“”„"'()\-–—+=%№₽*/&@]/gu
+const NE_NASHI = /[^\p{Script=Cyrillic}a-zA-Z0-9\s.,:;!?…«»“”„"'()[\]\-–—+=%№₽*/&@]/gu
 // сначала приводим похожие знаки к своим: неразрывный дефис, «й» из двух знаков с Mac, апостроф; остальные чужие меняем на
 // пробел, чтобы слова не слиплись (ревью 17.12)
 const chist = (s: string) => s.normalize('NFC').replace(/[\u2010\u2011]/gu, '-').replace(/[\u2018\u2019]/gu, "'").replace(/\s*\[[^\]]*\]\s*/gu, ' ').replace(/\s*≠\s*/gu, ' не равно ').replace(NE_NASHI, ' ').replace(/[^\S\n]+/gu, ' ').replace(/ ([.,!?…])/gu, '$1').trim()
@@ -26,18 +26,9 @@ export function scenariy(kod: string, kadry: Kadr[] | null, opisanie = false): S
   if (!VIDEO_KODY.has(kod) || !kadry || kadry.length < 2 || kadry.length > KADROV_MAX || kadry.some(k => !k.nadpis)) return null
   const t = kadry.map(k => bezVneshnih(chist(k.nadpis)))
   if (t.some(x => !x || x.length > NADPIS_MAX)) return null
-  let shapka = '', sceny: Scena[]
-  if (kod === 'pov_assoc') {
-    shapka = t[0]
-    sceny = kadry.map((k, i) => {
-      if (!i) return { tekst: t[0], sek: sekundNaChtenie(t[0], 2.5) }
-      // «УЖИН\nВключаю чужие разговоры», «ПАУЗА. Почему так долго?», «СТЫД «Что со мной не так?»»
-      const m = t[i].match(/^([А-ЯЁ]{2,}(?:[ -][А-ЯЁ]{2,})*)(?:[\s.:,]+)([\s\S]+)$/u)
-      return m ? { krupno: m[1], tekst: m[2].trim(), sek: sekundNaChtenie(t[i], k.sekundy) } : { tekst: t[i], sek: sekundNaChtenie(t[i], k.sekundy) }
-    })
-    // слова про боль не бросаем на последнем («СТРАХ. А если меня никто не полюбит?»): ведем в описание (проход новичком 17.12)
-    if (opisanie) sceny.push({ tekst: 'Продолжение в описании', strelka: true, sek: 2.5 })
-  } else if (kod === 'slyshit') {
+  const shapka = ''
+  let sceny: Scena[]
+  if (kod === 'slyshit') {
     sceny = kadry.map((k, i) => {
       const m = t[i].match(/^([^:«“]{4,40}):\s*([\s\S]+)$/u)
       const tekst = m ? m[2].replace(/^“([\s\S]*)”$/u, '«$1»') : t[i]
@@ -51,8 +42,10 @@ export function scenariy(kod: string, kadry: Kadr[] | null, opisanie = false): S
   return vsego > SEK_MAX ? null : { shapka, sceny, vsego }
 }
 
-export type Fon = 'svoy' | 'siren' | 'krem' | 'shalfey' | 'noch'
-export const FONY: { kod: Fon; imya: string }[] = [
+export type Cvet = 'svoy' | 'siren' | 'krem' | 'shalfey' | 'noch'
+// фон: цвет, видео по настроению («video:spokoyno») или фото психолога из каруселей
+export type Fon = Cvet | `video:${string}` | 'foto'
+export const FONY: { kod: Cvet; imya: string }[] = [
   { kod: 'svoy', imya: 'Твои цвета' }, { kod: 'siren', imya: 'Сирень' }, { kod: 'krem', imya: 'Крем' }, { kod: 'shalfey', imya: 'Шалфей' }, { kod: 'noch', imya: 'Темный' },
 ]
-export const isFon = (x: unknown): x is Fon => FONY.some(f => f.kod === x)
+export const isFon = (x: unknown): x is Fon => FONY.some(f => f.kod === x) || x === 'foto' || (typeof x === 'string' && /^video:[a-z]{3,12}$/.test(x))

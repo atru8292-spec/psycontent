@@ -1,5 +1,5 @@
 // Серверная часть каруселей: загрузка материала и оформления, фото из хранилища, рендер PNG.
-import { svoyaKartinka } from './svoya'
+import { svoyaKartinka, svoeFoto } from './svoya'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ImageResponse } from 'next/og'
 import { fontsFor, paperDataUrl, chalkDataUrl } from './fonts'
@@ -83,8 +83,8 @@ export async function loadBranding(db: SupabaseClient, userId: string): Promise<
     myDesign: normMyDesign(p?.carousel_my_design),
     canSaveMine: !!p && 'carousel_my_design' in p,
     tone: { intensity: p?.intensity ?? null, profanity: p?.profanity ?? null },
-    avatarPath: p?.avatar_path || null,
-    photoPaths: Array.isArray(p?.carousel_photos) ? p!.carousel_photos.filter((x: unknown) => typeof x === 'string').slice(0, MAX_PHOTOS) : [],
+    avatarPath: svoeFoto(userId, p?.avatar_path) ? p!.avatar_path : null,
+    photoPaths: Array.isArray(p?.carousel_photos) ? p!.carousel_photos.filter((x: unknown) => svoeFoto(userId, x)).slice(0, MAX_PHOTOS) : [],
     palette: parsePalette(p?.carousel_palette),
     decor: normDecor(p?.carousel_decor),
   }

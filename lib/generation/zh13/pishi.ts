@@ -12,7 +12,7 @@ import { toneStep } from '../tone'
 import { tonDlyaZadaniya } from '../../polzunki'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
-import { FORMATY, KARUSELI_PAR, NE_NA_TYAZHELOM, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
+import { FORMATY, KARUSELI_PAR, NE_NA_TYAZHELOM, HUKI_MYSLI, formatPo, formatVybor, vybratAuto, type Format13 } from './formaty'
 import { oporyPsihologa, vybratOporu } from './opory'
 import { prompt13, prompt18, prompt19, prompt19f, FORMATY19, ZHIVYE_PEREVODY, PRIMERY_SOVET, TYAZHELO, tyazhelo19, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
 import { razobrat, type Rezultat13 } from './razbor'
@@ -247,7 +247,7 @@ const temyAnkety = (profile: any): string[] => {
 // образцы (zh11 podobrat): подачи формата по порядку, тот же вид выше, у поста образцы не из каруселей; не та же тема,
 // не находки, из которых собрана тема; не похожие друг на друга; недавние у психолога реже
 const RODNYE: Record<string, string[]> = {
-  pov_scenka: ['pov_assoc', 'ekran'], slyshit: ['ekran', 'pov_assoc'], sebe20: ['istoriya', 'mysl'], dve_zhizni: ['mysl', 'spor'],
+  pov_scenka: ['ekran'], slyshit: ['ekran'], sebe20: ['istoriya', 'mysl'], dve_zhizni: ['mysl', 'spor'],
   film_bez: ['film_lico'], film_lico: ['film_bez', 'mysl'], golos: ['scenka'], vrednye: ['scenka'], rol: ['vrednye', 'scenka'], napaltsah: ['mysl'], istoriya: ['sebe20'], pov_assoc: ['ekran'],
   // 30.11: новые и возвращенные форматы
   kabinet: ['ekran', 'sessiya'], do_posle: ['scenka', 'golos'], doska: ['napaltsah', 'mysl'], yarlyk: ['spor', 'mysl'], ugadayka: ['spisok', 'mysl'],
@@ -508,7 +508,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   let rang: Rang[] = []
   let vybor: Vybor
   let zamenaS: string | null = null
-  const vybran = formatPo(z.formatKod || '')
+  const vybran = formatVybor(z.formatKod || '')
   if (vybran) {
     if (vybran.trebuet === 'fakty' && !fakty) throw new KodOshibki('net_faktov')
     if (vybran.trebuet === 'scena' && !scena) throw new KodOshibki('net_sceny')

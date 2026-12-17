@@ -8,7 +8,7 @@ import { errTag } from '@/lib/safe-error'
 import { serverTrack } from '@/lib/track-server'
 import { dannyePlana, izmenitPlan, planV2 } from '@/lib/kontent-plan/db'
 import { drugayaStroka, sobrat, strokiTemy, dozvoleny, temyIzProfilya, nedelyaPishetsya, slotyVRabote, type Hranimoe } from '@/lib/kontent-plan/plan'
-import { formatPo } from '@/lib/generation/zh13/formaty'
+import { formatPo, formatVybor } from '@/lib/generation/zh13/formaty'
 import { OSNOVA, PRAVILA_OSNOVY, chistit, estKudaZapis, predlozhitRubriku, osnovaIz, strokaPriglasheniya, type Osnova } from '@/lib/kontent-plan/osnova'
 import { napisatPriglasheniya, podobratGrani, predlozhitBol } from '@/lib/kontent-plan/osnova-ai'
 import { SHAGI } from '@/lib/upakovka/sborka'
@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
       const o = sobrat(d.vhod)
       const izOcheredi = [o.segodnya, ...o.vse].find(s => s?.id === id) || null
       const tema = izOcheredi?.tema || (typeof body?.slot?.tema === 'string' && strokiTemy(body.slot.tema).length ? body.slot.tema : null)
-      const kodF = formatPo(typeof body?.kod === 'string' ? body.kod : izOcheredi?.kod || '')
+      const kodF = formatVybor(typeof body?.kod === 'string' ? body.kod : izOcheredi?.kod || '')
       if (!tema || !kodF || kodF.trebuet) return NextResponse.json({ error: 'not_found' }, { status: 404 })
       const pokazany = Array.isArray(body?.pokazany) ? body.pokazany.filter((x: unknown) => typeof x === 'string').slice(0, 30) : []
       const strokaSejchas = typeof body?.slot?.stroka === 'string' && strokiTemy(tema).includes(body.slot.stroka) ? body.slot.stroka : izOcheredi?.stroka || ''
