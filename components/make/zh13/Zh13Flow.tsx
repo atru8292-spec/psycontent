@@ -889,7 +889,7 @@ export default function Zh13Flow() {
   const karusel = ready?.vid === 'carousel' && !!ready.text
   const tekst = ready ? ready.edited ?? ready.glavnoe : ''
   const kadry = ready ? kadryIz(ready) : null // рилс без голоса: список надписей вместо сплошного текста
-  const sVideo = useMemo(() => ready?.video && ready.postId ? scenariy(ready.kod, kadry, !!ready.podpis) : null, [ready?.video, ready?.postId, ready?.kod, tekst, !!ready?.podpis]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sVideo = ready?.video && ready.postId ? scenariy(ready.kod, kadry, !!ready.podpis) : null // не хук: выше есть ранние выходы
   const setTekst = (t: string) => setVarianty(prev => prev.map((v, i) => (i === idx && v.status === 'ready' ? { ...v, edited: t } : v)))
   // быстрая правка (09.12): сервер переписывает и сохраняет, результат становится новым исходным текстом
   const popravit = async (kak: string) => {
