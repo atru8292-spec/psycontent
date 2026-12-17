@@ -251,7 +251,7 @@ const RODNYE: Record<string, string[]> = {
   film_bez: ['film_lico'], film_lico: ['film_bez', 'mysl'], golos: ['scenka'], vrednye: ['scenka'], rol: ['vrednye', 'scenka'], napaltsah: ['mysl'], istoriya: ['sebe20'], pov_assoc: ['ekran'],
   // 30.11: новые и возвращенные форматы
   kabinet: ['ekran', 'sessiya'], do_posle: ['scenka', 'golos'], doska: ['napaltsah', 'mysl'], yarlyk: ['spor', 'mysl'], ugadayka: ['spisok', 'mysl'],
-  ozhidanie: ['ekran', 'pov_scenka'], p_povod: ['p_razoblachenie', 'spor'], p_otvet: ['kommentariy', 'mysl'], p_portret: ['mysl'], p_udar: ['mysl'],
+  ozhidanie: ['ekran', 'pov_scenka'], reakciya: ['ekran', 'kabinet'], p_povod: ['p_razoblachenie', 'spor'], p_otvet: ['kommentariy', 'mysl'], p_portret: ['mysl'], p_udar: ['mysl'],
   p_fraza: ['pravila', 'mysl'], p_razlichenie: ['mysl'], p_istoriya: ['istoriya', 'sebe20'],
 }
 // тон живых образцов под манеру психолога (28.11, Арина: «и с матом, и без, и бережные, но живые»): раньше образцы шли
@@ -864,7 +864,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const podpisDoPred = rez.podpis
   dobavitSobir(rez)
   // опыт g15: без шаблонного представления (Арина 10.12: «живые темы не перечисляют»)
-  const oSebe19 = (g19 || g19f) && !rez.podpis && !(z.priglashenie && svoyaStroka) && profile?.o_sebe_net !== true && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, proshlyePodpisi) || prostayaPodpis(profile) : ''
+  const oSebe19 = (g19 || g19f) && (n + sdvig) % 3 === 0 && !rez.podpis && !(z.priglashenie && svoyaStroka) && profile?.o_sebe_net !== true && !oSmerti(rez.glavnoe, smert) ? g19Podpis(profile, proshlyePodpisi) || prostayaPodpis(profile) : ''
   // рубрика у пар не на слайде (сломала бы пару), а в подписи
   const rubrikaPodpis = rubrika19 && KARUSELI_PAR.has(f.kod) && !oSmerti(rez.glavnoe, smert) ? `Рубрика «${rubrika19}».` : ''
   const opis19 = opisKar && !oSmerti(rez.glavnoe, smert) && opisanieGoditsya(opisKar, rez.glavnoe) ? opisKar : ''

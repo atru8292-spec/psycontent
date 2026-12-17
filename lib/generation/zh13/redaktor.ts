@@ -21,7 +21,7 @@ const TOLKO_G19 = new Set<VidRedaktora>(['obraz', 'pervaya'])
 export type Redaktura = { mesta: Pometka[]; podpis: 'ok' | 'spor' | 'pereskaz'; pochemu?: string; ms?: number }
 
 // форматы, где шутка, абсурд или совет и есть устройство текста
-const YUMOR = new Set(['rol', 'vrednye', 'p_antisovet', 'malysh', 'napaltsah', 'ozhidanie'])
+const YUMOR = new Set(['rol', 'vrednye', 'p_antisovet', 'malysh', 'napaltsah', 'ozhidanie', 'reakciya'])
 const BEZ_SOVETA = new Set([...SOVET_EST_TEKST, 'rol', 'vrednye', 'p_antisovet', 'p_fraza'])
 
 // служебные метки разметки; роли сценки («Мама:», «Я, обычная реакция:») только у сценок, иначе под роль попадает

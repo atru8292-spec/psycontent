@@ -140,7 +140,7 @@ const TELO = { test: (f: string) => TELO_STARO.test(f) || TELO_RYADOM.test(f) }
 const CHELOVEK = /(?<!\p{L})(мам\p{L}*|пап\p{L}*|отц\p{L}*|отец|матер\p{L}*|мать|муж\p{L}*|жен\p{L}*|партнер\p{L}*|бывш\p{L}*|начальни\p{L}*|руководител\p{L}*|босс\p{L}*|свекров\p{L}*|тещ\p{L}*|свекр\p{L}*|подруг\p{L}*|друг\p{L}*|сестр\p{L}*|брат\p{L}*|родител\p{L}*|родн\p{L}*|родственни\p{L}*|коллег\p{L}*|советчик\p{L}*|бабушк\p{L}*|дедушк\p{L}*|сын\p{L}*|дочер\p{L}*|дочк\p{L}*|ребенк\p{L}*|детям|психолог\p{L}*|терапевт\p{L}*|врач\p{L}*|учител\p{L}*|соседк\p{L}*|сосед\p{L}*|парн\p{L}*|девушк\p{L}*|человек\p{L}*|людям|тем,\s+кто|тому,\s+кто|той,\s+кто|знаком\p{L}*|заказчик\p{L}*|клиент\p{L}*|блогер\p{L}*|тренер\p{L}*|себе)(?!\p{L})/iu
 
 // форматы из надписей и кадров: короткие строки там и есть формат
-const BEZ_RVANO = ['ekran', 'pov_assoc', 'pov_scenka', 'slyshit', 'film_bez', 'kabinet', 'ozhidanie']
+const BEZ_RVANO = ['ekran', 'pov_assoc', 'pov_scenka', 'slyshit', 'film_bez', 'kabinet', 'ozhidanie', 'reakciya']
 
 export function rubrikaVoprosov(t: string): string | null {
   const m = String(t).match(/неудобные\s+вопросы\s+(.{2,80}?)\s+за\s+(?:вас|тебя)/iu)

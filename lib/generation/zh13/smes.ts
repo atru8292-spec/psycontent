@@ -35,7 +35,7 @@ export const dostupen = (f: Format13, u: Uslovie) => (f.trebuet !== 'fakty' || u
   && (f.trebuet !== 'mysl' || !!u.mysl)
   && !(u.smert && (NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor' || (f.kod === 'perevod' && opyt('g19'))))
   && !neProrab(f.kod, `${u.tema} ${u.svoya || ''}`)
-  && !(KARUSELI_PAR.has(f.kod) && (u.smert || neSovet(u.tema, u.mysl, u.tyazhelo))) // шутка на тяжелой теме ранит; «Перевожу»: новый «Перевожу» смешной и злой (ревью 15.12)
+  && !((KARUSELI_PAR.has(f.kod) || f.kod === 'reakciya') && (u.smert || neSovet(u.tema, u.mysl, u.tyazhelo))) // шутка на тяжелой теме ранит; «Перевожу»: новый «Перевожу» смешной и злой (ревью 15.12)
 
 // рилсы без лица (надписи, слова на экране, сцена из фильма): их можно снять, не показываясь в кадре
 // ozhidanie, pov_scenka и pov_assoc сняты (ревью 30.11): там человек в кадре играет реакцию или сидит с чаем

@@ -34,8 +34,8 @@ let n = 0
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log('ok', name) }
 
 ok('30 форматов (карусель одна, на zh6), у каждого цель и хук, коды разные, у каждого zh13 есть 2-3 образца', () => {
-  assert.equal(FORMATY.length, 53)
-  assert.equal(new Set(FORMATY.map(f => f.kod)).size, 53)
+  assert.equal(FORMATY.length, 54)
+  assert.equal(new Set(FORMATY.map(f => f.kod)).size, 54)
   for (const f of FORMATY) { assert.ok(['uznavanie', 'polza', 'spor', 'doverie'].includes(f.cel), f.kod); assert.ok(f.huki.length, f.kod) }
   for (const k of ['pov_assoc', 'pov_scenka', 'golos', 'vrednye', 'sebe20', 'slyshit', 'dve_zhizni', 'film_bez', 'film_lico', 'spor', 'pravila', 'istoriya']) assert.ok(formatPo(k), k)
   assert.deepEqual(FORMATY.filter(f => f.vid === 'carousel').map(f => [f.kod, f.zh6]), [['karusel', true], ['karusel_sovet', undefined], ['karusel_prorab', undefined], ['karusel_chuvstvo', undefined], ['karusel_nachalo', undefined], ['karusel_tozhe', undefined], ['karusel_perevod', undefined], ['karusel_mysl', undefined], ['karusel_tipy', undefined], ['karusel_krug', undefined]])
@@ -609,7 +609,7 @@ ok('частота и вкус психолога 30.11: редко сам не 
   assert.equal(v2.kod, 'scenka', 'то, что не заходит, после всех, даже если модель поставила первым')
   const kody6 = new Set((zh6Formaty as { code: string }[]).map(x => x.code))
   for (const k of [...KARUSELI_CHASTO, ...KARUSELI_INOGDA]) assert.ok(kody6.has(k), `вид карусели ${k}`)
-  for (const kod of ['ugadayka', 'ozhidanie']) assert.ok(NE_DLYA_SMERTI.has(kod), `${kod} не при мыслях о смерти`)
+  for (const kod of ['ugadayka', 'ozhidanie', 'reakciya']) assert.ok(NE_DLYA_SMERTI.has(kod), `${kod} не при мыслях о смерти`)
   // повод (ревью 30.11): «Подбери сам» дает «Реакцию на повод» только при поводе в мысли
   assert.ok(!dlyaAvto(formatPo('p_povod')!, { ...u, mysl: true }), 'без повода в авто нет')
   assert.ok(dlyaAvto(formatPo('p_povod')!, { ...u, mysl: true, povod: POVOD.test('Листала ленту и увидела картинку') }), 'с поводом есть')

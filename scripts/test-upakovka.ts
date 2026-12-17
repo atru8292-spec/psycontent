@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { upakovkaIz, pervyeStroki, pravlen, sobratTerapiyu, sobratObomne, sobratShapku, storisKakBylo, type Fakty, type TekstyModeli } from '../lib/upakovka/sborka'
 import { neVlezaet } from '../lib/stories/render'
-import { proverenyeTeksty } from '../lib/upakovka/upakovka-ai'
+import { naVy, proverenyeTeksty } from '../lib/upakovka/upakovka-ai'
 
 let n = 0
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log('ok', name) }
@@ -52,6 +52,9 @@ ok('тексты модели через код: реклама, «не X, а Y�
   assert.deepEqual(t.sChem, ['«Гуглю симптомы ночью»', '«Проверяю работу»'])
   assert.equal(t.kakRabotayu, '')
   assert.deepEqual(t.sKem, ['С теми, кто не спит'])
+  // 17.12: под «С кем я работаю» только «С теми, ...»; обращение хранится кодом vy, а не словами
+  assert.deepEqual(proverenyeTeksty({ vstrecha: ['Знакомимся'], sKem: ['Берешь на себя чужую работу', 'С мамами, которые устают', 'Со взрослыми дочерьми'] })!.sKem, ['С мамами, которые устают', 'Со взрослыми дочерьми'])
+  assert.deepEqual(['vy', 'vy_devochki', 'На «вы»', 'ty', null].map(naVy), [true, true, true, false, false])
   assert.equal(proverenyeTeksty({}), null)
 })
 

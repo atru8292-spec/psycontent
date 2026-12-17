@@ -74,7 +74,8 @@ export const ZADANIYA_OPYT15 = [
 ]
 const ZADANIYA: { kod: string; mysl?: string; tema?: string; tolkoVybor?: boolean; n?: number; pred?: string; u?: string; prof?: string; sposob?: any }[] = NABOR === 'opyt15' ? ZADANIYA_OPYT15 : NABOR === 'odna' ? [
   // 15.12: одна тема, способ выбирает код, как на сайте (--tema, --prof, --u)
-  { kod: flag('kod') || 'mysl', tema: flag('tema') || 'Мамы и взрослые дочери', u: flag('u') || 'marina', prof: flag('prof') || 'berezhno' },
+  // --n=: номер текста у психолога (строка о себе под каждым третьим), --mysl=: своя история вместо темы
+  { kod: flag('kod') || 'mysl', ...(flag('mysl') ? { mysl: flag('mysl') } : {}), tema: flag('tema') || 'Мамы и взрослые дочери', u: flag('u') || 'marina', prof: flag('prof') || 'berezhno', ...(flag('n') ? { n: Number(flag('n')) / 5 } : {}) },
 ] : NABOR === 'svoi6' ? [
   // 15.12: у каждого психолога два его способа, темы новые (после правок «голос лектора»)
   { kod: 'mysl', tema: 'Отношения без статуса', u: 'olga', prof: 'pryamo', sposob: 'spor' }, { kod: 'mysl', tema: 'Свекровь и родня', u: 'olga', prof: 'pryamo', sposob: 'drugoy' },
