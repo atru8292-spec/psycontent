@@ -137,7 +137,7 @@ export const EVENTS = {
 export const isLandingEvent = (e: string) => e.startsWith('land_')
 // События, которые пишет только сервер (serverTrack): из браузера через /api/ev не принимаются, иначе человек
 // мог бы подделать свои счетчики «показали» и «ответили» в опросе
-export const SERVER_ONLY = new Set(['exit_survey_shown', 'exit_survey_sent', 'plan_week_start', 'plan_week_done', 'skan_profil', 'skan_eto_ya', 'skan_done', 'skan_error', 'skan_schet'])
+export const SERVER_ONLY = new Set(['exit_survey_shown', 'exit_survey_sent', 'plan_week_start', 'plan_week_done', 'skan_profil', 'skan_eto_ya', 'skan_done', 'skan_error', 'skan_schet', 'video_sobrano'])
 
 export type EventName = keyof typeof EVENTS
 export const EVENT_NAMES = Object.keys(EVENTS) as EventName[]

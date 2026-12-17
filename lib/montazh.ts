@@ -11,6 +11,8 @@ export type Nadpisi = { glavnaya: string; poHodu: string[] }
 const ROLI = new Set(['scenka', 'golos', 'do_posle', 'sessiya'])
 const OTDELNO = new Set(['reakciya', 'ozhidanie', 'pov_scenka'])
 const FILM = new Set(['film_bez', 'film_lico'])
+// без голоса: не разобрались на кадры, значит, наших шагов нет и остаются шаги модели (ревью 17.12)
+const NEMYE = new Set(['ekran', 'pov_assoc', 'slyshit', 'kabinet', ...OTDELNO])
 
 // «Текст на экране» модель пишет по-разному: одна строка; «a»; «b»; «c»; «a», плашки: «b», «c»
 export function razobratNadpisi(n: string): Nadpisi {
@@ -38,13 +40,13 @@ export function shagiSemki(kakSnyat: string[], vid: Vid): string[] {
 
 const sekund = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'секунда' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'секунды' : 'секунд'}`
 const vInstagram = (opisanie: boolean, zvuk = false) => [
-  'Открой Instagram, нажми «+», выбери Reels и этот ролик',
+  `${opisanie ? 'Скопируй здесь описание. ' : ''}Открой Instagram, нажми «+», выбери Reels и этот ролик`,
   ...(zvuk ? ['Нажми на значок ноты и выбери тихую музыку. Можно и без нее'] : []),
   opisanie ? 'Нажми «Далее», вставь описание и выложи' : 'Нажми «Далее» и выложи',
 ]
 const EXPORT = 'Нажми «Экспорт» вверху справа. Готовый ролик сохранится в телефон'
 const SDVIN = 'Сдвинь надпись пальцем повыше, чтобы не закрывала лицо'
-const TEKST_RYADOM = 'Текст положи рядом, на листке или на втором экране. Подглядывать и менять слова можно'
+const TEKST_RYADOM = 'Снимай обычной камерой, телефон вертикально. Текст положи рядом: подглядывать и менять слова можно'
 // надпись внутри шага: без лишних кавычек и точки на конце
 const cit = (s: string) => `«${s.replace(/\n/g, ' ').replace(/^«([^«»]+)»$/u, '$1').replace(/(?<!\.)\.$/u, '')}»`
 
@@ -56,7 +58,7 @@ const sTelefonom = (svoi: string[], semka: string[]) => { const i = semka.findIn
 export const prostymiSlovami = (s: string) => s.replace(/(?<![а-яё])хук(?![а-яё])/giu, 'главную надпись').replace(/плашки/giu, 'надписи').replace(/плашку/giu, 'надпись')
 
 export function montazh(o: { kod: string; nadpis: string; kadry: Kadr[] | null; opisanie: boolean; kakSnyat: string[] }): Montazh | null {
-  if (FILM.has(o.kod)) return null
+  if (FILM.has(o.kod) || (NEMYE.has(o.kod) && !o.kadry)) return null
   const n = nadpisiRilsa(o.kod, o.nadpis)
   const vid: Vid = o.kadry ? (OTDELNO.has(o.kod) ? 'kadry_otdelno' : 'kadry_fon') : ROLI.has(o.kod) ? 'roli' : n.poHodu.length || o.kod === 'voprosy' ? 'po_hodu' : 'odna'
   const semka = shagiSemki(o.kakSnyat, vid)
@@ -71,7 +73,7 @@ export function montazh(o: { kod: string; nadpis: string; kadry: Kadr[] | null; 
   const VOYTI = (chto: string) => `Открой CapCut, нажми «Новый проект», отметь ${chto} и нажми «Добавить»`
   if (vid === 'odna') return {
     vid, snyat: [...semka, TEKST_RYADOM], gde: 'Instagram', shagi: [
-      'Открой Instagram, нажми «+», выбери Reels и свое видео',
+      `${o.opisanie ? 'Скопируй здесь описание. ' : ''}Открой Instagram, нажми «+», выбери Reels и свое видео`,
       ...(n.glavnaya ? [`Нажми «Аа» и вставь надпись ${cit(n.glavnaya)}. Она останется на весь ролик`, SDVIN] : []),
       o.opisanie ? 'Нажми «Далее», вставь описание и выложи' : 'Нажми «Далее» и выложи',
     ],
@@ -80,14 +82,14 @@ export function montazh(o: { kod: string; nadpis: string; kadry: Kadr[] | null; 
     vid, snyat: [...semka, TEKST_RYADOM], gde: 'CapCut', shagi: [
       VOYTI('свое видео'), ...nadpisNaVes,
       ...(o.kod === 'voprosy' ? ['Прокрути видео до первого вопроса и добавь его через «Текст», ниже главной надписи', 'Растяни полоску с вопросом до следующего вопроса. Остальные добавь так же']
-        : ['Прокрути видео до слов, к которым подходит следующая надпись. Добавь ее так же, через «Текст», ниже главной', 'Остальные добавь так же. Каждую держи, пока говоришь об этом']),
+        : [`Вторая надпись ${cit(n.poHodu[0])}. Прокрути видео до слов, к которым она подходит, и добавь ее так же, ниже главной`, ...(mn ? ['Остальные надписи из списка добавь так же. Каждую держи, пока говоришь об этом'] : [])]),
       EXPORT, ...vInstagram(o.opisanie),
     ], proshche: n.glavnaya ? 'Можно проще: оставь одну главную надпись и добавь ее прямо в Instagram, значок «Аа». CapCut тогда не нужен' : undefined,
   }
   if (vid === 'roli') {
     const raz = ['Посмотри реплику в тексте и сними ее отдельным коротким видео. Так по порядку все реплики', 'Обе роли играешь ты. Для второй поменяй что-то одно: кофту, очки или место']
     return {
-      vid, snyat: sTelefonom(['Поставь телефон на уровне глаз', ...raz], semka), gde: 'CapCut', shagi: [
+      vid, snyat: sTelefonom(['Поставь телефон вертикально на уровне глаз', ...raz], semka), gde: 'CapCut', shagi: [
         'Открой CapCut, нажми «Новый проект». Отмечай видео по порядку реплик и нажми «Добавить»: они склеятся сами',
         'Если до или после реплики лишняя тишина, нажми на это видео внизу экрана и потяни его край к середине',
         ...nadpisNaVes, ...eshche, EXPORT, ...vInstagram(o.opisanie),
@@ -107,7 +109,7 @@ export function montazh(o: { kod: string; nadpis: string; kadry: Kadr[] | null; 
   const mesto = semka.map(x => x.split(/[:,]\s/u)[0]).find(x => /^(?:сними|сядь|поставь)/iu.test(x))
   const PERVAYA = 'Вернись сюда за первой надписью. В CapCut нажми «Текст», потом «Добавить текст», вставь ее и нажми галочку'
   if (vid === 'kadry_otdelno') return {
-    vid, snyat: ['Поставь телефон на уровне глаз', ...(mesto && !/телефон/iu.test(mesto) ? [mesto] : []), ...k.map((x, i) => `Сними видео ${i + 1}, ${sekund(sek[i])}${x.deystvie ? `. В кадре: ${x.deystvie}` : i === 0 && o.kod === 'reakciya' ? '. Спокойно смотри в камеру' : ''}`)], gde: 'CapCut', shagi: [
+    vid, snyat: ['Поставь телефон вертикально на уровне глаз', ...(mesto && !/телефон/iu.test(mesto) ? [mesto] : []), ...k.map((x, i) => `Сними видео ${i + 1}, ${sekund(sek[i])}${x.deystvie ? `. В кадре: ${x.deystvie}` : i === 0 && o.kod === 'reakciya' ? '. Спокойно смотри в камеру' : ''}`)], gde: 'CapCut', shagi: [
       `${VOYTI('видео по порядку')}: они склеятся сами`,
       PERVAYA, SDVIN,
       'Внизу под видео появилась полоска с надписью. Потяни ее правый край до конца первого видео',

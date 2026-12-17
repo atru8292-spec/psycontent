@@ -45,6 +45,7 @@ export function kadryCely(bylo: string, stalo: string): boolean {
 export const KADRY_T = {
   zag: 'Надписи на видео',
   vKadre: 'В кадре:',
+  prosto: 'Поправь, если нужно, и собери видео заново',
   znachok: 'Значок справа копирует одну надпись',
   skopirovat: (n: number) => `Скопировать надпись ${n}`,
   skopirovana: (n: number) => `Надпись ${n} скопирована`,

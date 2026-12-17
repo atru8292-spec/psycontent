@@ -160,7 +160,7 @@ function Glavnoe({ text }: { text: string }) {
   // метка роли или кадра, а не начало обычной фразы («Вопрос такой: ...»): роль в тексте повторяется
   const metki = new Map<string, number>()
   for (const l of text.split('\n')) { const m = l.match(/^\s*([А-ЯЁA-Z][А-Яа-яЁёA-Za-z\s\d-]{0,24}):\s+/u); if (m) metki.set(m[1], (metki.get(m[1]) || 0) + 1) }
-  const metka = (x: string) => /^(?:Кадр|Слайд|Экран)\s*\d|^(?:Психолог|Клиент|Клиентка|Я)$/u.test(x) || (metki.get(x) || 0) > 1
+  const metka = (x: string) => /^(?:Кадр|Слайд|Экран)\s*\d|^[А-ЯЁ][а-яё]*$/u.test(x) || (metki.get(x) || 0) > 1
   return (
     <div className="space-y-3">
       {blocks.map((b, i) => (
@@ -889,7 +889,7 @@ export default function Zh13Flow() {
   const karusel = ready?.vid === 'carousel' && !!ready.text
   const tekst = ready ? ready.edited ?? ready.glavnoe : ''
   const kadry = ready ? kadryIz(ready) : null // рилс без голоса: список надписей вместо сплошного текста
-  const sVideo = !!ready?.video && !!ready.postId && !!scenariy(ready.kod, kadry)
+  const sVideo = useMemo(() => ready?.video && ready.postId ? scenariy(ready.kod, kadry, !!ready.podpis) : null, [ready?.video, ready?.postId, ready?.kod, tekst, !!ready?.podpis]) // eslint-disable-line react-hooks/exhaustive-deps
   const setTekst = (t: string) => setVarianty(prev => prev.map((v, i) => (i === idx && v.status === 'ready' ? { ...v, edited: t } : v)))
   // быстрая правка (09.12): сервер переписывает и сохраняет, результат становится новым исходным текстом
   const popravit = async (kak: string) => {
@@ -1014,7 +1014,8 @@ export default function Zh13Flow() {
             )}
 
             {/* рилс без голоса сервис собирает сам (17.12); инструкция для тех, кто хочет снять по-своему, стоит ниже */}
-            {sVideo ? <div className={editing ? 'max-lg:hidden' : ''}><SobratVideo postId={ready.postId} tekst={tekst} onVzyato={kopiyaKadra} panel={!typing && !editing} onMore={() => setMoreOpen(true)} /></div>
+            {/* пока текст правят, блока нет на всех ширинах: он пересчитывался на каждую букву (ревью 17.12) */}
+            {sVideo ? (editing ? null : <SobratVideo key={ready.postId} postId={ready.postId} tekst={tekst} scenariy={sVideo} opisanie={ready.podpis} onOpisanie={() => deystvie(ready.postId, 'copy_podpis')} onVzyato={kopiyaKadra} panel={!typing} onMore={() => setMoreOpen(true)} />)
               : <div className="xl:hidden"><KakSnyat v={ready} kadry={kadry} open={kakOpen} onToggle={() => setKakOpen(o => !o)} /></div>}
 
             {/* компьютер: действия над текстом, чтобы «Скопировать» не уезжала под длинный текст */}
@@ -1044,7 +1045,7 @@ export default function Zh13Flow() {
                 </>
               ) : (
                 <>
-                  {kadry ? <Kadry key={`${ready.postId}:${tekst}`} kadry={kadry} onCopy={kopiyaKadra} />
+                  {kadry ? <Kadry key={`${ready.postId}:${tekst}`} kadry={kadry} onCopy={kopiyaKadra} prosto={!!sVideo} />
                     : <Svernutyi key={`${idx}:${tekst.length}`} open={polnost} onOpen={() => setPolnost(true)}><Glavnoe text={tekst} /></Svernutyi>}
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                     <button type="button" onClick={() => { setPolnost(true); setEditing(true) }} disabled={!!popravlyayu} className={BTN_S}><PenLine className="w-[18px] h-[18px]" />Править текст</button>
