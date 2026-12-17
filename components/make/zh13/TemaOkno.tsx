@@ -17,6 +17,8 @@ import { OKNO, OSNOVA_T, PLAN_T } from '@/lib/kontent-plan/teksty'
 import { GOING } from '@/lib/zh13-zapusk'
 import { track } from '@/lib/track'
 import type { PlanSlot } from './PlanSegodnya'
+import Kadry from './Kadry'
+import { razobratKadry } from '@/lib/kadry'
 
 export type Okno = { slot: PlanSlot; den?: number; segodnya?: boolean } | { postId: string } | null
 type Tekst = { postId: string; kod: string; vid: string; glavnoe: string; podpis: string; nadpis: string; opublikovan?: boolean }
@@ -84,6 +86,14 @@ export default function TemaOkno({ okno, pishetsya, oshibka, onNapisat, onClose,
       .then(() => onIzmenilos()).catch(() => {})
     track('material_take', { how: chto === 'tekst' ? 'copy_text' : 'copy_caption', format: tekst.vid, post: tekst.postId })
   }
+  const kadry = tekst?.vid === 'reels' ? razobratKadry(tekst.glavnoe) : null
+  const kadrVzyat = useRef('')
+  const kopiyaKadra = () => {
+    if (!tekst || kadrVzyat.current === tekst.postId) return
+    kadrVzyat.current = tekst.postId
+    fetch('/api/generate-post/zh13/deystvie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId: tekst.postId, action: 'copy' }) }).then(() => onIzmenilos()).catch(() => {})
+    track('material_take', { how: 'copy_text', format: tekst.vid, post: tekst.postId })
+  }
   const otmetitVylozheno = async () => {
     if (!tekst || otmechayu || vylozheno) return
     setOtmechayu(true); setOsh('')
@@ -131,7 +141,7 @@ export default function TemaOkno({ okno, pishetsya, oshibka, onNapisat, onClose,
       {tekst && (
         <div className="pb-1">
           {tekst.nadpis && <Chast zag={OKNO.nadpis} tekst={tekst.nadpis} />}
-          <Chast zag={vid === 'reels' ? OKNO.rech : vid === 'carousel' ? OKNO.slaydy : OKNO.tekst} tekst={tekst.glavnoe} onCopy={() => kopirovat('tekst')} skopirovano={kopiya === 'tekst'} />
+          {kadry ? <div className="mt-4"><Kadry key={tekst.postId} kadry={kadry} onCopy={kopiyaKadra} /></div> : <Chast zag={vid === 'reels' ? OKNO.rech : vid === 'carousel' ? OKNO.slaydy : OKNO.tekst} tekst={tekst.glavnoe} onCopy={() => kopirovat('tekst')} skopirovano={kopiya === 'tekst'} />}
           {tekst.podpis && <Chast zag={OKNO.opisanie} tekst={tekst.podpis} onCopy={() => kopirovat('podpis')} skopirovano={kopiya === 'podpis'} />}
         </div>
       )}

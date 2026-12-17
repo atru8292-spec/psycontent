@@ -37,6 +37,8 @@ import { GOING, RUN_WAIT_MS, newRunId, sleepMs, zhdatTekst, type Run } from '@/l
 import * as pishu from '@/lib/pishetsya'
 import PishetsyaMetka from '@/components/dashboard/PishetsyaMetka'
 import { dateRu } from '@/lib/billing/pay-texts'
+import Kadry from './Kadry'
+import { razobratKadry, shagiBezNadpisey, vseNadpisi, KADRY_T } from '@/lib/kadry'
 import { FORMATY, NE_NA_TYAZHELOM, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { ISTORIYA_MAX } from '@/lib/o-tebe'
 import { readMakeParam, takeMakeOnce, pometitZh13Post, etoZh13Post } from '@/lib/make-handoff'
@@ -201,8 +203,12 @@ function Svernutyi({ open, onOpen, children }: { open: boolean; onOpen: () => vo
   )
 }
 
-function KakSnyat({ v, open, onToggle, aside }: { v: Ready; open: boolean; onToggle: () => void; aside?: boolean }) {
+const kadryIz = (v: Ready) => v.vid === 'reels' ? razobratKadry(v.edited ?? v.glavnoe, v.kakSnyat) : null
+
+function KakSnyat({ v: v0, open, onToggle, aside }: { v: Ready; open: boolean; onToggle: () => void; aside?: boolean }) {
   const [copied, setCopied] = useState(false)
+  const kadry = kadryIz(v0)
+  const v = kadry ? { ...v0, kakSnyat: shagiBezNadpisey(v0.kakSnyat, kadry) } : v0
   // «Что это» (27.11): суть ролика и как его снять, видно и в свернутом блоке на телефоне; блок есть и без шагов
   const sut = SUT[v.kod]
   if (v.vid !== 'reels' || (!v.kakSnyat.length && !sut)) return null
@@ -620,11 +626,21 @@ export default function Zh13Flow() {
 
   const copyText = () => {
     if (!ready) return
-    const t = ready.edited ?? ready.glavnoe
-    navigator.clipboard.writeText(t).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500) }).catch(() => {})
+    const t = ready.edited ?? ready.glavnoe, kadry = kadryIz(ready)
+    // рилс без голоса: в буфер только надписи, без «Кадр 1» и действий (17.12)
+    navigator.clipboard.writeText(kadry ? vseNadpisi(kadry) : t).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500) }).catch(() => {})
     track('material_take', { how: 'copy_text', format: ready.vid, post: ready.postId })
     // правка перед копированием идет в память голоса, как у zh6 (пара «было → стало»)
     if (ready.edited !== undefined && ready.edited !== ready.glavnoe) fetch('/api/voice-events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'copy', postId: ready.postId, generated: ready.glavnoe, copied: t }) }).catch(() => {})
+    deystvie(ready.postId, 'copy')
+    if (!ready.vzyat) patchPost(ready.postId, { vzyat: true })
+  }
+  // одна надпись: взятие текста считаем один раз на текст, а не на каждый кадр
+  const kadrVzyat = useRef('')
+  const kopiyaKadra = () => {
+    if (!ready || kadrVzyat.current === ready.postId) return
+    kadrVzyat.current = ready.postId
+    track('material_take', { how: 'copy_text', format: ready.vid, post: ready.postId })
     deystvie(ready.postId, 'copy')
     if (!ready.vzyat) patchPost(ready.postId, { vzyat: true })
   }
@@ -909,6 +925,7 @@ export default function Zh13Flow() {
   const podzagolovok = mysl.trim() || topic || ''
   const karusel = ready?.vid === 'carousel' && !!ready.text
   const tekst = ready ? ready.edited ?? ready.glavnoe : ''
+  const kadry = ready ? kadryIz(ready) : null // рилс без голоса: список надписей вместо сплошного текста
   const setTekst = (t: string) => setVarianty(prev => prev.map((v, i) => (i === idx && v.status === 'ready' ? { ...v, edited: t } : v)))
   // быстрая правка (09.12): сервер переписывает и сохраняет, результат становится новым исходным текстом
   const popravit = async (kak: string) => {
@@ -1025,7 +1042,7 @@ export default function Zh13Flow() {
                   onTextChange={t => setVarianty(prev => prev.map((v, i) => (i === idx && v.status === 'ready' ? { ...v, text: t } : v)))}
                   onExported={() => { if (!ready.vzyat) patchPost(ready.postId, { vzyat: true }) }}
                   moreItems={[
-                    { label: 'Скопировать текст', onClick: copyText },
+                    { label: kadry ? KADRY_T.vse : 'Скопировать текст', onClick: copyText },
                     { label: 'Сделать заново · 1 текст', onClick: zanovo, disabled: busy || noMaterials },
                     ...(n > 1 ? [{ label: 'Прошлые варианты', onClick: () => setSpisokOpen(true) }] : []),
                   ]} />
@@ -1038,7 +1055,7 @@ export default function Zh13Flow() {
             {/* во время правки ряд остается на месте: карточка не прыгает (Арина 08.12: «будто перестраивает») */}
             {!karusel && (
               <div className="hidden lg:flex mt-4 flex-wrap items-center gap-2.5">
-                <button type="button" onClick={copyText} className={`${editing ? BTN_S : BTN_P} min-w-[220px]`}><Copy className="w-5 h-5" />{copied ? 'Скопировано' : 'Скопировать текст'}</button>
+                <button type="button" onClick={copyText} className={`${editing ? BTN_S : BTN_P} min-w-[220px]`}><Copy className="w-5 h-5" />{copied ? 'Скопировано' : kadry ? KADRY_T.vse : 'Скопировать текст'}</button>
                 {!editing && <button type="button" onClick={zanovo} disabled={busy || noMaterials} className={BTN_S}>Сделать заново · 1 текст</button>}
               </div>
             )}
@@ -1052,6 +1069,7 @@ export default function Zh13Flow() {
                   <textarea id="zh13-pravka" ref={pravkaRef} value={tekst} maxLength={20000} autoFocus onChange={e => setTekst(e.target.value)} rows={2}
                     className="block w-[calc(100%+24px)] max-w-none overflow-hidden -mx-3 px-3 py-2 rounded-xl border border-brand-border bg-white text-brand-text text-[16px] lg:text-[17px] leading-[26px] focus:outline-none focus:border-brand-accent resize-none" />
                   {/* липкая панель: над клавиатурой и у нижнего края, пока поле длинное */}
+                  {kadry && <p className="mt-2 text-[14px] leading-5 text-brand-muted">{KADRY_T.pravka}</p>}
                   <p className="lg:hidden mt-2 text-[14px] leading-5 text-brand-muted">{PRAVKA_POD}</p>
                   <div ref={doneBar} className="sticky bottom-0 -mx-5 lg:-mx-8 px-5 lg:px-8 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-brand-card rounded-b-[20px] flex items-center gap-2">
                     <button type="button" onClick={gotovo} className={`${BTN_P} max-lg:flex-1`}>Готово</button>
@@ -1060,7 +1078,8 @@ export default function Zh13Flow() {
                 </>
               ) : (
                 <>
-                  <Svernutyi key={`${idx}:${tekst.length}`} open={polnost} onOpen={() => setPolnost(true)}><Glavnoe text={tekst} /></Svernutyi>
+                  {kadry ? <Kadry key={`${ready.postId}:${tekst}`} kadry={kadry} onCopy={kopiyaKadra} />
+                    : <Svernutyi key={`${idx}:${tekst.length}`} open={polnost} onOpen={() => setPolnost(true)}><Glavnoe text={tekst} /></Svernutyi>}
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                     <button type="button" onClick={() => { setPolnost(true); setEditing(true) }} disabled={!!popravlyayu} className={BTN_S}><PenLine className="w-[18px] h-[18px]" />Править текст</button>
                     {pravkaOsh && <p role="status" className="text-[14px] leading-5 text-brand-text">{PRAVKA_OSH}</p>}
@@ -1168,7 +1187,7 @@ export default function Zh13Flow() {
           {!typing && !editing && !karusel && (
             <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-brand-card border-t border-brand-border px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
               <div className="flex items-center gap-2">
-                <button type="button" onClick={copyText} className={`flex-1 min-w-0 ${BTN_P}`}><Copy className="w-5 h-5 shrink-0" />{copied ? 'Скопировано' : 'Скопировать текст'}</button>
+                <button type="button" onClick={copyText} className={`flex-1 min-w-0 ${BTN_P}`}><Copy className="w-5 h-5 shrink-0" />{copied ? 'Скопировано' : kadry ? KADRY_T.vse : 'Скопировать текст'}</button>
                 <button type="button" onClick={() => setMoreOpen(true)} aria-label="Еще" className="w-12 h-12 shrink-0 rounded-xl border border-brand-border bg-brand-card flex items-center justify-center cursor-pointer"><MoreHorizontal className="w-5 h-5" /></button>
               </div>
             </div>
