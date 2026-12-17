@@ -156,7 +156,7 @@ export const FORMATY: Format13[] = ([
     kak: 'рилс без речи под трендовый звук, два кадра по 3-5 секунд. Кадр 1: надпись, как человек представляет ситуацию или как «положено». Кадр 2: надпись, как выходит на деле, и одно действие или выражение лица в звездочках (*смотрит в стену*). Смешно и узнаваемо, без морали. Смысл и механизм в подписи, 4-8 строк, понятно',
     podachi: [], vyvod: 'ekran', bazaFormat: 'reels_bez_slov' },
   // 17.12, разбор 20 психологов: немые ролики 6-12 секунд, где за вопросом психолога сразу идет реакция. Берем устройство, фразы и чужие картинки нет
-  { kod: 'reakciya', vid: 'reels', imya: 'Вопрос и реакция', korotko: 'Спокойный вопрос психолога, а в ответ немая реакция', cel: 'uznavanie', dlina: 8, huki: ['ekran'],
+  { kod: 'reakciya', vid: 'reels', imya: 'Вопрос и реакция', korotko: 'Без голоса: психолог спросил, а человек растерялся', cel: 'uznavanie', dlina: 8, huki: ['ekran'],
     kak: 'рилс без речи, ровно два кадра по 3-4 секунды. Кадр 1: надпись «Психолог:» и один простой вопрос или предложение, до 12 слов, такое, что в ответ хочется спрятаться. Кадр 2: надпись, кто отвечает, через узнаваемую привычку, а не диагноз («Человек, который ...:»), до 8 слов, и одна немая реакция в звездочках: что он делает руками или лицом, с предметом, который есть дома. Словами он не отвечает. Смешно оттого, что это про всех нас: улыбаемся привычке, над человеком не смеемся. Без вывода в надписях. Почему так происходит, объясняет подпись, 4-8 строк, понятно и тепло',
     podachi: [], vyvod: 'ekran', bazaFormat: 'reels_bez_slov' },
 
@@ -267,6 +267,8 @@ export const vAvto = (f: Format13) => f.chastota !== 'redko' || !!f.trebuet
 
 // короткие карусели (пары и одно начало): свой разбор ответа, перепись только плохого, не на тяжелых темах
 export const KARUSELI_PAR = new Set(['karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_nachalo', 'karusel_tozhe', 'karusel_perevod', 'karusel_krug', 'karusel_tipy', 'karusel_mysl'])
+// шутка на тяжелой теме (утрата, насилие, депрессия) ранит: эти форматы там не ставим нигде, ни сами, ни в плане (ревью 17.12)
+export const NE_NA_TYAZHELOM = new Set([...KARUSELI_PAR, 'reakciya'])
 export const formatPo = (kod: string): Format13 | undefined => FORMATY.find(f => f.kod === kod)
 export const KODY = FORMATY.map(f => f.kod)
 
@@ -304,13 +306,13 @@ export const SUT: Record<string, string> = {
   yarlyk: "Берешь обидное слово, которым близкие называют человека, например «зануда», и в камеру объясняешь, что с ним все в порядке и кому его манера неудобна. В руках можно держать листок с этим словом.",
   ugadayka: "По очереди показываешь в камеру три-четыре реакции на одну ситуацию, например на «прочитано» без ответа, у каждой номер надписью. Человек пишет свой номер в комментариях, а разбор ты даешь в конце или в описании.",
   ozhidanie: "Два коротких кадра под популярную песню: в первом надпись, как все представлялось, во втором ты лицом показываешь, как вышло. Например, «спокойно скажу маме, что не приеду» и минута после этого разговора.",
-  reakciya: "Два коротких кадра без голоса. В первом ты спокойно смотришь в камеру, на экране вопрос психолога. Во втором молча играешь того, кого этот вопрос застал врасплох: например, прячешь телефон под подушку.",
+  reakciya: "Два коротких кадра без голоса. В первом спокойно смотришь в камеру, на экране твой вопрос, например «А если ответить завтра?». Во втором молча играешь того, кого спросили: прячешь телефон под подушку.",
   istoriya: "Рассказываешь в камеру, что с тобой однажды случилось и к чему это тебя привело. Все подробности только из твоих слов.",
 }
 
 export const KRUG_AUTO = ['mysl', 'kabinet', 'scenka', 'rol', 'karusel', 'yarlyk', 'ekran', 'spisok', 'p_razoblachenie', 'do_posle', 'kommentariy',
   'perevod', 'vrednye', 'p_portret', 'spor', 'golos', 'malysh', 'poslanie', 'doska', 'p_otvet', 'ugadayka', 'sessiya', 'napaltsah', 'pravila',
-  'p_udar', 'p_fraza', 'p_razlichenie', 'p_perevod', 'p_priznanie', 'p_povod', 'p_istoriya', 'film_bez', 'film_lico', 'karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_perevod', 'karusel_nachalo', 'reakciya'] // новое в конец: вставка в середину сдвигает уже показанный план
+  'p_udar', 'p_fraza', 'p_razlichenie', 'p_perevod', 'p_priznanie', 'p_povod', 'p_istoriya', 'film_bez', 'film_lico', 'karusel_sovet', 'karusel_prorab', 'karusel_chuvstvo', 'karusel_perevod', 'karusel_nachalo', 'reakciya'] // новое в конец; план берет место по длине списка, поэтому новый формат еще и в NE_V_PLANE (plan.ts), иначе показанный план сдвинется
 export function vybratAuto(n: number, poslednie: string[]): string {
   for (let i = 0; i < KRUG_AUTO.length; i++) {
     const k = KRUG_AUTO[(n + i) % KRUG_AUTO.length]

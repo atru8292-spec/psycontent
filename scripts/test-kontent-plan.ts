@@ -1,7 +1,9 @@
 // Контент-план v2 без базы и без модели: npx tsx scripts/test-kontent-plan.ts
 import assert from 'node:assert/strict'
 import { sobrat, semkaIz, temyPlana, graniPlana, TERAPIYA, temyIzProfilya, drugayaStroka, hranimoeIz, staryyPlan, nachaloNedeli, krugFormatov, strokiTemy, PRAVILA, BEZ_LICA_PLAN, SEMKA_STROKI, type Vhod } from '../lib/kontent-plan/plan'
-import { formatPo } from '../lib/generation/zh13/formaty'
+import { formatPo, NE_NA_TYAZHELOM } from '../lib/generation/zh13/formaty'
+import { dostupen } from '../lib/generation/zh13/smes'
+import { tyazhelo19 } from '../lib/generation/zh13/tyazhelo'
 import { osnovaIz, vstavitPriglashenie, strokaPriglasheniya, kogoIz, predlozhitRubriku, zhestkayaReklama } from '../lib/kontent-plan/osnova'
 import { proverenyeVarianty } from '../lib/kontent-plan/osnova-ai'
 import { dozvoleny } from '../lib/kontent-plan/semka'
@@ -56,6 +58,22 @@ ok('100 психологов: без лица и голосом ни одног�
     })
     if (semka === 'v_kadre' && i % 12 >= PRAVILA.novichok_do) assert.ok(o.vse.some(s => s.metka === 'legkiy'), 'легкий день есть')
   }
+})
+
+ok('ревью 17.12: план и «Другая тема» не дают шутку на тяжелой теме, новый формат план не сдвигает', () => {
+  const usl = (s: { tema: string; stroka: string }) => ({ fakty: false, scena: false, tema: s.tema, video: true, smert: estSmertVhod(s.stroka, s.tema), tyazhelo: tyazhelo19({ tema: s.tema, primery: [s.stroka] }) })
+  let drugih = 0
+  for (let i = 0; i < 300; i++) {
+    const niches = peremeshat(sTemami, i).slice(0, 2 + (i % 8)), v = vhod({ userId: `t${i}`, niches, semka: 'v_kadre', nTekstov: 6 + i % 60 })
+    for (const s of sobrat(v).vse) {
+      assert.notEqual(s.kod, 'reakciya', 'план сам ее не ставит')
+      if (NE_NA_TYAZHELOM.has(s.kod)) assert.ok(dostupen(formatPo(s.kod)!, usl(s)), `${s.kod} на «${s.tema}»`)
+      const d = drugayaStroka(v, { ...s, kod: 'reakciya' }, [])
+      if (d) { drugih++; assert.ok(dostupen(formatPo('reakciya')!, usl(d)), `другая тема: ${d.tema}`) }
+    }
+  }
+  assert.ok(drugih > 100)
+  assert.ok(dozvoleny('v_kadre').includes('reakciya') && !dozvoleny('bez_lica').includes('reakciya'), 'в «Другой формат» есть, без видео нет')
 })
 
 ok('грани главной темы в 8 из 10, первый текст новичка постом, круг новичка из 4 форматов', () => {

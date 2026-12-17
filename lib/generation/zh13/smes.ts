@@ -2,7 +2,7 @@
 // 1 доверие; код считает по истории текстов психолога (окно = тексты с начала текущей пятерки). Спорный тезис не два
 // раза подряд и не на тяжелых темах. Формат и вид хука не два раза подряд. При «Подбери сам» модель ранжирует форматы
 // под тему (podbor.ts), код берет первый из ранжирования, который держит смесь; если такого нет, по кругу KRUG_AUTO.
-import { FORMATY, KARUSELI_PAR, KRUG_AUTO, formatPo, vAvto, type Cel, type Huk, type Format13 } from './formaty'
+import { FORMATY, NE_NA_TYAZHELOM, KRUG_AUTO, formatPo, vAvto, type Cel, type Huk, type Format13 } from './formaty'
 import { NE_DLYA_SMERTI } from '@/lib/mysli-o-smerti'
 import { opyt } from './opyt'
 
@@ -35,7 +35,7 @@ export const dostupen = (f: Format13, u: Uslovie) => (f.trebuet !== 'fakty' || u
   && (f.trebuet !== 'mysl' || !!u.mysl)
   && !(u.smert && (NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor' || (f.kod === 'perevod' && opyt('g19'))))
   && !neProrab(f.kod, `${u.tema} ${u.svoya || ''}`)
-  && !((KARUSELI_PAR.has(f.kod) || f.kod === 'reakciya') && (u.smert || neSovet(u.tema, u.mysl, u.tyazhelo))) // шутка на тяжелой теме ранит; «Перевожу»: новый «Перевожу» смешной и злой (ревью 15.12)
+  && !(NE_NA_TYAZHELOM.has(f.kod) && (u.smert || neSovet(u.tema, u.mysl, u.tyazhelo))) // шутка на тяжелой теме ранит; «Перевожу»: новый «Перевожу» смешной и злой (ревью 15.12)
 
 // рилсы без лица (надписи, слова на экране, сцена из фильма): их можно снять, не показываясь в кадре
 // ozhidanie, pov_scenka и pov_assoc сняты (ревью 30.11): там человек в кадре играет реакцию или сидит с чаем

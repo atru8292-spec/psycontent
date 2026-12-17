@@ -610,6 +610,8 @@ ok('частота и вкус психолога 30.11: редко сам не 
   const kody6 = new Set((zh6Formaty as { code: string }[]).map(x => x.code))
   for (const k of [...KARUSELI_CHASTO, ...KARUSELI_INOGDA]) assert.ok(kody6.has(k), `вид карусели ${k}`)
   for (const kod of ['ugadayka', 'ozhidanie', 'reakciya']) assert.ok(NE_DLYA_SMERTI.has(kod), `${kod} не при мыслях о смерти`)
+  // немая реакция в звездочках не «эмоция через тело» (17.12), а в обычном тексте по-прежнему метим
+  assert.ok(!pometit('Кадр 2: Человек, который молчит: *сжимает челюсть и трет стакан*', 'reakciya').some(x => x.kod === 'telo') && pometit('Ты сжимаешь челюсть и молчишь.', 'mysl').some(x => x.kod === 'telo'))
   // повод (ревью 30.11): «Подбери сам» дает «Реакцию на повод» только при поводе в мысли
   assert.ok(!dlyaAvto(formatPo('p_povod')!, { ...u, mysl: true }), 'без повода в авто нет')
   assert.ok(dlyaAvto(formatPo('p_povod')!, { ...u, mysl: true, povod: POVOD.test('Листала ленту и увидела картинку') }), 'с поводом есть')

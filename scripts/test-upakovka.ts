@@ -54,7 +54,7 @@ ok('тексты модели через код: реклама, «не X, а Y�
   assert.deepEqual(t.sKem, ['С теми, кто не спит'])
   // 17.12: под «С кем я работаю» только «С теми, ...»; обращение хранится кодом vy, а не словами
   assert.deepEqual(proverenyeTeksty({ vstrecha: ['Знакомимся'], sKem: ['Берешь на себя чужую работу', 'С мамами, которые устают', 'Со взрослыми дочерьми'] })!.sKem, ['С мамами, которые устают', 'Со взрослыми дочерьми'])
-  assert.deepEqual(['vy', 'vy_devochki', 'На «вы»', 'ty', null].map(naVy), [true, true, true, false, false])
+  assert.deepEqual(['vy', 'vy_devochki', 'ty', null].map(x => naVy(x)), [true, true, false, false]); assert.equal(naVy(null, 'По имени-отчеству'), true); assert.equal(naVy('ty', 'По имени-отчеству'), false)
   assert.equal(proverenyeTeksty({}), null)
 })
 

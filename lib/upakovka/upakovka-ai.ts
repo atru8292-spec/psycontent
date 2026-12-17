@@ -9,9 +9,9 @@ import { errTag } from '../safe-error'
 import { PERVAYA_MAX, type TekstyModeli } from './sborka'
 
 const ZATERTO_PERV = /знакомо\s*\?|узна[а-яё]+\s+себя|внутри\s+пуст|помогаю/iu
-// в базе обращение хранится кодом (vy, vy_devochki), «на вы» бывает только у самых старых анкет: раньше код не узнавали, и
-// психологам на «вы» упаковка писалась на «ты» (17.12)
-export const naVy = (x: unknown): boolean => /^vy/.test(String(x || '')) || /на «?вы/i.test(String(x || ''))
+// в базе обращение хранится кодом: ty, vy, vy_devochki. Раньше код искали словами «на вы», и психологам на «вы» упаковка
+// писалась на «ты» (17.12). Поле пустое: старый ответ «по имени-отчеству» значит «вы», как в settings.ts addressOf
+export const naVy = (kod: unknown, appeal?: unknown): boolean => kod ? /^vy/.test(String(kod)) : /отчеств/i.test(String(appeal || '')) && !/«ты»|на ты/i.test(String(appeal || ''))
 const strokiTemy = (tema: string) => situaciiTemy(tema).filter(s => s.trim() && !estNeA(s))
 const plohaya = (s: string) => !s || NE_A(s) || ZATERTO.test(s) || zhestkayaReklama(s) || !kavychkiParnye(s)
 const chist = (x: unknown, n: number) => chistit(String(x || '')).replace(/!+/g, '.').slice(0, n)
@@ -24,7 +24,7 @@ function vKavychkah(x: unknown): string {
 export async function napisatUpakovku(o: { bol: string; grani: string[]; metod?: string; profile: any; userId: string; knownNames: string[] }): Promise<TekstyModeli | null> {
   const k = parseKlienty(o.profile?.klienty)
   const zhizn = o.grani.slice(0, 6).flatMap(t => strokiTemy(t).slice(0, 2).map(s => `${t}: ${s}`))
-  const vy = naVy(o.profile?.reader_address)
+  const vy = naVy(o.profile?.reader_address, o.profile?.appeal)
   const rod = o.profile?.author_gender === 'male' ? 'мужчина' : 'женщина'
   const user = [
     `Психолог (${rod}) ведет блог «${o.bol}». Темы: ${o.grani.map(t => `«${t}»`).join(', ')}.${k.gender ? ` Кто приходит: ${k.gender.toLowerCase()}.` : ''}${k.age.length ? ` Возраст: ${k.age.join(', ')}.` : ''}`,

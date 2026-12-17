@@ -117,13 +117,14 @@ const SKOLKO: Record<Skolko, { cifra: string; podpis: string } | null> = {
 }
 export const gdeStroka = (f: Fakty) => f.gde === 'gorod' ? (f.gorod ? `очно, ${f.gorod}` : 'очно') : f.gde === 'oba' ? (f.gorod ? `онлайн и очно, ${f.gorod}` : 'онлайн и очно') : 'онлайн'
 
+// без «ты» и «вы»: у кого обращение на «вы», остальной круг на «вы» (17.12)
 // последняя сторис: одно действие по тому, куда записываться (стикер-ссылку Instagram она ставит сама)
 function deystvie(z?: Zapis): Story | null {
   // «Пока без записи»: в директ не зовем (ревью 02.12)
   if (!z || z.kak === 'net') return null
-  if (z.kak === 'direct') return { rol: 'deystvie', zag: 'Напиши в директ слово «встреча»', tekst: 'Отвечу и предложу время' }
+  if (z.kak === 'direct') return { rol: 'deystvie', zag: 'Записаться можно в директ', tekst: 'Достаточно слова «встреча». Отвечу и предложу время' }
   if (z.kak === 'tg') return { rol: 'deystvie', zag: 'Записаться можно в Telegram', tekst: z.adres ? z.adres : 'Ссылка в шапке профиля' }
-  return { rol: 'deystvie', zag: 'Записаться можно по ссылке', tekst: 'Нажми на ссылку ниже' }
+  return { rol: 'deystvie', zag: 'Записаться можно по ссылке', tekst: 'Ссылка ниже' }
 }
 
 // круг «Терапия со мной»: 6-7 сторис по порядку из разбора 16 психологов; пропущенный факт = нет сторис

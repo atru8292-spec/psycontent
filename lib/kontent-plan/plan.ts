@@ -6,7 +6,7 @@
 // meta.slot) и пропусков; хранятся только пропуски и ритм (content_plans.plan = {versiya: 'v2', propuski, ritm}).
 // Чистые функции: без базы и без модели (тесты scripts/test-kontent-plan.ts).
 import { skanIz, type SkanHran } from '../skan/hran-tip'
-import { FORMATY, KARUSELI_PAR, formatPo, KRUG_AUTO } from '../generation/zh13/formaty'
+import { FORMATY, NE_NA_TYAZHELOM, formatPo, KRUG_AUTO } from '../generation/zh13/formaty'
 import { NE_DLYA_SMERTI, estSmertVhod } from '../mysli-o-smerti'
 import { tyazhelayaTema, neProrab, neSovet, NE_PEREVOD } from '../generation/zh13/smes'
 import { tyazhelo19 } from '../generation/zh13/tyazhelo'
@@ -101,9 +101,13 @@ export function graniPlana(niches: string[], grani?: string[]): { grani: string[
   return { grani: glavnaya ? [glavnaya, ...sosedi] : [], drugie }
 }
 
+// сам план этих не ставит (в «Другой формат» они есть): место в круге считается по длине списка, и с новым форматом у всех
+// поменялся бы уже показанный план (ревью 17.12)
+const NE_V_PLANE = new Set(['reakciya'])
+
 // круг форматов: новичку 4 формата по кругу (сначала то, что заходит), потом «часто» с «иногда» через два на третий
 export function krugFormatov(semka: Semka, lichno: Record<string, number>, nTekstov: number): string[] {
-  const mozhno = dozvoleny(semka).filter(k => (lichno[k] || 0) > -4)
+  const mozhno = dozvoleny(semka).filter(k => !NE_V_PLANE.has(k) && (lichno[k] || 0) > -4)
   const poryadok = [...KRUG_AUTO, ...FORMATY.map(f => f.kod)]
   const ves = (k: string) => (lichno[k] || 0) * 10 - poryadok.indexOf(k)
   const sort = (xs: string[]) => [...new Set(xs)].sort((a, b) => ves(b) - ves(a))
@@ -137,7 +141,7 @@ function podobratKod(o: { krug: string[]; mozhno: string[]; vid: Vid; k: number;
     if (f.cel === 'spor' && tyazhelayaTema(`${o.tema} ${o.stroka}`)) return false
     if ((kod === 'perevod' || kod === 'karusel_perevod') && NE_PEREVOD.has(o.tema)) return false
     if (neProrab(kod, `${o.tema} ${o.stroka}`)) return false
-    if (KARUSELI_PAR.has(kod) && (smert || neSovet(o.tema, false, tyazhelo19({ tema: o.tema, primery: [o.stroka] })))) return false
+    if (NE_NA_TYAZHELOM.has(kod) && (smert || neSovet(o.tema, false, tyazhelo19({ tema: o.tema, primery: [o.stroka] })))) return false
     return true
   }
   // самый первый текст человека постом (как в zh13: сценарий рилса надо снимать, пост можно взять сразу)
@@ -208,7 +212,7 @@ export function sobrat(v: Vhod): Ochered {
   krugG.i = v.napisany.length
 
   const krug = krugFormatov(v.semka, v.lichno, v.nTekstov)
-  const mozhno = dozvoleny(v.semka).filter(k => (v.lichno[k] || 0) > -4)
+  const mozhno = dozvoleny(v.semka).filter(k => !NE_V_PLANE.has(k) && (v.lichno[k] || 0) > -4)
   const baza = v.napisany.length
   const slots: Slot[] = []
   let prev: string | null = v.napisany[0]?.kod || null
@@ -266,6 +270,7 @@ export function drugayaStroka(v: Vhod, slot: Slot, uzhePokazany: string[]): Slot
   // строка должна подходить к формату слота: мысли о смерти не в юмор и спор, спор не на тяжелой теме (ревью 01.12)
   const f = formatPo(slot.kod)
   const podhodit = (t: string, x: string) => !(f && estSmertVhod(x, t) && (v.nTekstov === 0 || NE_DLYA_SMERTI.has(f.kod) || f.cel === 'spor')) && !(f?.cel === 'spor' && tyazhelayaTema(`${t} ${x}`))
+    && !(f && NE_NA_TYAZHELOM.has(f.kod) && (estSmertVhod(x, t) || neSovet(t, false, tyazhelo19({ tema: t, primery: [x] }))))
   for (const t of [slot.tema, ...grani, ...drugie].filter((x): x is string => !!x)) {
     const s = peremeshat(strokiTemy(t), seedIz(`${v.userId}|${t}`)).find(x => !zanyato.has(x) && podhodit(t, x))
     if (s) return { id: slotId(t, s), tema: t, stroka: s, kod: slot.kod, metka: slot.metka, ...zapretDlya(t, s), ...(slot.vid ? { vid: slot.vid } : {}), ...(slot.rubrika ? { rubrika: slot.rubrika } : {}) }

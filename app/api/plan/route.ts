@@ -12,6 +12,7 @@ import { formatPo } from '@/lib/generation/zh13/formaty'
 import { OSNOVA, PRAVILA_OSNOVY, chistit, estKudaZapis, predlozhitRubriku, osnovaIz, strokaPriglasheniya, type Osnova } from '@/lib/kontent-plan/osnova'
 import { napisatPriglasheniya, podobratGrani, predlozhitBol } from '@/lib/kontent-plan/osnova-ai'
 import { SHAGI } from '@/lib/upakovka/sborka'
+import { naVy } from '@/lib/upakovka/upakovka-ai'
 
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -165,7 +166,7 @@ export async function POST(req: NextRequest) {
       // той же фразы иначе звал модель без конца)
       if ((novaya || !d.hran.osnova?.priglasheniya?.length) && mozhnoPodbirat(user.id)) after(async () => {
         try {
-          const stroki = await napisatPriglasheniya({ bol: fraza, vy: p.reader_address === 'vy' || /на вы/i.test(String(p.reader_address || '')), muzhskoy: p.author_gender === 'male', userId: user.id, knownNames, auditoriya: (p.klienty as any)?.gender || null })
+          const stroki = await napisatPriglasheniya({ bol: fraza, vy: naVy(p.reader_address), muzhskoy: p.author_gender === 'male', userId: user.id, knownNames, auditoriya: (p.klienty as any)?.gender || null })
           if (stroki.length) await obnovitOsnovu(db, user.id, o => (o.bol === fraza ? { ...o, priglasheniya: stroki } : o))
         } catch (e) { console.error('osnova prigl:', errTag(e)) }
       })

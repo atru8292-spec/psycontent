@@ -140,6 +140,7 @@ const TELO = { test: (f: string) => TELO_STARO.test(f) || TELO_RYADOM.test(f) }
 const CHELOVEK = /(?<!\p{L})(мам\p{L}*|пап\p{L}*|отц\p{L}*|отец|матер\p{L}*|мать|муж\p{L}*|жен\p{L}*|партнер\p{L}*|бывш\p{L}*|начальни\p{L}*|руководител\p{L}*|босс\p{L}*|свекров\p{L}*|тещ\p{L}*|свекр\p{L}*|подруг\p{L}*|друг\p{L}*|сестр\p{L}*|брат\p{L}*|родител\p{L}*|родн\p{L}*|родственни\p{L}*|коллег\p{L}*|советчик\p{L}*|бабушк\p{L}*|дедушк\p{L}*|сын\p{L}*|дочер\p{L}*|дочк\p{L}*|ребенк\p{L}*|детям|психолог\p{L}*|терапевт\p{L}*|врач\p{L}*|учител\p{L}*|соседк\p{L}*|сосед\p{L}*|парн\p{L}*|девушк\p{L}*|человек\p{L}*|людям|тем,\s+кто|тому,\s+кто|той,\s+кто|знаком\p{L}*|заказчик\p{L}*|клиент\p{L}*|блогер\p{L}*|тренер\p{L}*|себе)(?!\p{L})/iu
 
 // форматы из надписей и кадров: короткие строки там и есть формат
+const NEMYE = new Set(['reakciya', 'ozhidanie', 'pov_scenka'])
 const BEZ_RVANO = ['ekran', 'pov_assoc', 'pov_scenka', 'slyshit', 'film_bez', 'kabinet', 'ozhidanie', 'reakciya']
 
 export function rubrikaVoprosov(t: string): string | null {
@@ -161,7 +162,8 @@ export function pometit(glavnoe: string, kod: string, nadpis = ''): Pometka[] {
     if (VOZRAST.test(f) && new Set((f.match(IMUSHCHESTVO) || []).map(x => x.toLowerCase())).size >= 2) add('anketa_geroya', f)
     if ((SUD.test(f) && !YUR.test(okno)) || (BUMAGI.test(f) && !RABOTA.test(okno))) add('sud_dokumenty', f)
     if (/^[«"]?\s*Перевожу[.!]?\s*[»"]?$/iu.test(f) || (PRILETAET.test(f) && SOOBSHCHENIE.test(f))) add('perevozhu', f)
-    if (TELO.test(f)) add('telo', f)
+    // немая реакция в звездочках это действие в кадре, ее руками и лицом и играют (17.12)
+    if (TELO.test(NEMYE.has(kod) ? f.replace(/\*[^*]*\*?/gu, ' ') : f)) add('telo', f)
   })
   // три и больше коротких обрывка подряд с одним первым словом («Не разбивать. Не спорить. Не попадаться»)
   for (let i = 0; i + 2 < F.length; i++) {

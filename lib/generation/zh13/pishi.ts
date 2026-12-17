@@ -12,7 +12,7 @@ import { toneStep } from '../tone'
 import { tonDlyaZadaniya } from '../../polzunki'
 import { GRUPPY, parseKlienty, situaciiTemy, temaAnkety, nishaProfilya } from '@/lib/anketa'
 import { seedIz, peremeshat, sdvigIz } from '@/lib/seed'
-import { FORMATY, KARUSELI_PAR, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
+import { FORMATY, KARUSELI_PAR, NE_NA_TYAZHELOM, HUKI_MYSLI, formatPo, vybratAuto, type Format13 } from './formaty'
 import { oporyPsihologa, vybratOporu } from './opory'
 import { prompt13, prompt18, prompt19, prompt19f, FORMATY19, ZHIVYE_PEREVODY, PRIMERY_SOVET, TYAZHELO, tyazhelo19, ktoGovorit19, manera, matStroka, podachaStroka, type Avtor13, type Obrazec13 } from './prompt'
 import { razobrat, type Rezultat13 } from './razbor'
@@ -516,7 +516,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     // мысль о смерти в комической роли, вредном совете или споре: пишем мыслью в камеру (ревью 28.11)
     // тому, кто не снимает, замена постом, а не мыслью в камеру (ревью 01.12)
     const f0 = dostupen(vybran, usl) ? vybran : KARUSELI_PAR.has(vybran.kod) ? formatPo('karusel')! : formatPo(usl.video === false ? 'p_portret' : 'mysl')!
-    vybor = { kod: f0.kod, cel: f0.cel, huk: vybratHuk(f0, istoriyaSmesi[0]?.huk, n) || f0.huki[0], pochemu: f0 === vybran ? 'выбран психологом' : 'мысль о смерти: формат юмора или спора заменен' }
+    vybor = { kod: f0.kod, cel: f0.cel, huk: vybratHuk(f0, istoriyaSmesi[0]?.huk, n) || f0.huki[0], pochemu: f0 === vybran ? 'выбран психологом' : 'тяжелая тема или мысль о смерти: формат юмора или спора заменен' }
     if (f0 !== vybran) zamenaS = vybran.kod
   } else if (n === 0) {
     // самый первый текст человека всегда пост (26.11, разбор пути нового психолога): лендинг обещает «первый пост»,
@@ -545,7 +545,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
   const primery = strokaSlota ? [strokaSlota] : origin && primeryIz(origin.z).length ? primeryIz(origin.z).filter(x => !(bezSmerti && estSmertVhod(x)))
     : mysl ? primeryDlyaMysli(mysl, temy, userId, bylyeSit, bezSmerti) : g17() ? g17Situacii(tema!, userId, bylyeSit, f.kod, opyt('g19') && (f.kod === 'mysl' || FORMATY19.has(f.kod))).filter(x => !(bezSmerti && estSmertVhod(x))) : primeryZhizni(tema!, userId, bylyeSit, 2, [], bezSmerti)
   // «Совет и как на деле»: строки про рак и утрату бывают и в легких темах («Тревога о здоровье»), в шутку их не берем
-  if (KARUSELI_PAR.has(f.kod)) for (let i = primery.length - 1; i >= 0; i--) if (TYAZHELO.test(primery[i])) primery.splice(i, 1)
+  if (NE_NA_TYAZHELOM.has(f.kod)) for (let i = primery.length - 1; i >= 0; i--) if (TYAZHELO.test(primery[i])) primery.splice(i, 1)
   const smert = estSmertVhod(mysl, tema, ...primery)
   const hod = vybratHod(f.kod, n, sdvig, rows.map(r => r.z.hod))
   const ramka = f.kod === 'rol' ? vybratRamku(n + seedIz(tema || mysl || ''), sdvig, rows.map(r => r.z.ramka)) : null
