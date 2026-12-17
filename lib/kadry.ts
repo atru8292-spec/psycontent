@@ -4,26 +4,42 @@ export type Kadr = { nadpis: string; deystvie: string; sekundy?: number }
 const KADR = /^\s*Кадр\s*(\d+)\s*[:.]\s*(.*)$/iu
 const EKRAN = /^\s*(?:Экран|Кадр)\s*(\d+)\s*(?:[,:(]\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*сек[а-яё]*\)?)?\s*[:.]?/iu
 
-export function razobratKadry(tekst: string, kakSnyat: string[] = []): Kadr[] | null {
-  const kuski: string[] = []
+// действие: звездочки не вплотную к букве снаружи, иначе мат со звездочкой («п*здец») рвал бы надпись (ревью 17.12)
+const DEYSTVIE = /(?<![\p{L}\d*])\*(?=[^\s*])([^\n]*?[^\s*])\*(?![\p{L}\d*])[.…]?/gu
+// у этих форматов реакция стоит в конце кадра; до 17.12 быстрая правка меняла в ней звездочки на скобки
+const S_REAKCIEY = new Set(['reakciya', 'ozhidanie', 'pov_scenka'])
+const SKOBKA = /\(([а-яё][а-яё ,]{2,40})\)[.…]?\s*$/iu
+
+export function razobratKadry(tekst: string, kakSnyat: string[] = [], kod = ''): Kadr[] | null {
+  const kuski: { n: number; t: string }[] = []
   for (const l of String(tekst || '').split('\n')) {
     if (!l.trim()) continue
     const m = l.match(KADR)
-    if (m) kuski.push(m[2])
-    else if (kuski.length) kuski[kuski.length - 1] += `\n${l.trim()}`
-    else return null
+    if (m) kuski.push({ n: Number(m[1]), t: m[2] })
+    // «Кадр 2 (3 секунды): ...» и прочие незнакомые метки: не гадаем, показываем текст как есть
+    else if (!kuski.length || /^[\s*]*Кадр\s*\d/iu.test(l)) return null
+    else kuski[kuski.length - 1].t += `\n${l.trim()}`
   }
   if (kuski.length < 2) return null
   const sek = new Map<number, number>()
   for (const s of kakSnyat) { const m = s.match(EKRAN); if (m?.[2]) sek.set(Number(m[1]), Number(m[3] || m[2])) }
-  const out = kuski.map((k, i): Kadr => {
-    const deystviya = [...k.matchAll(/\*([^*]+)\*/gu)].map(m => m[1].trim()).filter(Boolean)
-    const nadpis = k.replace(/\*[^*]+\*/gu, ' ').replace(/[^\S\n]+\/[^\S\n]+/gu, '\n').replace(/[^\S\n]+/gu, ' ').split('\n').map(x => x.trim()).filter(Boolean).join('\n')
+  const out = kuski.map(({ n, t: t0 }): Kadr => {
+    const t = S_REAKCIEY.has(kod) ? t0.replace(SKOBKA, '*$1*') : t0
+    const deystviya = [...t.matchAll(DEYSTVIE)].map(m => m[1].trim())
+    const nadpis = t.replace(DEYSTVIE, ' ')
+      // «УЖИН / Включаю чужие разговоры»: слово и строка под ним; «он / она» не рвем
+      .replace(/^(\s*[А-ЯЁ][А-ЯЁ\s-]+)\s+\/\s+/u, '$1\n').replace(/[^\S\n]+/gu, ' ').split('\n').map(x => x.trim()).filter(Boolean).join('\n')
       // двоеточие стояло перед действием: на экране после него пусто
       .replace(/\s*:$/u, deystviya.length ? '' : ':')
-    return { nadpis, deystvie: deystviya.join('. '), ...(sek.get(i + 1) ? { sekundy: sek.get(i + 1) } : {}) }
+    return { nadpis, deystvie: deystviya.join('. '), ...(sek.get(n) ? { sekundy: sek.get(n) } : {}) }
   })
   return out.every(k => k.nadpis || k.deystvie) ? out : null
+}
+export const estKadry = (t: string): boolean => /^\s*Кадр\s*\d+\s*[:.]/imu.test(t)
+// быстрая правка не должна потерять кадр или превратить действие в надпись
+export function kadryCely(bylo: string, stalo: string): boolean {
+  const a = razobratKadry(bylo), b = razobratKadry(stalo)
+  return !a || (!!b && a.length === b.length && a.every((k, i) => !k.deystvie || !!b[i].deystvie) && a.every((k, i) => !k.nadpis || !!b[i].nadpis))
 }
 // шаги «Как снять» без строк «Экран 1, 4 секунды: надпись»: сами надписи уже стоят в кадрах. Если в шаге есть что-то сверх
 // надписи и действия этого кадра, оставляем

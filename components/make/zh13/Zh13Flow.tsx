@@ -203,7 +203,7 @@ function Svernutyi({ open, onOpen, children }: { open: boolean; onOpen: () => vo
   )
 }
 
-const kadryIz = (v: Ready) => v.vid === 'reels' ? razobratKadry(v.edited ?? v.glavnoe, v.kakSnyat) : null
+const kadryIz = (v: Ready) => v.vid === 'reels' ? razobratKadry(v.edited ?? v.glavnoe, v.kakSnyat, v.kod) : null
 
 function KakSnyat({ v: v0, open, onToggle, aside }: { v: Ready; open: boolean; onToggle: () => void; aside?: boolean }) {
   const [copied, setCopied] = useState(false)
@@ -628,7 +628,7 @@ export default function Zh13Flow() {
     if (!ready) return
     const t = ready.edited ?? ready.glavnoe, kadry = kadryIz(ready)
     // рилс без голоса: в буфер только надписи, без «Кадр 1» и действий (17.12)
-    navigator.clipboard.writeText(kadry ? vseNadpisi(kadry) : t).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500) }).catch(() => {})
+    navigator.clipboard.writeText((kadry && vseNadpisi(kadry)) || t).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500) }).catch(() => {})
     track('material_take', { how: 'copy_text', format: ready.vid, post: ready.postId })
     // правка перед копированием идет в память голоса, как у zh6 (пара «было → стало»)
     if (ready.edited !== undefined && ready.edited !== ready.glavnoe) fetch('/api/voice-events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'copy', postId: ready.postId, generated: ready.glavnoe, copied: t }) }).catch(() => {})
@@ -1069,7 +1069,7 @@ export default function Zh13Flow() {
                   <textarea id="zh13-pravka" ref={pravkaRef} value={tekst} maxLength={20000} autoFocus onChange={e => setTekst(e.target.value)} rows={2}
                     className="block w-[calc(100%+24px)] max-w-none overflow-hidden -mx-3 px-3 py-2 rounded-xl border border-brand-border bg-white text-brand-text text-[16px] lg:text-[17px] leading-[26px] focus:outline-none focus:border-brand-accent resize-none" />
                   {/* липкая панель: над клавиатурой и у нижнего края, пока поле длинное */}
-                  {kadry && <p className="mt-2 text-[14px] leading-5 text-brand-muted">{KADRY_T.pravka}</p>}
+                  {kadry?.some(k => k.deystvie) && <p className="mt-2 text-[14px] leading-5 text-brand-muted">{KADRY_T.pravka}</p>}
                   <p className="lg:hidden mt-2 text-[14px] leading-5 text-brand-muted">{PRAVKA_POD}</p>
                   <div ref={doneBar} className="sticky bottom-0 -mx-5 lg:-mx-8 px-5 lg:px-8 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-brand-card rounded-b-[20px] flex items-center gap-2">
                     <button type="button" onClick={gotovo} className={`${BTN_P} max-lg:flex-1`}>Готово</button>

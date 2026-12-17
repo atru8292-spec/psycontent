@@ -19,7 +19,7 @@ function admin() {
   return url && key ? createClient(url, key) : null
 }
 async function profil(db: ReturnType<typeof admin>, userId: string) {
-  const r = await db!.from('onboarding_profiles').select('niches, one_niche, video_attitude, klienty, approaches, client_pain_phrases, full_name, author_gender, reader_address').eq('user_id', userId).maybeSingle()
+  const r = await db!.from('onboarding_profiles').select('niches, one_niche, video_attitude, klienty, approaches, client_pain_phrases, full_name, author_gender, reader_address, appeal').eq('user_id', userId).maybeSingle()
   if (r.error) throw new Error(`plan_profile ${errTag(r.error)}`)
   return r.data
 }
@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
       // той же фразы иначе звал модель без конца)
       if ((novaya || !d.hran.osnova?.priglasheniya?.length) && mozhnoPodbirat(user.id)) after(async () => {
         try {
-          const stroki = await napisatPriglasheniya({ bol: fraza, vy: naVy(p.reader_address), muzhskoy: p.author_gender === 'male', userId: user.id, knownNames, auditoriya: (p.klienty as any)?.gender || null })
+          const stroki = await napisatPriglasheniya({ bol: fraza, vy: naVy(p.reader_address, p.appeal), muzhskoy: p.author_gender === 'male', userId: user.id, knownNames, auditoriya: (p.klienty as any)?.gender || null })
           if (stroki.length) await obnovitOsnovu(db, user.id, o => (o.bol === fraza ? { ...o, priglasheniya: stroki } : o))
         } catch (e) { console.error('osnova prigl:', errTag(e)) }
       })

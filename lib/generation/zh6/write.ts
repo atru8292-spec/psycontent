@@ -2,6 +2,7 @@
 // Текст: один вызов писателя (свои тексты автора первыми, 2-3 живых примера по формату, голосу и смыслу, устройство
 // по кругу, конец по задаче), finalNet, проверки кодом (копия из 4 слов, «не X, а Y», мат) и одна правка названных мест.
 // План тем: один вызов, JSON, чистка и пометки кодом без платной замены.
+import { estKadry, kadryCely } from '../../kadry'
 import { callModel, callJson } from '../ai'
 import { isReels, type FormatCode } from '../text-guard'
 import { finalNet, stripServiceTags, sobiratelnaya } from './text'
@@ -593,11 +594,15 @@ export function popravitGuard(before: string, after: string, allowMat: boolean):
   if (ROLI_STROK(after) !== ROLI_STROK(before)) return 'сломаны роли или метки'
   if (SMENY(after) !== SMENY(before)) return 'сломаны экраны надписи'
   if (allowMat && hasMat(before) && !hasMat(after)) return 'пропал мат'
+  if (estKadry(before) && !kadryCely(before, after)) return 'сломаны кадры'
   return ''
 }
 export async function zh6Popravit(ctx: GenContext, text: string, prosba: string, kod?: string | null, operation = 'adjust_zh6'): Promise<{ text: string; used: boolean; reason?: string }> {
   const s = ctx.settings
-  const fixed = remarki(finalNet(stripServiceTags(await callModel({ system: POPRAVIT_SYSTEM, user: `<текст>\n${text}\n</текст>\n\n<просьба>\n${prosba}\n</просьба>`, effort: 'low', verbosity: 'medium', maxTokens: 6000, timeoutMs: 60000, writer: true, userId: ctx.userId, operation, knownNames: s.knownNames }))))
+  const sKadrami = estKadry(text)
+  const syroe = finalNet(stripServiceTags(await callModel({ system: POPRAVIT_SYSTEM, user: `<текст>\n${text}\n</текст>\n\n<просьба>\n${prosba}\n</просьба>`, effort: 'low', verbosity: 'medium', maxTokens: 6000, timeoutMs: 60000, writer: true, userId: ctx.userId, operation, knownNames: s.knownNames })))
+  // в рилсе без голоса звездочки отделяют действие от надписи (lib/kadry.ts): в скобки их не переводим
+  const fixed = sKadrami ? syroe : remarki(syroe)
   const out = allowMatOf(s) && matZvezdy(s) ? zvezdochki(fixed) : fixed
   const why = popravitGuard(text, out, allowMatOf(s))
   // пометку собирательной истории модель могла выронить: код возвращает ее на место

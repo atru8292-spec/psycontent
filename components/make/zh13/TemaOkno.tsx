@@ -66,7 +66,8 @@ export default function TemaOkno({ okno, pishetsya, oshibka, onNapisat, onClose,
     let on = true
     setGruzhu(true)
     fetch(`/api/generate-post/zh13?post=${encodeURIComponent(postId)}`).then(r => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then(d => { if (on) { setTekst(d); setVylozheno(!!d?.opublikovan); setGruzhu(false) } })
+      .then(d => { if (on) { setTekst({ ...d, glavnoe: d.edited ?? d.glavnoe }); // с ее правкой, если была (ревью 17.12)
+        setVylozheno(!!d?.opublikovan); setGruzhu(false) } })
       .catch(() => { if (on) { setGruzhu(false); setOsh(OKNO.neOtkrylsya) } })
     return () => { on = false }
   }, [postId])
@@ -86,7 +87,7 @@ export default function TemaOkno({ okno, pishetsya, oshibka, onNapisat, onClose,
       .then(() => onIzmenilos()).catch(() => {})
     track('material_take', { how: chto === 'tekst' ? 'copy_text' : 'copy_caption', format: tekst.vid, post: tekst.postId })
   }
-  const kadry = tekst?.vid === 'reels' ? razobratKadry(tekst.glavnoe) : null
+  const kadry = tekst?.vid === 'reels' ? razobratKadry(tekst.glavnoe, [], tekst.kod) : null
   const kadrVzyat = useRef('')
   const kopiyaKadra = () => {
     if (!tekst || kadrVzyat.current === tekst.postId) return

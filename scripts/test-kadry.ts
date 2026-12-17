@@ -1,6 +1,7 @@
 // разбор рилса без голоса на кадры: npx tsx scripts/test-kadry.ts
 import assert from 'node:assert/strict'
 import { razobratKadry, shagiBezNadpisey, vseNadpisi, podKadrami } from '../lib/kadry'
+import { popravitGuard } from '../lib/generation/zh6/write'
 const r = razobratKadry('Кадр 1: Психолог: А что случится, если получится средненько?\nКадр 2: Человек, который годами собирается рисовать: *поднимает чистый блокнот и прячет за ним лицо*', ['Экран 1, 4 секунды: Психолог', 'Экран 2, 3-4 секунды: Человек', 'Сними за домашним столом'])!
 assert.deepEqual(r, [{ nadpis: 'Психолог: А что случится, если получится средненько?', deystvie: '', sekundy: 4 }, { nadpis: 'Человек, который годами собирается рисовать', deystvie: 'поднимает чистый блокнот и прячет за ним лицо', sekundy: 4 }])
 assert.equal(vseNadpisi(r), 'Психолог: А что случится, если получится средненько?\n\nЧеловек, который годами собирается рисовать')
@@ -11,4 +12,17 @@ assert.equal(razobratKadry('Кадр 1: POV: нет пары\nКадр 2: УЖИ
 assert.equal(razobratKadry('Кадр 1: POV: гулять. *открываешь ноутбук*\nвторая строка\nКадр 2: 24/7 на связи')![1].nadpis, '24/7 на связи')
 assert.equal(razobratKadry('Кадр 1: *молча смотрит в окно*\nКадр 2: Спустя год:')![1].nadpis, 'Спустя год:')
 for (const t of ['', 'Просто речь в камеру', '«Назови мне сумму»\n«Я тебя люблю»', 'Кадр 1: один', 'Вступление\nКадр 1: а\nКадр 2: б']) assert.equal(razobratKadry(t), null, t)
+// ревью 17.12: мат со звездочкой, точка после действия, чужая метка, «он / она», номера секунд, быстрая правка
+const dva = (t: string, kod = '') => razobratKadry(`Кадр 1: а\nКадр 2: ${t}`, [], kod)![1]
+assert.deepEqual(dva('Ну п*здец: *смотрит в стену*'), { nadpis: 'Ну п*здец', deystvie: 'смотрит в стену' })
+assert.deepEqual(dva('Какого х*я ты оп*ть молчишь'), { nadpis: 'Какого х*я ты оп*ть молчишь', deystvie: '' })
+assert.deepEqual(dva('Вот так: *смотрит в стену*.'), { nadpis: 'Вот так', deystvie: 'смотрит в стену' })
+assert.equal(dva('он / она и телефон').nadpis, 'он / она и телефон'); assert.equal(dva('одна *звездочка').nadpis, 'одна *звездочка')
+assert.deepEqual(dva('Человек, который молчит: (закрывает лицо подушкой)', 'reakciya'), { nadpis: 'Человек, который молчит', deystvie: 'закрывает лицо подушкой' })
+assert.equal(dva('Опять понедельник (и снова)', 'ekran').nadpis, 'Опять понедельник (и снова)')
+assert.equal(razobratKadry('Кадр 1: а\nКадр 2 (3 секунды): б\nКадр 3: в'), null)
+assert.deepEqual(razobratKadry('Кадр 2: б\nКадр 3: в', ['Экран 2, 3 секунды: б', 'Экран 3, 5 секунд: в'])!.map(k => k.sekundy), [3, 5])
+const bylo = 'Кадр 1: Психолог: Что случится?\nКадр 2: Человек, который молчит: *закрывает лицо подушкой*'
+assert.equal(popravitGuard(bylo, bylo.replace('случится', 'будет'), false), '')
+for (const [x, y] of [['*закрывает лицо подушкой*', '(закрывает лицо подушкой)'], [' *закрывает лицо подушкой*', ''], ['Кадр 2: ', '']]) assert.equal(popravitGuard(bylo, bylo.replace(x, y), false), 'сломаны кадры')
 console.log('кадры: все проверки прошли')
