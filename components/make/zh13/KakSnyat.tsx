@@ -45,7 +45,7 @@ function SpisokNadpisey({ xs }: { xs: string[] }) {
   )
 }
 
-export default function KakSnyat({ v, kadry, open, onToggle, aside }: { v: V; kadry: Kadr[] | null; open: boolean; onToggle: () => void; aside?: boolean }) {
+export default function KakSnyat({ v, kadry, open, onToggle, aside, zag = T.zag }: { v: V; zag?: string; kadry: Kadr[] | null; open: boolean; onToggle: () => void; aside?: boolean }) {
   const [okna, setOkna] = useState(false)
   // «Что это» (27.11): суть ролика видна и в свернутом блоке
   const sut = SUT[v.kod]
@@ -81,14 +81,14 @@ export default function KakSnyat({ v, kadry, open, onToggle, aside }: { v: V; ka
   )
   if (aside) return (
     <div className="rounded-[20px] bg-brand-card shadow-[0_1px_2px_rgba(59,42,34,0.06)] p-5">
-      <h2 className="text-[17px] font-semibold text-brand-text">{T.zag}</h2>
+      <h2 className="text-[17px] font-semibold text-brand-text">{zag}</h2>
       {sutP}{body}
     </div>
   )
   return (
     <div id="kak-snyat" className="mt-3 scroll-mt-16 rounded-2xl border border-brand-border bg-brand-card">
       <button type="button" onClick={onToggle} aria-expanded={open} className="w-full min-h-11 px-4 py-2.5 flex items-center gap-2 text-left cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-brand-accent">
-        <span className={`min-w-0 flex-1 ${H}`}>{T.zag}</span>
+        <span className={`min-w-0 flex-1 ${H}`}>{zag}</span>
         <ChevronDown className={`w-5 h-5 text-brand-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       {sutP}

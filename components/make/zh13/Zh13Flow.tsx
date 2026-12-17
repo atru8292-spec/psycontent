@@ -39,6 +39,8 @@ import PishetsyaMetka from '@/components/dashboard/PishetsyaMetka'
 import { dateRu } from '@/lib/billing/pay-texts'
 import Kadry from './Kadry'
 import KakSnyat from './KakSnyat'
+import SobratVideo from './SobratVideo'
+import { scenariy } from '@/lib/rils/sceny'
 import { razobratKadry, vseNadpisi, KADRY_T } from '@/lib/kadry'
 import { FORMATY, NE_NA_TYAZHELOM, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { ISTORIYA_MAX } from '@/lib/o-tebe'
@@ -60,6 +62,7 @@ type Ready = {
   tema: string | null; mysl: string | null; edited?: string; text?: string
   vTekste?: string // какой основной текст сейчас стоит в text (content): исходный или сохраненная правка
   vernut?: boolean // была быстрая правка, ее можно отменить
+  video?: boolean // сервер умеет собирать видео (стоит ffmpeg)
   oTebe?: boolean // в описании стоит строка о психологе: под ним ссылка ее поменять
   bezBystroy?: boolean // карусель и тексты о мыслях о смерти: только ручная правка
   // выбранный формат, замененный из-за мыслей о смерти (01.12, решение Арины: показывать почему)
@@ -539,7 +542,7 @@ export default function Zh13Flow() {
         return
       }
       if (!r.ok || typeof d?.glavnoe !== 'string') throw new Error(String(r.status))
-      const v: Ready = { status: 'ready', postId: d.postId, groupId: d.groupId, oTebe: d.oTebe === true, kod: d.kod, vid: d.vid, imya: d.imya, glavnoe: d.glavnoe, podpis: d.podpis || '', nadpis: d.nadpis || '', kakSnyat: d.kakSnyat || [], podoydet: d.podoydet || [], tema: d.tema, mysl: d.mysl, text: d.text, zamenaS: d.zamenaS || null, ...(d.bezBystroy === true ? { bezBystroy: true } : {}) }
+      const v: Ready = { status: 'ready', postId: d.postId, groupId: d.groupId, oTebe: d.oTebe === true, video: d.video === true, kod: d.kod, vid: d.vid, imya: d.imya, glavnoe: d.glavnoe, podpis: d.podpis || '', nadpis: d.nadpis || '', kakSnyat: d.kakSnyat || [], podoydet: d.podoydet || [], tema: d.tema, mysl: d.mysl, text: d.text, zamenaS: d.zamenaS || null, ...(d.bezBystroy === true ? { bezBystroy: true } : {}) }
       itog(v.postId || null)
       setVarianty(prev => prev.map((x, i) => (i === pos ? v : x)))
       void goalFirst('material') // цель Метрики: первый готовый текст
@@ -886,6 +889,7 @@ export default function Zh13Flow() {
   const karusel = ready?.vid === 'carousel' && !!ready.text
   const tekst = ready ? ready.edited ?? ready.glavnoe : ''
   const kadry = ready ? kadryIz(ready) : null // рилс без голоса: список надписей вместо сплошного текста
+  const sVideo = !!ready?.video && !!ready.postId && !!scenariy(ready.kod, kadry)
   const setTekst = (t: string) => setVarianty(prev => prev.map((v, i) => (i === idx && v.status === 'ready' ? { ...v, edited: t } : v)))
   // быстрая правка (09.12): сервер переписывает и сохраняет, результат становится новым исходным текстом
   const popravit = async (kak: string) => {
@@ -1009,7 +1013,9 @@ export default function Zh13Flow() {
               </div>
             )}
 
-            <div className="xl:hidden"><KakSnyat v={ready} kadry={kadry} open={kakOpen} onToggle={() => setKakOpen(o => !o)} /></div>
+            {/* рилс без голоса сервис собирает сам (17.12); инструкция для тех, кто хочет снять по-своему, стоит ниже */}
+            {sVideo ? <div className={editing ? 'max-lg:hidden' : ''}><SobratVideo postId={ready.postId} tekst={tekst} onVzyato={kopiyaKadra} panel={!typing && !editing} onMore={() => setMoreOpen(true)} /></div>
+              : <div className="xl:hidden"><KakSnyat v={ready} kadry={kadry} open={kakOpen} onToggle={() => setKakOpen(o => !o)} /></div>}
 
             {/* компьютер: действия над текстом, чтобы «Скопировать» не уезжала под длинный текст */}
             {/* во время правки ряд остается на месте: карточка не прыгает (Арина 08.12: «будто перестраивает») */}
@@ -1070,6 +1076,8 @@ export default function Zh13Flow() {
                   pod={ready.oTebe && <Link href="/dashboard/voice?from=tekst#o-tebe" className="-mb-2 min-h-11 inline-flex items-center text-[14px] font-semibold text-brand-accent rounded-xl focus-visible:outline-2 focus-visible:outline-brand-accent">Изменить строку о тебе</Link>} />
               </div>
             )}
+
+            {sVideo && <div className={`xl:hidden ${editing ? 'max-lg:hidden' : ''}`}><KakSnyat v={ready} kadry={kadry} open={kakOpen} onToggle={() => setKakOpen(o => !o)} zag="Хочу снять по-своему" /></div>}
 
             {/* В3: отметка «в блоге» (North Star) и следующий шаг; с 08.12 видна сразу, без копирования (критик) */}
             {ready.postId && (
@@ -1144,12 +1152,12 @@ export default function Zh13Flow() {
           {/* с 1280 справа «Как снять», раскрыт всегда; 320 px, текст рядом сжимается (В14) */}
           {ready.vid === 'reels' && (
             <aside className="hidden xl:block w-[320px] shrink-0 sticky top-6 mt-[120px]">
-              <KakSnyat v={ready} kadry={kadry} open onToggle={() => {}} aside />
+              <KakSnyat v={ready} kadry={kadry} open onToggle={() => {}} aside zag={sVideo ? 'Хочу снять по-своему' : undefined} />
             </aside>
           )}
 
           {/* телефон: липкая панель у нижнего края (нижнего меню на этом экране нет); у карусели своя панель слайдов */}
-          {!typing && !editing && !karusel && (
+          {!typing && !editing && !karusel && !sVideo && (
             <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-brand-card border-t border-brand-border px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
               <div className="flex items-center gap-2">
                 {/* у ролика без голоса надписи нужны по одной, поэтому главная кнопка ведет к инструкции (17.12) */}

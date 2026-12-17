@@ -44,6 +44,8 @@ export const EVENTS = {
   // ---- взяла текст в работу (главный сигнал ценности) ----
   material_take: ['how', 'format', 'post'],          // how copy|copy_caption|copy_text|share|zip|single|list|published, post = id материала
   material_adjust: ['action', 'format', 'post'],     // «Поправить», «Другой заход», «Еще формат» (сервер, /api/generate-post/adjust и group); post = id материала (с 24.10, для правок по тексту во вкладке «Тексты»)
+  video_sobrano: ['fon', 'sek', 'ms'],               // сервер: собран ролик из рилса без голоса (17.12)
+  video_sohraneno: ['fon', 'via'],                   // клиент: ролик сохранен (via share|download)
   make_next_topic: [],                               // клиент: «Следующая тема» после копирования на результате zh13
   trial_spend_confirm: ['answer'],                   // клиент: ответ на «Потратить 1 пробный текст?» перед другим форматом (yes|no)
   limit_wait: ['plan'],                              // клиент: «Подожду до ...» на карточке «Тексты закончились» (plan start|practice)

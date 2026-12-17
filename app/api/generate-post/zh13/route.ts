@@ -5,6 +5,8 @@
 // Ответ JSON: текст по частям (главное, подпись, надпись, «Как снять», «Подойдет еще»). Счет как у zh6: один текст
 // это одна текстовая генерация (lib/energy.ts, generate_post), упавший не считаем. Проверка качества пишется после
 // ответа (after), в ответ не входит.
+import { VIDEO_KODY } from '@/lib/rils/sceny'
+import { ffmpegPut } from '@/lib/rils/ffmpeg'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
@@ -157,6 +159,7 @@ export async function POST(req: NextRequest) {
       tema: it.meta.tema, mysl: it.meta.mysl, text: it.rez.tekst, zamenaS: it.meta.zamenaS || null,
       ...(it.meta.predstavlenie ? { oTebe: true } : {}),
       ...(bezBystroy({ ...it.meta, vid: it.f.vid, glavnoe: it.rez.glavnoe, podpis: it.rez.podpis }) ? { bezBystroy: true } : {}),
+      ...(VIDEO_KODY.has(it.f.kod) && ffmpegPut() ? { video: true } : {}),
     })
   } catch (e: any) {
     // формат требует фактов о себе или сцены из фильма: не сбой, человеку понятное объяснение, ничего не списано
@@ -225,5 +228,6 @@ function otvet(row: any) {
     ...(typeof m.dopravki === 'string' ? { vernut: true } : {}),
     ...(m.predstavlenie && m.podpis ? { oTebe: true } : {}),
     ...(bezBystroy(m) ? { bezBystroy: true } : {}),
+    ...(VIDEO_KODY.has(m.kod) && ffmpegPut() ? { video: true } : {}),
   }
 }
