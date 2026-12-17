@@ -48,12 +48,13 @@ export const nikSloy = (c: Cveta, nik: string): Sloy => ({ w: 800, h: 48, x: 140
 export function scenaSloy(c: Cveta, s: Scena, sShapkoy: boolean): Sloy {
   const krup = s.krupno ? podognat(s.krupno, 700, 300, 80, 190) : null
   const b = podognat(s.tekst, s.krupno ? 400 : 700, s.krupno ? 420 : 820, 44, s.krupno ? 76 : !s.metka && s.tekst.length < 60 ? 124 : 104)
+  const metka = s.metka ? podognat(s.metka, 400, 150, 40, 52) : null
   const w = ZW + 40
-  const h = Math.min(ZH, (s.metka ? 110 : 0) + (krup ? vysota(krup, 1.1) + 28 : 0) + vysota(b, 1.24) + (s.strelka ? 206 : 0) + 24)
+  const h = Math.min(ZH, (metka ? vysota(metka, 1.3) + 36 : 0) + (krup ? vysota(krup, 1.1) + 28 : 0) + vysota(b, 1.24) + (s.strelka ? 206 : 0) + 24)
   const verh = ZY + (sShapkoy ? SHAPKA_H : 0), zona = ZH - (sShapkoy ? SHAPKA_H : 0)
   return { w, h, x: (RW - w) / 2, y: Math.round(verh + Math.max(0, (zona - h) / 2)), el: (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: w, height: h }}>
-      {s.metka && <div style={{ display: 'flex', ...O(400), fontSize: 52, lineHeight: '74px', color: c.text, opacity: 0.75, marginBottom: 36 }}>{s.metka}</div>}
+      {metka && <div style={{ display: 'flex', opacity: 0.75, marginBottom: 36 }}><Stroki b={metka} w={400} color={c.text} lh={1.3} /></div>}
       {krup && <div style={{ display: 'flex', marginBottom: 28 }}><Stroki b={krup} w={700} color={c.akcent} lh={1.1} /></div>}
       <Stroki b={b} w={s.krupno ? 400 : 700} color={c.text} lh={1.24} />
       {s.strelka && <div style={{ display: 'flex', marginTop: 56 }}><img width={120} height={150} src={url(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="150" viewBox="0 0 120 150"><path d="M60 8v126M14 92l46 46 46-46" fill="none" stroke="${c.akcent}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>`)} /></div>}

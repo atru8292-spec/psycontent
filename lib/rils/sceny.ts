@@ -11,7 +11,9 @@ export type Scenariy = { shapka: string; sceny: Scena[]; vsego: number }
 
 // Знаки, которых нет в нашем шрифте (эмодзи, стрелки), Satori качает из интернета и может зависнуть: оставляем только свои
 const NE_NASHI = /[^\p{Script=Cyrillic}a-zA-Z0-9\s.,:;!?…«»“”„"'()\-–—+=%№₽*/&@]/gu
-const chist = (s: string) => s.replace(/\s*\[[^\]]*\]\s*/gu, ' ').replace(/\s*≠\s*/gu, ' не равно ').replace(NE_NASHI, '').replace(/[ \t]+/gu, ' ').trim()
+// сначала приводим похожие знаки к своим: неразрывный дефис, «й» из двух знаков с Mac, апостроф; остальные чужие меняем на
+// пробел, чтобы слова не слиплись (ревью 17.12)
+const chist = (s: string) => s.normalize('NFC').replace(/[\u2010\u2011]/gu, '-').replace(/[\u2018\u2019]/gu, "'").replace(/\s*\[[^\]]*\]\s*/gu, ' ').replace(/\s*≠\s*/gu, ' не равно ').replace(NE_NASHI, ' ').replace(/[^\S\n]+/gu, ' ').replace(/ ([.,!?…])/gu, '$1').trim()
 export const NADPIS_MAX = 160 // длиннее на экране не прочитать, и она вылезает из кадра
 // «Говоришь психологу: “...”» целиком в кавычках: внешние кавычки это разметка модели, а не речь
 const bezVneshnih = (s: string) => /^«[\s\S]*»$/u.test(s) && !/»[\s\S]*«/u.test(s.slice(1, -1)) ? s.slice(1, -1).trim() : s

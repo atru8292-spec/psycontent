@@ -56,6 +56,8 @@ export async function sobratVideo(userId: string, s: Scenariy, c: Cveta, nik: st
   if (vOcheredi >= 3 || sobirayut.has(userId)) throw new Zanyato('zanyato')
   vOcheredi++; sobirayut.add(userId)
   const do_ = Date.now() + SROK_MS
+  // ушел из очереди: место человека свободно сразу, а не когда закончится чужой ролик
+  signal?.addEventListener('abort', () => sobirayut.delete(userId), { once: true })
   const moy = hvost.catch(() => {}).then(() => sobrat(s, c, nik, do_, signal))
   hvost = moy.catch(() => {})
   try { return await moy } finally { vOcheredi--; sobirayut.delete(userId) }

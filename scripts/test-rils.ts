@@ -21,6 +21,7 @@ assert.ok(VIDEO_KODY.size === 3)
 assert.equal(s('ekran', `Кадр 1: а\nКадр 2: ${'слово '.repeat(40)}`), null, 'длинная надпись вылезает из кадра')
 assert.equal(s('ekran', 'Кадр 1: Держись ❤️ ты\nКадр 2: усталость ≠ лень')!.sceny.map(x => x.tekst).join('|'), 'Держись ты|усталость не равно лень')
 assert.equal(s('slyshit', 'Кадр 1: а\nКадр 2: Что слышит психолог: полный разбор в описании, а коротко тут усталость')!.sceny[1].strelka, undefined)
+assert.equal(s('ekran', 'Кадр 1: как\u2011то так\nКадр 2: мои\u0306 дом→работа')!.sceny.map(x => x.tekst).join('|'), 'как-то так|мой дом работа')
 const sOpis = scenariy('pov_assoc', razobratKadry('Кадр 1: POV\nКадр 2: СТРАХ / А если меня никто не полюбит?'), true)!
 assert.equal(sOpis.sceny.at(-1)!.tekst, 'Продолжение в описании')
 ;(async () => {
