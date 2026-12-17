@@ -1187,7 +1187,7 @@ export default function Zh13Flow() {
           {!typing && !editing && !karusel && (
             <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-brand-card border-t border-brand-border px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
               <div className="flex items-center gap-2">
-                <button type="button" onClick={copyText} className={`flex-1 min-w-0 ${BTN_P}`}><Copy className="w-5 h-5 shrink-0" />{copied ? 'Скопировано' : kadry ? KADRY_T.vse : 'Скопировать текст'}</button>
+                <button type="button" onClick={copyText} className={`flex-1 min-w-0 whitespace-nowrap max-[359px]:px-2 max-[359px]:text-[15px] ${BTN_P}`}><Copy className="w-5 h-5 shrink-0" />{copied ? 'Скопировано' : kadry ? KADRY_T.vse : 'Скопировать текст'}</button>
                 <button type="button" onClick={() => setMoreOpen(true)} aria-label="Еще" className="w-12 h-12 shrink-0 rounded-xl border border-brand-border bg-brand-card flex items-center justify-center cursor-pointer"><MoreHorizontal className="w-5 h-5" /></button>
               </div>
             </div>
