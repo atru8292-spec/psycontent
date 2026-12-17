@@ -41,15 +41,6 @@ export function kadryCely(bylo: string, stalo: string): boolean {
   const a = razobratKadry(bylo), b = razobratKadry(stalo)
   return !a || (!!b && a.length === b.length && a.every((k, i) => !k.deystvie || !!b[i].deystvie) && a.every((k, i) => !k.nadpis || !!b[i].nadpis))
 }
-// шаги «Как снять» без строк «Экран 1, 4 секунды: надпись»: сами надписи уже стоят в кадрах. Если в шаге есть что-то сверх
-// надписи и действия этого кадра, оставляем
-const slovaIz = (s: string) => s.toLowerCase().replace(/ё/g, 'е').match(/[а-яa-z0-9]+/gu) || []
-export const shagiBezNadpisey = (kakSnyat: string[], kadry: Kadr[]): string[] => kakSnyat.filter(s => {
-  const m = s.match(EKRAN), k = m && kadry[Number(m[1]) - 1]
-  if (!m || !k) return true
-  const est = new Set(slovaIz(`${k.nadpis} ${k.deystvie}`))
-  return slovaIz(s.slice(m[0].length)).some(w => !est.has(w))
-})
 export const KADRY_T = {
   zag: 'Надписи на видео',
   vKadre: 'В кадре:',

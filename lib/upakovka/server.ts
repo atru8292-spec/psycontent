@@ -29,7 +29,7 @@ export async function pngStory(db: SupabaseClient, userId: string, u: Upakovka, 
   const stil = stilDlya(br, u)
   // только аватар (ревью 02.12: loadImages в Премиуме тянул все фото каруселей ради одного)
   const foto = story.rol === 'foto' && br.avatarPath ? await photoDataUrl(db, br.avatarPath) : null
-  const el = renderStory({ story, nomer: n, vsego: st.length, krug: KRUG_IMYA[krug], style: stil.style, colors: stil.colors, fontPair: stil.fontPair, foto, imya: u.fakty?.imya || br.fullName, data: dataSegodnya() })
+  const el = renderStory({ story, nomer: n, vsego: st.length, krug: KRUG_IMYA[krug], style: stil.style, colors: stil.colors, fontPair: stil.fontPair, foto, imya: u.fakty?.imya || br.fullName })
   return new ImageResponse(el, { width: SW, height: SH, fonts: await fontsFor(stil.style) }).arrayBuffer()
 }
 export async function pngCover(db: SupabaseClient, userId: string, u: Upakovka, ikona: Ikona, b?: Branding): Promise<ArrayBuffer> {
@@ -37,10 +37,6 @@ export async function pngCover(db: SupabaseClient, userId: string, u: Upakovka, 
   const stil = stilDlya(br, u)
   const el = renderCover({ ikona, style: stil.style, colors: stil.colors, fontPair: stil.fontPair, bukva: u.fakty?.imya || br.fullName })
   return new ImageResponse(el, { width: COVER, height: COVER, fonts: await fontsFor(stil.style) }).arrayBuffer()
-}
-// дата для шапки Заметок: сегодняшняя по Москве («2 декабря»)
-function dataSegodnya(): string {
-  return new Date(Date.now() + 3 * 3600000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 }
 
 // картинок не больше 200 за 10 минут на человека (ревью 02.12: Satori ест процессор, сервер общий с Razbor);

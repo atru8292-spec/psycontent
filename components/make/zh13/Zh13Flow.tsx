@@ -32,14 +32,15 @@ import { useVoiceRecorder } from '@/lib/use-voice-recorder'
 import { useDashboardMe } from '@/lib/dashboard-me'
 import { track } from '@/lib/track'
 import { goalFirst, prepareFirsts } from '@/lib/metrika'
-import { isMaterials, spendLine, shagov, END, NEDELYA, TARIFF_HREF, TRIAL_SPEND, type Materials } from '@/lib/limit-texts'
+import { isMaterials, spendLine, END, NEDELYA, TARIFF_HREF, TRIAL_SPEND, type Materials } from '@/lib/limit-texts'
 import { GOING, RUN_WAIT_MS, newRunId, sleepMs, zhdatTekst, type Run } from '@/lib/zh13-zapusk'
 import * as pishu from '@/lib/pishetsya'
 import PishetsyaMetka from '@/components/dashboard/PishetsyaMetka'
 import { dateRu } from '@/lib/billing/pay-texts'
 import Kadry from './Kadry'
-import { razobratKadry, shagiBezNadpisey, vseNadpisi, KADRY_T } from '@/lib/kadry'
-import { FORMATY, NE_NA_TYAZHELOM, SUT, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
+import KakSnyat from './KakSnyat'
+import { razobratKadry, vseNadpisi, KADRY_T } from '@/lib/kadry'
+import { FORMATY, NE_NA_TYAZHELOM, imyaNaEkrane, korotkoNaEkrane, sTipom, sZaglavnoy } from '@/lib/generation/zh13/formaty'
 import { ISTORIYA_MAX } from '@/lib/o-tebe'
 import { readMakeParam, takeMakeOnce, pometitZh13Post, etoZh13Post } from '@/lib/make-handoff'
 import { useRouter } from 'next/navigation'
@@ -111,7 +112,7 @@ const DOLGIY_SBOY_VARIANT = 'Другой вариант сейчас не на�
 const PRAVKA_POD = 'Правка сохранится в «Текстах» и учтется в голосе'
 const PRAVKA_OSH = 'Правка не сохранилась. Нажми «Править текст» и «Готово» еще раз'
 const BYSTRO = {
-  pod: 'Быстрая правка этого текста, лимит не тратит',
+  pod: 'Быстрая правка, бесплатно',
   knopki: [{ kak: 'korotche', imya: 'Короче' }, { kak: 'proshche', imya: 'Проще' }, { kak: 'zhivee', imya: 'Живее' }],
   vernut: 'Вернуть как было',
   idet: 'Переписывается, около 20 секунд',
@@ -205,57 +206,6 @@ function Svernutyi({ open, onOpen, children }: { open: boolean; onOpen: () => vo
 
 const kadryIz = (v: Ready) => v.vid === 'reels' ? razobratKadry(v.edited ?? v.glavnoe, v.kakSnyat, v.kod) : null
 
-function KakSnyat({ v: v0, open, onToggle, aside }: { v: Ready; open: boolean; onToggle: () => void; aside?: boolean }) {
-  const [copied, setCopied] = useState(false)
-  const kadry = kadryIz(v0)
-  const v = kadry ? { ...v0, kakSnyat: shagiBezNadpisey(v0.kakSnyat, kadry) } : v0
-  // «Что это» (27.11): суть ролика и как его снять, видно и в свернутом блоке на телефоне; блок есть и без шагов
-  const sut = SUT[v.kod]
-  if (v.vid !== 'reels' || (!v.kakSnyat.length && !sut)) return null
-  // хук и плашки по ходу ролика: «Плашки:» с новой строки, по-человечески
-  const nadpis = v.nadpis.replace(/[;,.]?\s*Плашки?:\s*/i, '\nПо ходу: ').trim()
-  const sutP = sut ? <p className={aside ? 'mt-1.5 text-[15px] leading-[22px] text-brand-text-secondary' : 'px-4 pb-3 -mt-1 text-[15px] leading-[22px] text-brand-text-secondary'}>{sut}</p> : null
-  const body = (
-    <div className={aside ? 'mt-3' : 'px-4 pb-4'}>
-      {v.kakSnyat.length > 0 && <ol className="space-y-2.5">
-        {v.kakSnyat.map((s, i) => (
-          <li key={i} className="flex gap-3 text-[15px] leading-[22px] text-brand-text">
-            <span className="w-6 h-6 shrink-0 rounded-full bg-brand-soft-2 text-[13px] font-semibold flex items-center justify-center tabular-nums">{i + 1}</span>
-            <span className="min-w-0 break-words">{s}</span>
-          </li>
-        ))}
-      </ol>}
-      {nadpis && v.kod !== 'ekran' && (
-        <div className="mt-3 rounded-xl bg-brand-soft px-3 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[13px] font-semibold text-brand-text">Надпись на видео</p>
-            <button type="button" onClick={() => { navigator.clipboard.writeText(nadpis).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) }).catch(() => {}) }}
-              className="h-11 -my-2 px-2 text-[13px] font-semibold text-brand-accent cursor-pointer">{copied ? 'Скопировано' : 'Скопировать'}</button>
-          </div>
-          <p className="mt-1 text-[15px] leading-[22px] text-brand-text break-words whitespace-pre-wrap">{nadpis}</p>
-        </div>
-      )}
-    </div>
-  )
-  if (aside) return (
-    <div className={`rounded-[20px] bg-brand-card ${SHADOW} p-5`}>
-      <p className="text-[17px] font-semibold text-brand-text">Как снять</p>
-      {sutP}
-      {body}
-    </div>
-  )
-  return (
-    <div className="mt-3 rounded-2xl border border-brand-border bg-brand-card">
-      <button type="button" onClick={onToggle} aria-expanded={open} className="w-full min-h-11 px-4 py-2.5 flex items-center gap-2 text-left cursor-pointer">
-        <span className="min-w-0 flex-1 text-[15px] font-semibold text-brand-text">Как снять {v.kakSnyat.length > 0 && <span className="font-normal text-brand-muted">· {shagov(v.kakSnyat.length)}</span>}</span>
-        <ChevronDown className={`w-5 h-5 text-brand-muted transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {sutP}
-      {open && body}
-    </div>
-  )
-}
-
 // шапка «Главной»: дата по Москве и заголовок с маркером на главном слове (макет 08.12)
 function Shapka({ nabrana, titleRef }: { nabrana: boolean; titleRef?: React.RefObject<HTMLHeadingElement | null> }) {
   const [data, setData] = useState('')
@@ -309,6 +259,8 @@ export default function Zh13Flow() {
   const [view, setView] = useState<'compose' | 'result'>('compose')
   const [composeError, setComposeError] = useState<{ text: string; limit?: boolean } | null>(null)
   const [kakOpen, setKakOpen] = useState(false)
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('kak') === '1') setKakOpen(true) }, []) // «Как снять» из окна темы
+  const [esheOpen, setEsheOpen] = useState(false) // «Эта же мысль в другом формате» свернута: под текстом и так много всего (17.12)
   const [vseOpen, setVseOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [spisokOpen, setSpisokOpen] = useState(false)
@@ -634,6 +586,10 @@ export default function Zh13Flow() {
     if (ready.edited !== undefined && ready.edited !== ready.glavnoe) fetch('/api/voice-events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'copy', postId: ready.postId, generated: ready.glavnoe, copied: t }) }).catch(() => {})
     deystvie(ready.postId, 'copy')
     if (!ready.vzyat) patchPost(ready.postId, { vzyat: true })
+  }
+  const kInstrukcii = () => {
+    setKakOpen(true); track('feature_open', { feature: 'kak_snyat' })
+    setTimeout(() => document.getElementById('kak-snyat')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60)
   }
   // одна надпись: взятие текста считаем один раз на текст, а не на каждый кадр
   const kadrVzyat = useRef('')
@@ -1049,7 +1005,7 @@ export default function Zh13Flow() {
               </div>
             )}
 
-            <div className="xl:hidden"><KakSnyat v={ready} open={kakOpen} onToggle={() => setKakOpen(o => !o)} /></div>
+            <div className="xl:hidden"><KakSnyat v={ready} kadry={kadry} open={kakOpen} onToggle={() => setKakOpen(o => !o)} /></div>
 
             {/* компьютер: действия над текстом, чтобы «Скопировать» не уезжала под длинный текст */}
             {/* во время правки ряд остается на месте: карточка не прыгает (Арина 08.12: «будто перестраивает») */}
@@ -1124,7 +1080,7 @@ export default function Zh13Flow() {
                     </span>
                     <span className="text-[16px] font-semibold text-brand-text">Опубликовано</span>
                   </button>
-                  <p id="otmetka-pod" aria-live="polite" className="text-[14px] leading-5 text-brand-muted">{ready.otmetka === 'fail' ? 'Отметка не сохранилась. Нажми еще раз' : ready.otmetka === 'fail_snyat' ? 'Отметка не снялась. Нажми еще раз' : ready.otmetka === 'done' ? 'Отмечено, текст в блоге' : 'Отметь, что уже вышло в блоге, чтобы не путаться. Сам PsyCont ничего не публикует'}</p>
+                  <p id="otmetka-pod" aria-live="polite" className="text-[14px] leading-5 text-brand-muted">{ready.otmetka === 'fail' ? 'Отметка не сохранилась. Нажми еще раз' : ready.otmetka === 'fail_snyat' ? 'Отметка не снялась. Нажми еще раз' : ready.otmetka === 'done' ? 'Отмечено, текст в блоге' : 'Отметка для тебя, в Instagram ничего не уйдет'}</p>
                 </div>
                 <button type="button" onClick={sleduyushchaya} disabled={busy} className={`mt-1 -ml-2 ${BTN_T}`}>Следующая тема<ArrowRight className="w-4 h-4" /></button>
               </div>
@@ -1135,8 +1091,13 @@ export default function Zh13Flow() {
 
             {/* Эта же мысль в другом формате */}
             <section className={`mt-4 rounded-[20px] bg-brand-card ${SHADOW} p-4 lg:p-5 scroll-mt-16 ${editing ? 'max-lg:hidden' : ''}`} aria-labelledby="zh13-eshe-h" id="zh13-eshe">
-              <h2 id="zh13-eshe-h" className="text-[17px] font-semibold text-brand-text">Эта же мысль в другом формате</h2>
-              {noMaterials && materials ? (
+              <h2 id="zh13-eshe-h">
+                <button type="button" onClick={() => setEsheOpen(o => !o)} aria-expanded={esheOpen} className="w-full min-h-11 flex items-center gap-2 text-left text-[17px] font-semibold text-brand-text rounded-xl cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-accent">
+                  <span className="min-w-0 flex-1">Эта же мысль в другом формате</span>
+                  <ChevronDown className={`w-5 h-5 shrink-0 text-brand-muted transition-transform ${esheOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+              </h2>
+              {!esheOpen ? null : noMaterials && materials ? (
                 <div className="mt-2"><EndCard materials={materials} planCode={planCode} paymentsOn={paymentsOn} compact /></div>
               ) : (
                 <>
@@ -1179,7 +1140,7 @@ export default function Zh13Flow() {
           {/* с 1280 справа «Как снять», раскрыт всегда; 320 px, текст рядом сжимается (В14) */}
           {ready.vid === 'reels' && (
             <aside className="hidden xl:block w-[320px] shrink-0 sticky top-6 mt-[120px]">
-              <KakSnyat v={ready} open onToggle={() => {}} aside />
+              <KakSnyat v={ready} kadry={kadry} open onToggle={() => {}} aside />
             </aside>
           )}
 
@@ -1187,7 +1148,9 @@ export default function Zh13Flow() {
           {!typing && !editing && !karusel && (
             <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-brand-card border-t border-brand-border px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
               <div className="flex items-center gap-2">
-                <button type="button" onClick={copyText} className={`flex-1 min-w-0 whitespace-nowrap max-[359px]:px-2 max-[359px]:text-[15px] ${BTN_P}`}><Copy className="w-5 h-5 shrink-0" />{copied ? 'Скопировано' : kadry ? KADRY_T.vse : 'Скопировать текст'}</button>
+                {/* у ролика без голоса надписи нужны по одной, поэтому главная кнопка ведет к инструкции (17.12) */}
+                {kadry ? <button type="button" onClick={kInstrukcii} className={`flex-1 min-w-0 whitespace-nowrap max-[359px]:px-2 max-[359px]:text-[15px] ${BTN_P}`}>Как снять и смонтировать</button>
+                  : <button type="button" onClick={copyText} className={`flex-1 min-w-0 whitespace-nowrap max-[359px]:px-2 max-[359px]:text-[15px] ${BTN_P}`}><Copy className="w-5 h-5 shrink-0" />{copied ? 'Скопировано' : 'Скопировать текст'}</button>}
                 <button type="button" onClick={() => setMoreOpen(true)} aria-label="Еще" className="w-12 h-12 shrink-0 rounded-xl border border-brand-border bg-brand-card flex items-center justify-center cursor-pointer"><MoreHorizontal className="w-5 h-5" /></button>
               </div>
             </div>
@@ -1197,6 +1160,7 @@ export default function Zh13Flow() {
 
       <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Еще">
         <div className="pt-1">
+          {kadry && <button type="button" onClick={() => { setMoreOpen(false); copyText() }} className="w-full h-[52px] text-left text-[16px] text-brand-text cursor-pointer">Скопировать все надписи</button>}
           <button type="button" onClick={() => { setMoreOpen(false); zanovo() }} disabled={busy || noMaterials} className="w-full h-[52px] text-left text-[16px] text-brand-text cursor-pointer disabled:opacity-40">Сделать заново · 1 текст</button>
           {n > 1 && <button type="button" onClick={() => { setMoreOpen(false); setSpisokOpen(true) }} className="w-full h-[52px] text-left text-[16px] text-brand-text cursor-pointer">Прошлые варианты</button>}
         </div>

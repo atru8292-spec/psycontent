@@ -81,7 +81,7 @@ function Shapka({ look, pal, nomer, vsego, krug, small, big, data }: { look: Loo
   if (look === 'zametki') {
     return (
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', ...fam(small), fontSize: 36, color: pal.accent }}>
-        <div style={{ display: 'flex' }}>{'‹ ' + krug}</div>
+        <div style={{ display: 'flex' }}>{krug}</div>
         <div style={{ display: 'flex', color: tiho }}>{data || ''}</div>
       </div>
     )

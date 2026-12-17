@@ -117,7 +117,7 @@ export default function TemaOkno({ okno, pishetsya, oshibka, onNapisat, onClose,
             className="min-h-11 inline-flex items-center gap-1.5 text-[15px] font-semibold text-brand-text cursor-pointer disabled:cursor-default">
             {otmechayu ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : vylozheno && <Check className="w-4 h-4 text-brand-accent" aria-hidden="true" />}{vylozheno ? OKNO.vylozheno : OKNO.uzheVylozheno}
           </button>
-          <Link href={`/dashboard/make?post=${encodeURIComponent(tekst.postId)}`} className="min-h-11 inline-flex items-center text-[15px] font-semibold text-brand-accent">{OKNO.celikom}</Link>
+          <Link href={`/dashboard/make?post=${encodeURIComponent(tekst.postId)}${vid === 'reels' ? '&kak=1' : ''}`} className="min-h-11 inline-flex items-center text-[15px] font-semibold text-brand-accent">{vid === 'reels' ? OKNO.kakSnyat : OKNO.celikom}</Link>
         </div>
       ) : slot && !pishetsya ? (
         <div>
