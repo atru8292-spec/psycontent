@@ -20,7 +20,8 @@ export function razobratKadry(tekst: string, kakSnyat: string[] = [], kod = ''):
     else if (!kuski.length || /^[\s*]*Кадр\s*\d/iu.test(l)) return null
     else kuski[kuski.length - 1].t += `\n${l.trim()}`
   }
-  if (kuski.length < 2) return null
+  // у «Текста на экране» одна надпись на весь ролик бывает видом (сцена с поворотом, 18.12)
+  if (kuski.length < (kod === 'ekran' ? 1 : 2)) return null
   const sek = new Map<number, number>()
   for (const s of kakSnyat) { const m = s.match(EKRAN); if (m?.[2]) sek.set(Number(m[1]), Number(m[3] || m[2])) }
   const out = kuski.map(({ n, t: t0 }): Kadr => {

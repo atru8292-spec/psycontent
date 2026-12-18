@@ -42,7 +42,9 @@ ok('30 форматов (карусель одна, на zh6), у каждого
     assert.equal(e('Кадр 1: Мне стыдно просить его писать.\nКадр 2: Тебе просто важно понимать, когда он напишет. Иначе «я занят» звучит как «ты мне надоела».'), 'ekran_golos,ekran_obyasnyaet')
     assert.equal(e('Кадр 1: Я жду, когда ребенок уснет, чтобы побыть без него,\nКадр 2: а потом сплю все меньше, лишь бы это время не заканчивалось.'), '')
     assert.equal(e('Кадр 1: Ты стыдишься просить его предупреждать,\nКадр 2: а сама успеваешь поверить, что он тебя разлюбил.'), '')
-    assert.equal(e('Кадр 1: одна надпись'), 'ekran_kadry')
+    assert.equal(e('Кадр 1: одна надпись на весь ролик'), '')
+    assert.equal(e('Нет кадров'), 'ekran_kadry')
+    assert.equal(e('Кадр 1: Как выглядит усталость?\nКадр 2: 1. Травма от будильника\n2. Пустота'), '')
   }
   assert.ok(!FORMATY.some(f => f.kod === 'pov_assoc') && formatPo('pov_assoc')?.vid === 'reels' && !formatVybor('pov_assoc') && formatVybor('ekran'), 'ассоциации убраны из выбора 17.12, старые тексты открываются, заново не пишутся')
   for (const f of FORMATY) { assert.ok(['uznavanie', 'polza', 'spor', 'doverie'].includes(f.cel), f.kod); assert.ok(f.huki.length, f.kod) }

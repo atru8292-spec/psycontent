@@ -15,6 +15,8 @@ const NE_NASHI = /[^\p{Script=Cyrillic}a-zA-Z0-9\s.,:;!?…«»“”„"'()[\]\
 // пробел, чтобы слова не слиплись (ревью 17.12)
 const chist = (s: string) => s.normalize('NFC').replace(/[\u2010\u2011]/gu, '-').replace(/[\u2018\u2019]/gu, "'").replace(/\s*\[[^\]]*\]\s*/gu, ' ').replace(/\s*≠\s*/gu, ' не равно ').replace(NE_NASHI, ' ').replace(/[^\S\n]+/gu, ' ').replace(/ ([.,!?…])/gu, '$1').trim()
 export const NADPIS_MAX = 160 // длиннее на экране не прочитать, и она вылезает из кадра
+// у «Текста на экране» сцена и список целиком на одном кадре, как у живых (18.12): шрифт подбирается мельче, его ставят на паузу
+export const NADPIS_MAX_EKRAN = 420
 // «Говоришь психологу: “...”» целиком в кавычках: внешние кавычки это разметка модели, а не речь
 const bezVneshnih = (s: string) => /^«[\s\S]*»$/u.test(s) && !/»[\s\S]*«/u.test(s.slice(1, -1)) ? s.slice(1, -1).trim() : s
 const slov = (s: string) => (s.match(/[а-яёa-z0-9]+/giu) || []).length
@@ -23,12 +25,16 @@ export const sekundNaChtenie = (t: string, ot?: number) => Math.min(8, Math.max(
 
 // opisanie: у ролика есть описание, значит, в конце есть куда отправить человека
 export function scenariy(kod: string, kadry: Kadr[] | null, opisanie = false): Scenariy | null {
-  if (!VIDEO_KODY.has(kod) || !kadry || kadry.length < 2 || kadry.length > KADROV_MAX || kadry.some(k => !k.nadpis)) return null
+  if (!VIDEO_KODY.has(kod) || !kadry || kadry.length < (kod === 'ekran' ? 1 : 2) || kadry.length > KADROV_MAX || kadry.some(k => !k.nadpis)) return null
   const t = kadry.map(k => bezVneshnih(chist(k.nadpis)))
-  if (t.some(x => !x || x.length > NADPIS_MAX)) return null
-  const shapka = ''
+  if (t.some(x => !x || x.length > (kod === 'ekran' ? NADPIS_MAX_EKRAN : NADPIS_MAX))) return null
+  // «Как выглядит ...?» и список (18.12): у живых заголовок держится сверху весь ролик, список под ним
+  const spisok = kod === 'ekran' && t.length === 2 && /^\s*1[.)]/u.test(t[1])
+  const shapka = spisok ? t[0] : ''
   let sceny: Scena[]
-  if (kod === 'slyshit') {
+  // сначала заголовок крупно, потом он уходит наверх (shapka держится со второй сцены), а под ним список
+  if (spisok) sceny = [{ tekst: t[0], sek: Math.min(3, sekundNaChtenie(t[0])) }, { tekst: t[1], sek: Math.max(7, sekundNaChtenie(t[1], kadry[1].sekundy)) }]
+  else if (kod === 'slyshit') {
     sceny = kadry.map((k, i) => {
       const m = t[i].match(/^([^:«“]{4,40}):\s*([\s\S]+)$/u)
       const tekst = m ? m[2].replace(/^“([\s\S]*)”$/u, '«$1»') : t[i]

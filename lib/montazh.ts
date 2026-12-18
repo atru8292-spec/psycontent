@@ -59,8 +59,10 @@ export const prostymiSlovami = (s: string) => s.replace(/(?<![а-яё])хук(?!
 
 export function montazh(o: { kod: string; nadpis: string; kadry: Kadr[] | null; opisanie: boolean; kakSnyat: string[] }): Montazh | null {
   if (FILM.has(o.kod) || (NEMYE.has(o.kod) && !o.kadry)) return null
-  const n = nadpisiRilsa(o.kod, o.nadpis)
-  const vid: Vid = o.kadry ? (OTDELNO.has(o.kod) ? 'kadry_otdelno' : 'kadry_fon') : ROLI.has(o.kod) ? 'roli' : n.poHodu.length || o.kod === 'voprosy' ? 'po_hodu' : 'odna'
+  // «Текст на экране» одной надписью (18.12): ставится прямо в Instagram, как у живых, CapCut не нужен
+  const odinKadr = o.kod === 'ekran' && o.kadry?.length === 1
+  const n = odinKadr ? { glavnaya: o.kadry![0].nadpis, poHodu: [] as string[] } : nadpisiRilsa(o.kod, o.nadpis)
+  const vid: Vid = odinKadr ? 'odna' : o.kadry ? (OTDELNO.has(o.kod) ? 'kadry_otdelno' : 'kadry_fon') : ROLI.has(o.kod) ? 'roli' : n.poHodu.length || o.kod === 'voprosy' ? 'po_hodu' : 'odna'
   const semka = shagiSemki(o.kakSnyat, vid)
   const nadpisNaVes = n.glavnaya ? [
     `Прокрути видео в самое начало. Нажми «Текст», потом «Добавить текст», вставь надпись ${cit(n.glavnaya)} и нажми галочку`,
@@ -119,7 +121,7 @@ export function montazh(o: { kod: string; nadpis: string; kadry: Kadr[] | null; 
   }
   const raznye = new Set(sek).size > 1
   return {
-    vid, snyat: [`Сними одно видео без слов, примерно ${sekund(vsego)}`, ...(mesto ? [mesto] : ['Подойдет то, что рядом: чашка чая, окно, дорога, твои руки. Лицо показывать не нужно'])], gde: 'CapCut', shagi: [
+    vid, snyat: [`Сними одно видео без слов, примерно ${sekund(vsego)}`, ...(mesto ? [mesto] : [o.kod === 'ekran' ? 'Сними себя молча: сядь у окна или возьми чашку и смотри в камеру' : 'Подойдет то, что рядом: чашка чая, окно, дорога, твои руки. Лицо показывать не нужно'])], gde: 'CapCut', shagi: [
       VOYTI('видео'), PERVAYA,
       `Внизу под видео появилась полоска с надписью. Потяни ее правый край: ${raznye ? 'сколько секунд держать, написано под надписью в списке' : `каждая надпись держится ${sekund(sek[0])}`}`,
       'Прокрути туда, где первая надпись кончилась, и добавь вторую. Так же все остальные',

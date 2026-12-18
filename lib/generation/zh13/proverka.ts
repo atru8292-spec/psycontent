@@ -99,7 +99,7 @@ export const PROBLEMY: Record<string, string> = {
   povtor_soveta: 'Совет с тем же числом, что в прошлом тексте («на десять минут»)',
   scena_repliki: 'Реплики сцены не совпадают с записью',
   povtor_oborotov: 'Повтор оборотов (4+ слова) в текстах психолога за неделю',
-  ekran_kadry: 'Текст на экране: не два кадра',
+  ekran_kadry: 'Текст на экране: нет кадров или больше шести',
   ekran_golos: 'Текст на экране: голос скачет («я» в одной надписи, «ты» или «вы» в другой)',
   ekran_obyasnyaet: 'Текст на экране: вторая надпись объясняет, как психолог на приеме',
   // пометки, оставшиеся после переписи (pometki.ts)
@@ -122,14 +122,17 @@ const OBYASNYAET = /(?<!\p{L})(?:важно|понимать|на самом д�
 export function ekranProblemy(glavnoe: string): { problemy: string[]; detali: Record<string, unknown> } {
   const k = [...glavnoe.matchAll(KADR)].map(m => m[1].trim()).filter(Boolean)
   const problemy: string[] = [], detali: Record<string, unknown> = {}
-  if (k.length !== 2) { problemy.push('ekran_kadry'); detali.kadrov = k.length; return { problemy, detali } }
+  // виды (hody.ts HODY_EKRAN): одна надпись, фраза и ответ, заголовок и список, вопрос и до четырех ответов
+  if (k.length < 1 || k.length > 6) { problemy.push('ekran_kadry'); detali.kadrov = k.length; return { problemy, detali } }
+  if (k.length < 2) return { problemy, detali }
   // чужие слова в кавычках («я занят», «ты мне надоела») голосом автора не считаем
   const lico = (t: string) => { const bez = t.replace(/«[^»]*»|"[^"]*"/gu, ' '); return (Object.keys(LICO) as (keyof typeof LICO)[]).filter(x => LICO[x].test(bez)) }
   const [a, b] = k.map(lico)
   // скачок: в одной надписи «я», в другой «ты»/«вы» без «я», или «ты» в одной и «вы» в другой
   const skachet = (x: string[], y: string[]) => (x.includes('ya') && !y.includes('ya') && (y.includes('ty') || y.includes('vy'))) || (x.includes('ty') && y.includes('vy') && !y.includes('ty'))
   if (skachet(a, b) || skachet(b, a)) { problemy.push('ekran_golos'); detali.ekranGolos = k }
-  const ob = k[1].match(OBYASNYAET)
+  // объяснение ловим только у короткого ответа: в списке признаков слова вроде «травма» бывают по делу
+  const ob = k.length === 2 && !/^\s*1[.)]/mu.test(k[1]) ? k[1].match(OBYASNYAET) : null
   if (ob) { problemy.push('ekran_obyasnyaet'); detali.ekranObyasnyaet = ob[0] }
   return { problemy, detali }
 }
