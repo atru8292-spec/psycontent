@@ -119,6 +119,7 @@ export async function perepisatPodpis(o: {
   podpis: string; glavnoe: string; prichina: 'moral' | 'vopros' | 'perevertysh' | 'pereskaz' | 'spor'; obrazcy: string[]; mat: boolean; matPravilo?: string
   pereskaz?: (p: string) => boolean
   blok?: string        // задание подписи того же варианта, что у писателя (podpis.ts podpisBlok), вместо образцов
+  gluboko?: boolean    // глубокое описание у роликов без речи (podpis.ts GLUBOKO): свой хвост и больше токенов (ревью 18.12)
   auditoriya?: string  // пол аудитории: новая подпись тоже без чужого рода (28.11, «чего хочешь сама» при аудитории «Все»)
   deadline: number; userId?: string; knownNames: string[]; moral: (p: string) => boolean; vopros: (p: string) => boolean
 }): Promise<Perepis> {
@@ -130,12 +131,14 @@ export async function perepisatPodpis(o: {
       o.blok ? o.blok : `Так звучат живые подписи (их слова не бери):\n${o.obrazcy.map(x => `- ${x}`).join('\n')}`,
       `Текст, под которым подпись:\n<текст>\n${o.glavnoe.slice(0, 1500)}\n</текст>`,
       `<подпись>\n${o.podpis}\n</подпись>`,
-      `${o.blok ? '' : '3-5 коротких фраз обычной речью, прямо к зрителю, героев не пересказывай. Дай то, чего в ролике нет: назови, что с человеком происходит и почему, или один маленький шаг, или поддержку. Конкретно и без абстрактных слов, как сказал бы подруге. '}Без морали в конце, без противопоставления, без игры слов и иронии, которую надо разгадывать. В конце можно один конкретный вопрос зрителю про его жизнь. Не начинай с «Можно» и «Иногда». ${o.matPravilo ? `${o.matPravilo} ` : o.mat ? '' : 'Без мата. '}Буква «е» вместо «ё», без длинных тире. Ответ: только новая подпись.`,
+      o.gluboko ? 'Без морали в конце, без игры слов, которую надо разгадывать, и без вопроса зрителю: последняя фраза из жизни человека.' : `${o.blok ? '' : '3-5 коротких фраз обычной речью, прямо к зрителю, героев не пересказывай. Дай то, чего в ролике нет: назови, что с человеком происходит и почему, или один маленький шаг, или поддержку. Конкретно и без абстрактных слов, как сказал бы подруге. '}Без морали в конце, без противопоставления, без игры слов и иронии, которую надо разгадывать. В конце можно один конкретный вопрос зрителю про его жизнь. Не начинай с «Можно» и «Иногда». ${o.matPravilo ? `${o.matPravilo} ` : o.mat ? '' : 'Без мата. '}Буква «е» вместо «ё», без длинных тире. Ответ: только новая подпись.`,
     ].join('\n\n')
-    const raw = await callModel({ system: SYSTEM, user, effort: 'low', verbosity: 'low', maxTokens: 600, timeoutMs: Math.min(20000, o.deadline - Date.now()), writer: true, userId: o.userId, operation: 'generate_post_zh13_podpis', knownNames: o.knownNames })
+    const raw = await callModel({ system: SYSTEM, user, effort: 'low', verbosity: 'low', maxTokens: o.gluboko ? 1500 : 600, timeoutMs: Math.min(20000, o.deadline - Date.now()), writer: true, userId: o.userId, operation: 'generate_post_zh13_podpis', knownNames: o.knownNames })
     const nov = ochistit13(raw).replace(/^Подпись\s*:\s*/i, '').replace(/^[«"]|[»"]$/g, '').trim()
     let pochemu = ''
     if (!nov) pochemu = 'пусто'
+    // ответ мог оборваться на пределе токенов (ai.ts не смотрит finish_reason): без знака в конце не берем (ревью 18.12)
+    else if (!/[.!?…»)\p{Extended_Pictographic}]\s*$/u.test(nov)) pochemu = 'оборвано'
     else if (o.moral(nov)) pochemu = 'снова мораль'
     else if (podpisPerevertysh(nov)) {
       // новая тоже перевертыш: оставляем одну спокойную фразу из нее (с глаголом, без противопоставления)

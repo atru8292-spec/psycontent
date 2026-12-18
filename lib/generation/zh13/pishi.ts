@@ -602,7 +602,7 @@ async function napisatTekst(db: SupabaseClient, userId: string, profile: any, z:
     const spor = red === 'spor' && !estPomosh(rez.podpis)
     const peresk = f.vid !== 'post' && (podpisPereskaz(rez.podpis, rolik) || red === 'pereskaz')
     if (!moral && !perev && !vopros && !peresk && !spor) return null
-    const x = await perepisatPodpis({ podpis: rez.podpis, glavnoe: rez.glavnoe, prichina: spor ? 'spor' : peresk ? 'pereskaz' : moral ? 'moral' : perev ? 'perevertysh' : 'vopros', pereskaz: (p: string) => podpisPereskaz(p, rolik), auditoriya: a.gender || '', blok: podpisBlok(podpisZ, a.vy, f.vid), obrazcy: PODPISI, mat: a.mat === 'tochechno' || a.mat === 'mozhno', matPravilo: a.mat === 'strogo' ? matStroka(a) : undefined, deadline, userId: uchet, knownNames, moral: podpisMoral, vopros: podpisVoprosPloho })
+    const x = await perepisatPodpis({ podpis: rez.podpis, glavnoe: rez.glavnoe, prichina: spor ? 'spor' : peresk ? 'pereskaz' : moral ? 'moral' : perev ? 'perevertysh' : 'vopros', pereskaz: (p: string) => podpisPereskaz(p, rolik), auditoriya: a.gender || '', blok: podpisBlok(podpisZ, a.vy, f.vid), gluboko: !!podpisZ.tip?.startsWith('gluboko'), obrazcy: PODPISI, mat: a.mat === 'tochechno' || a.mat === 'mozhno', matPravilo: a.mat === 'strogo' ? matStroka(a) : undefined, deadline, userId: uchet, knownNames, moral: podpisMoral, vopros: podpisVoprosPloho })
     if (x.vzyato) { rez.tekst = rez.tekst.replace(rez.podpis, () => x.posle); rez.podpis = x.posle }
     return x
   }

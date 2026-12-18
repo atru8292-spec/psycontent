@@ -116,7 +116,7 @@ ok('промпт: образцы, опора, ритм своего формат
     assert.equal(p.user.includes('Основной текст не заканчивай вопросом'), f.kod !== 'voprosy', f.kod)
     // подпись 28.11: 3-5 фраз про то, что стоит за роликом, конкретный вопрос в конце можно
     if (f.vid !== 'post') assert.ok(p.user.includes('Подпись не пересказывает ролик') && p.user.includes('говорит со зрителем, а не про героев ролика') && (GLUBOKO.has(f.kod) || p.user.includes('3-5 коротких фраз')) && !p.user.includes('одна-две строки'), f.kod)
-    if (GLUBOKO.has(f.kod)) { const b = podpisBlok(podpisZadanie(f.kod, 3, 'x'), false); assert.ok(!p.user.includes('одна-две строки'), f.kod); assert.ok(b.includes('90-150 слов') && b.includes('разговор по душам') && b.includes('понимает как психолог') && !b.includes('3-5 коротких фраз') && !b.includes('подруге'), b) }
+    if (GLUBOKO.has(f.kod)) { const b = podpisBlok(podpisZadanie(f.kod, 3, 'x'), false); assert.ok(!p.user.includes('одна-две строки') && !p.user.includes('3-5 коротких фраз под роликом'), f.kod); assert.ok(b.includes('на «ты»') && !b.includes('{lico}'), b); assert.ok(b.includes('90-150 слов') && b.includes('разговор по душам') && b.includes('понимает как психолог') && !b.includes('3-5 коротких фраз') && !b.includes('подруге'), b) }
     assert.ok(!p.user.includes('{huk}'))
     // рилсы R1: без «как сказал бы вслух»; понятность: одна строка и 3-4 пары под формат
     assert.ok(!p.user.includes('как сказал бы вслух'), f.kod)
