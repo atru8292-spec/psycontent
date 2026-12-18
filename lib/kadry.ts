@@ -40,7 +40,8 @@ export function razobratKadry(tekst: string, kakSnyat: string[] = [], kod = ''):
 export const estKadry = (t: string): boolean => /^\s*Кадр\s*\d+\s*[:.]/imu.test(t)
 // быстрая правка не должна потерять кадр или превратить действие в надпись
 export function kadryCely(bylo: string, stalo: string): boolean {
-  const a = razobratKadry(bylo), b = razobratKadry(stalo)
+  // разбор с минимумом в один кадр (как у ekran): иначе правка, уронившая единственный «Кадр 1:», проходила (ревью 18.12)
+  const a = razobratKadry(bylo, [], 'ekran'), b = razobratKadry(stalo, [], 'ekran')
   return !a || (!!b && a.length === b.length && a.every((k, i) => !k.deystvie || !!b[i].deystvie) && a.every((k, i) => !k.nadpis || !!b[i].nadpis))
 }
 export const KADRY_T = {

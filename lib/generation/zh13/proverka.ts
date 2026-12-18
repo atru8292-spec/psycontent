@@ -130,7 +130,9 @@ export function ekranProblemy(glavnoe: string): { problemy: string[]; detali: Re
   const [a, b] = k.map(lico)
   // скачок: в одной надписи «я», в другой «ты»/«вы» без «я», или «ты» в одной и «вы» в другой
   const skachet = (x: string[], y: string[]) => (x.includes('ya') && !y.includes('ya') && (y.includes('ty') || y.includes('vy'))) || (x.includes('ty') && y.includes('vy') && !y.includes('ty'))
-  if (skachet(a, b) || skachet(b, a)) { problemy.push('ekran_golos'); detali.ekranGolos = k }
+  // фраза зрителя и короткий ответ психолога (вид e_otvet) по задумке два голоса
+  const otvet = k.length === 2 && slova(k[1]).length < 9
+  if (!otvet && (skachet(a, b) || skachet(b, a))) { problemy.push('ekran_golos'); detali.ekranGolos = k }
   // объяснение ловим только у короткого ответа: в списке признаков слова вроде «травма» бывают по делу
   const ob = k.length === 2 && !/^\s*1[.)]/mu.test(k[1]) ? k[1].match(OBYASNYAET) : null
   if (ob) { problemy.push('ekran_obyasnyaet'); detali.ekranObyasnyaet = ob[0] }

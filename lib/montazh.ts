@@ -74,7 +74,8 @@ export function montazh(o: { kod: string; nadpis: string; kadry: Kadr[] | null; 
   const eshche = n.poHodu.length ? [`${mn ? 'Остальные надписи' : 'Вторая надпись'} по желанию. Прокрути видео до нужных слов и добавь ${mn ? 'их' : 'ее'} так же, ниже главной`] : []
   const VOYTI = (chto: string) => `Открой CapCut, нажми «Новый проект», отметь ${chto} и нажми «Добавить»`
   if (vid === 'odna') return {
-    vid, snyat: [...semka, TEKST_RYADOM], gde: 'Instagram', shagi: [
+    // ролик без речи: «текст положи рядом» тут неверно, а без шагов модели нужна хотя бы съемка (ревью 18.12)
+    vid, snyat: odinKadr ? (semka.length ? semka : ['Сними себя молча 8-10 секунд: у окна или с чашкой, смотришь в камеру']) : [...semka, TEKST_RYADOM], gde: 'Instagram', shagi: [
       `${o.opisanie ? 'Скопируй здесь описание. ' : ''}Открой Instagram, нажми «+», выбери Reels и свое видео`,
       ...(n.glavnaya ? [`Нажми «Аа» и вставь надпись ${cit(n.glavnaya)}. Она останется на весь ролик`, SDVIN] : []),
       o.opisanie ? 'Нажми «Далее», вставь описание и выложи' : 'Нажми «Далее» и выложи',

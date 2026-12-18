@@ -25,7 +25,14 @@ assert.ok(VIDEO_KODY.size === 2)
   for (let n = 0; n < 8; n++) vidy.unshift(vybratHod('ekran', n, 3, vidy)!.kod)
   assert.equal(new Set(vidy).size, HODY_EKRAN.length); for (let i = 1; i < vidy.length; i++) assert.notEqual(vidy[i], vidy[i - 1])
   const m = montazh({ kod: 'ekran', nadpis: '', kadry: razobratKadry('Кадр 1: представьте, у вас рушится жизнь', [], 'ekran'), opisanie: true, kakSnyat: [] })!
-  assert.equal(m.vid, 'odna'); assert.ok(m.shagi.some(x => x.includes('представьте, у вас рушится жизнь')), JSON.stringify(m.shagi)) }
+  assert.equal(m.vid, 'odna'); assert.ok(m.shagi.some(x => x.includes('представьте, у вас рушится жизнь')), JSON.stringify(m.shagi))
+  assert.ok(m.snyat.length === 1 && /молча/.test(m.snyat[0]) && !m.snyat.some(x => /подглядывать/.test(x)), JSON.stringify(m.snyat))
+  // круг держится, даже когда между «Молча в кадре» идут другие форматы, и не ломает круг у mysl
+  const ist: string[] = []
+  for (let n = 0; n < 8; n++) { ist.unshift(vybratHod('ekran', n * 4, 3, ist)!.kod); ist.unshift('mnenie', 'udar', 'fraza') }
+  const e = ist.filter(x => x.startsWith('e_')).reverse()
+  for (let i = 1; i < e.length; i++) assert.notEqual(e[i], e[i - 1], e.join(','))
+  assert.notEqual(vybratHod('mysl', 0, 0, ['e_otvet', 'e_scena', 'mnenie'])!.kod, 'mnenie', 'свой прошлый ход у mysl исключается') }
 // ревью 17.12 вечер: путь фото только свой, клип только из лежащих на сервере, любой клип приводится к 1080x1920
 const U = '11111111-1111-4111-8111-111111111111'
 assert.ok(svoeFoto(U, `${U}/photo-1734400000000.jpg`) && svoeFoto(U, `${U}/avatar-1734400000000.png`))
