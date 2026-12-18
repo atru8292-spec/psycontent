@@ -27,7 +27,7 @@ assert.ok(VIDEO_KODY.size === 2)
   const m = montazh({ kod: 'ekran', nadpis: '', kadry: razobratKadry('Кадр 1: представьте, у вас рушится жизнь', [], 'ekran'), opisanie: true, kakSnyat: [] })!
   assert.equal(m.vid, 'odna'); assert.ok(m.shagi.some(x => x.includes('представьте, у вас рушится жизнь')), JSON.stringify(m.shagi))
   assert.ok(m.snyat.length === 1 && /молча/.test(m.snyat[0]) && !m.snyat.some(x => /подглядывать/.test(x)), JSON.stringify(m.snyat))
-  // круг держится, даже когда между «Молча в кадре» идут другие форматы, и не ломает круг у mysl
+  // круг держится, даже когда между «Текст на экране» идут другие форматы, и не ломает круг у mysl
   const ist: string[] = []
   for (let n = 0; n < 8; n++) { ist.unshift(vybratHod('ekran', n * 4, 3, ist)!.kod); ist.unshift('mnenie', 'udar', 'fraza') }
   const e = ist.filter(x => x.startsWith('e_')).reverse()
