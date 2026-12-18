@@ -31,10 +31,10 @@ export const HODY_EKRAN: Hod[] = [
 export function vybratHod(kod: string, n: number, sdvig: number, proshlye: (string | undefined | null)[]): Hod | null {
   if (!HOD_FORMATY.has(kod)) return null
   const H = kod === 'ekran' ? HODY_EKRAN : HODY
-  // прошлые ходы только своего набора (ревью 18.12): ходы «Молча в кадре» иначе занимали оба места «недавних» у mysl
+  // прошлые ходы только своего набора (ревью 18.12): ходы «Текст на экране» иначе занимали оба места «недавних» у mysl
   const svoi = proshlye.filter((h): h is string => !!h && H.some(x => x.kod === h))
   const nedavnie = new Set(svoi.slice(0, 2))
-  // у «Молча в кадре» настоящий круг: следующий после последнего своего вида, между ними бывают другие форматы
+  // у «Текст на экране» настоящий круг: следующий после последнего своего вида, между ними бывают другие форматы
   const posl = kod === 'ekran' && svoi.length ? H.findIndex(x => x.kod === svoi[0]) : -1
   const start = posl >= 0 ? (posl + 1) % H.length : (n + sdvig) % H.length
   for (let i = 0; i < H.length; i++) {
