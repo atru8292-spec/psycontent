@@ -13,7 +13,7 @@ import { razobrat } from '../lib/generation/zh13/razbor'
 import { ekranProblemy, proverit, povtoryOborotov, podpisMoral, podpisVopros, podpisVoprosPloho, podpisPereskaz, dolyaPereskaza } from '../lib/generation/zh13/proverka'
 import { podobrat, avtorIz, primeryZhizni } from '../lib/generation/zh13/pishi'
 import { predstavlenie } from '../lib/generation/zh13/predstavlenie'
-import { tipPodpisi, podpisZadanie, podpisBlok, TIPY_PODPISI } from '../lib/generation/zh13/podpis'
+import { tipPodpisi, podpisZadanie, podpisBlok, TIPY_PODPISI, GLUBOKO } from '../lib/generation/zh13/podpis'
 import { seedIz, peremeshat, sdvigIz } from '../lib/seed'
 import { anketaTopics } from '../lib/first-topic'
 import { zh13Dlya } from '../lib/generation/zh13/flag'
@@ -115,8 +115,8 @@ ok('промпт: образцы, опора, ритм своего формат
     assert.equal(p.user.includes('Как снять:'), f.vid === 'reels', f.kod)
     assert.equal(p.user.includes('Основной текст не заканчивай вопросом'), f.kod !== 'voprosy', f.kod)
     // подпись 28.11: 3-5 фраз про то, что стоит за роликом, конкретный вопрос в конце можно
-    if (f.vid !== 'post') assert.ok(p.user.includes('Подпись не пересказывает ролик') && p.user.includes('говорит со зрителем, а не про героев ролика') && (f.kod === 'ekran' || p.user.includes('3-5 коротких фраз')) && !p.user.includes('одна-две строки'), f.kod)
-    if (f.kod === 'ekran') { const b = podpisBlok(podpisZadanie('ekran', 3, 'x'), false); assert.ok(b.includes('6-10 фраз') && b.includes('разговор по душам') && b.includes('понимает как психолог') && !b.includes('3-5 коротких фраз') && !b.includes('подруге'), b) }
+    if (f.vid !== 'post') assert.ok(p.user.includes('Подпись не пересказывает ролик') && p.user.includes('говорит со зрителем, а не про героев ролика') && (GLUBOKO.has(f.kod) || p.user.includes('3-5 коротких фраз')) && !p.user.includes('одна-две строки'), f.kod)
+    if (GLUBOKO.has(f.kod)) { const b = podpisBlok(podpisZadanie(f.kod, 3, 'x'), false); assert.ok(!p.user.includes('одна-две строки'), f.kod); assert.ok(b.includes('6-10 фраз') && b.includes('разговор по душам') && b.includes('понимает как психолог') && !b.includes('3-5 коротких фраз') && !b.includes('подруге'), b) }
     assert.ok(!p.user.includes('{huk}'))
     // рилсы R1: без «как сказал бы вслух»; понятность: одна строка и 3-4 пары под формат
     assert.ok(!p.user.includes('как сказал бы вслух'), f.kod)

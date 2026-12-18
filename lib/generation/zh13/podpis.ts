@@ -32,7 +32,7 @@ const PORYADOK = ['otkrytie', 'grani', 'shag', 'podderzhka', 'otkuda', 'razgovor
 
 // тип по кругу со сдвигом психолога; в «Неудобных вопросах» без «разговора» (там и так одни вопросы)
 export function tipPodpisi(kod: string, n: number): string {
-  if (kod === 'ekran') return 'gluboko'
+  if (GLUBOKO.has(kod)) return 'gluboko'
   const ok = PORYADOK.filter(t => !(kod === 'voprosy' && t === 'razgovor'))
   // PODPIS_TIP_IDX только для прогона scripts/zh13-progon.ts: у тестовых психологов номер текста не растет
   const i = process.env.PODPIS_TIP_IDX !== undefined ? Number(process.env.PODPIS_TIP_IDX) || 0 : n
@@ -48,6 +48,10 @@ export const PODPISI_PUL = [
   'Ты боишься сказать «нет»: вдруг обидятся и уйдут. Боишься быть собой: вдруг настоящую не примут. Это страх отвержения. Его можно сначала просто заметить: «Я сейчас боюсь, что меня бросят. Это старый страх».',
   'Бывает, что отдых ощущается как что-то запретное. Будто сначала нужно заслужить, оправдаться, доказать полезность, и только потом можно выдохнуть. Внутри тревога и вина, даже если ты просто лежишь и смотришь в потолок.',
 ]
+
+// глубокое описание у роликов без речи (решение Арины 18.12: «где не говорят, описание глубокое, где говорят, короткое»):
+// ролик только показывает, объяснить, почему так, может одно описание
+export const GLUBOKO = new Set(['ekran', 'kabinet', 'reakciya', 'pov_scenka', 'ozhidanie', 'slyshit', 'film_bez'])
 
 export type PodpisZadanie = { variant: PodpisVariant; tip: string | null; obrazcy: string[] }
 export function podpisZadanie(kod: string, n: number, seed: string): PodpisZadanie {

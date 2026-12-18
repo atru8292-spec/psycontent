@@ -10,7 +10,7 @@
 import { FORMATY, type Format13 } from './formaty'
 import { SPOSOBY, type Sposob } from './sposoby'
 import { PONYATNO, SCENY, nahodka, paryDlya, paryBlok, opyt } from './pravki'
-import { podpisBlok, type PodpisZadanie } from './podpis'
+import { GLUBOKO, podpisBlok, type PodpisZadanie } from './podpis'
 import { PRAVILO_SMERT } from '@/lib/mysli-o-smerti'
 import type { Hod } from './hody'
 import { TYAZHELO, tyazhelo19 } from './tyazhelo'
@@ -117,7 +117,7 @@ export const VYVOD: Record<Format13['vyvod'], string> = {
   post: 'Ответ: только текст поста, абзацами по 1-4 фразы через пустую строку, без слайдов и без строки «Подпись».',
 }
 // у «Текста на экране» описание глубокое (18.12, podpis.ts gluboko): общая строка «3-5 коротких фраз» ему не подходит
-export const vyvodDlya = (f: Format13): string => f.kod === 'ekran' ? VYVOD.ekran.replace('Подпись: 3-5 коротких фраз под роликом', 'Подпись: текст под роликом, длина и устройство по заданию подписи') : VYVOD[f.vyvod]
+export const vyvodDlya = (f: Format13): string => GLUBOKO.has(f.kod) ? VYVOD[f.vyvod].replace('Подпись: 3-5 коротких фраз под роликом', 'Подпись: текст под роликом, длина и устройство по заданию подписи') : VYVOD[f.vyvod]
 
 // живые подписи образцом (28.11, Арина: «подписи какие-то странные», «надо релевантные подписи»). Раньше образцы были
 // короткие ироничные («Удивительно удобная фраза») и формат просил одну-две строки: выходили двустрочники с иронией.
